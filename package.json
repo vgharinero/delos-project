@@ -1,0 +1,42 @@
+{
+  "name": "delos-project",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source Greek mythology browser strategy game — a modern spiritual successor to XG Proyect.",
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.15",
+    "alea": "^1.0.1",
+    "drizzle-orm": "^0.45.1",
+    "lucide-react": "^1.0.0",
+    "next": "^16.1.1",
+    "next-intl": "^4.8.3",
+    "pg": "^8.18.0",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "simplex-noise": "^4.0.3",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.2.1",
+    "@types/node": "^24.10.0",
+    "@types/pg": "^8.16.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "drizzle-kit": "^0.31.9",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "^16.1.1",
+    "tailwindcss": "^4.2.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.18"
+  }
+}

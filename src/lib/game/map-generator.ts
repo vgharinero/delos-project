@@ -1,0 +1,267 @@
+import alea from 'alea';
+import { createNoise2D } from 'simplex-noise';
+import type { GodType, PoiType, RealmType } from '@/db/schema';
+import { GODS, POI_BASE_REWARDS } from './constants';
+
+export const MAP_COLS = 24;
+export const MAP_ROWS = 18;
+
+export type TerrainType =
+  | 'DEEP_SEA'
+  | 'COASTAL_SEA'
+  | 'BEACH'
+  | 'PLAINS'
+  | 'FOREST'
+  | 'MOUNTAIN'
+  | 'SACRED_GROVE';
+
+export type HexTile = {
+  col: number;
+  row: number;
+  q: number;
+  r: number;
+  terrain: TerrainType;
+  elevation: number;
+  moisture: number;
+  buildable: boolean;
+};
+
+export function offsetToAxial(col: number, row: number): { q: number; r: number } {
+  const q = col - Math.floor((row - (row & 1)) / 2);
+  const r = row;
+  return { q, r };
+}
+
+export function axialToOffset(q: number, r: number): { col: number; row: number } {
+  const col = q + Math.floor((r - (r & 1)) / 2);
+  const row = r;
+  return { col, row };
+}
+
+export function hexDistance(
+  a: { q: number; r: number },
+  b: { q: number; r: number }
+): number {
+  const dq = a.q - b.q;
+  const dr = a.r - b.r;
+  const ds = -a.q - a.r - (-b.q - b.r);
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
+}
+
+export function estimateTravelSeconds(
+  distance: number,
+  fleetSpeed: number,
+  godId: GodType
+): number {
+  if (distance <= 0) return 0;
+  const godBonus = GODS[godId].fleetSpeedMultiplier;
+  const baseSecondsPerHex = 180;
+  return Math.max(
+    5,
+    Math.round((distance * baseSecondsPerHex) / (Math.max(0.1, fleetSpeed) * godBonus))
+  );
+}
+
+type IslandCenter = { x: number; y: number; radius: number };
+
+function buildIslandCenters(seed: string, realm: RealmType): IslandCenter[] {
+  const rng = alea(`${seed}:${realm}:islands`);
+  const centers: IslandCenter[] = [];
+  const count = 8;
+
+  for (let i = 0; i < count; i++) {
+    // Spread islands across the viewport with safe ocean borders
+    const x = 3 + rng() * (MAP_COLS - 6);
+    const y = 2.5 + rng() * (MAP_ROWS - 5);
+    const radius = 2.3 + rng() * 2.1;
+    centers.push({ x, y, radius });
+  }
+  return centers;
+}
+
+export function generateRealmGrid(seed: string, realm: RealmType): HexTile[] {
+  const elevationNoise = createNoise2D(alea(`${seed}:${realm}:elev`));
+  const moistureNoise = createNoise2D(alea(`${seed}:${realm}:moist`));
+  const islandCenters = buildIslandCenters(seed, realm);
+
+  const tiles: HexTile[] = [];
+
+  for (let row = 0; row < MAP_ROWS; row++) {
+    for (let col = 0; col < MAP_COLS; col++) {
+      const { q, r } = offsetToAxial(col, row);
+
+      // Compute radial attraction to island cluster centers
+      let islandBoost = 0;
+      for (const center of islandCenters) {
+        const dx = col - center.x;
+        const dy = (row - center.y) * 1.15;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const falloff = Math.max(0, 1 - dist / center.radius);
+        islandBoost = Math.max(islandBoost, falloff);
+      }
+
+      // Edge ocean falloff so archipelago feels bounded by open sea
+      const edgeDist = Math.min(
+        col,
+        MAP_COLS - 1 - col,
+        row,
+        MAP_ROWS - 1 - row
+      );
+      const edgeMask = edgeDist === 0 ? 0 : edgeDist === 1 ? 0.55 : 1;
+
+      const n1 = elevationNoise(col * 0.19, row * 0.19) * 0.5 + 0.5;
+      const n2 = elevationNoise(col * 0.41 + 17, row * 0.41 - 11) * 0.5 + 0.5;
+      const blendedNoise = n1 * 0.72 + n2 * 0.28;
+
+      const elevation = (islandBoost * 0.68 + blendedNoise * 0.42) * edgeMask;
+      const moisture =
+        moistureNoise(col * 0.24 - 9, row * 0.24 + 13) * 0.5 + 0.5;
+
+      let terrain: TerrainType;
+      if (elevation < 0.34) {
+        terrain = 'DEEP_SEA';
+      } else if (elevation < 0.45) {
+        terrain = 'COASTAL_SEA';
+      } else if (elevation < 0.52) {
+        terrain = 'BEACH';
+      } else if (elevation < 0.72) {
+        terrain = moisture > 0.6 ? 'FOREST' : 'PLAINS';
+      } else if (elevation < 0.82) {
+        terrain = moisture > 0.68 ? 'SACRED_GROVE' : 'MOUNTAIN';
+      } else {
+        terrain = 'MOUNTAIN';
+      }
+
+      const buildable =
+        terrain === 'BEACH' ||
+        terrain === 'PLAINS' ||
+        terrain === 'FOREST' ||
+        terrain === 'SACRED_GROVE';
+
+      tiles.push({
+        col,
+        row,
+        q,
+        r,
+        terrain,
+        elevation,
+        moisture,
+        buildable,
+      });
+    }
+  }
+
+  return tiles;
+}
+
+export function hexKey(q: number, r: number): string {
+  return `${q},${r}`;
+}
+
+export function findSpawnHex(
+  seed: string,
+  realm: RealmType,
+  occupiedKeys: Set<string>,
+  preferenceSeed = ''
+): { q: number; r: number } {
+  const grid = generateRealmGrid(seed, realm);
+  const candidates = grid.filter(
+    (tile) =>
+      tile.buildable &&
+      !occupiedKeys.has(hexKey(tile.q, tile.r))
+  );
+
+  const pool =
+    candidates.length > 0
+      ? candidates
+      : grid.filter((tile) => !occupiedKeys.has(hexKey(tile.q, tile.r)));
+
+  const rng = alea(`${seed}:${realm}:spawn:${preferenceSeed}:${occupiedKeys.size}`);
+  // Prefer pleasant coastal/plains tiles near archipelago heart
+  const preferred = pool.filter(
+    (t) =>
+      (t.terrain === 'PLAINS' || t.terrain === 'BEACH') &&
+      t.col >= 3 &&
+      t.col <= MAP_COLS - 4 &&
+      t.row >= 2 &&
+      t.row <= MAP_ROWS - 3
+  );
+  const finalPool = preferred.length > 0 ? preferred : pool;
+  const chosen = finalPool[Math.floor(rng() * finalPool.length)] ?? grid[0];
+  return { q: chosen.q, r: chosen.r };
+}
+
+export type SeededPoi = {
+  realm: RealmType;
+  q: number;
+  r: number;
+  type: PoiType;
+  nameKey: string;
+  tier: number;
+  power: number;
+  rewardWood: number;
+  rewardStone: number;
+  rewardGrain: number;
+  rewardGold: number;
+  rewardAmbrosia: number;
+};
+
+const POI_NAME_KEYS: Record<PoiType, string[]> = {
+  MONSTER_LAIR: ['hydra_cove', 'cyclops_ridge', 'minotaur_labyrinth', 'harpy_crag'],
+  BARBARIAN_CAMP: ['thracian_raiders', 'corsair_outpost', 'pelasgian_warband'],
+  SACRED_SHRINE: ['oracle_stone', 'oracle_spring', 'sunken_altar'],
+  ANCIENT_RUINS: ['mycenaean_vault', 'minoan_palace', 'bronze_citadel'],
+};
+
+export function generateInitialPois(
+  seed: string,
+  realm: RealmType,
+  density: string
+): SeededPoi[] {
+  const grid = generateRealmGrid(seed, realm);
+  const rng = alea(`${seed}:${realm}:pois`);
+  const landTiles = grid.filter(
+    (tile) => tile.buildable || tile.terrain === 'MOUNTAIN'
+  );
+
+  // Shuffle deterministically
+  const shuffled = [...landTiles];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  const targetCount =
+    density === 'abundant' ? 14 : density === 'sparse' ? 6 : 10;
+  const selected = shuffled.slice(0, Math.min(targetCount, shuffled.length));
+
+  const poiTypes: PoiType[] = [
+    'BARBARIAN_CAMP',
+    'MONSTER_LAIR',
+    'SACRED_SHRINE',
+    'ANCIENT_RUINS',
+  ];
+
+  return selected.map((tile, idx) => {
+    const type = poiTypes[idx % poiTypes.length];
+    const tier = 1 + (idx % 3);
+    const base = POI_BASE_REWARDS[type];
+    const names = POI_NAME_KEYS[type];
+    const nameKey = names[Math.floor(rng() * names.length)];
+
+    return {
+      realm,
+      q: tile.q,
+      r: tile.r,
+      type,
+      nameKey,
+      tier,
+      power: tier * 120 + Math.floor(rng() * 60),
+      rewardWood: base.wood * tier,
+      rewardStone: base.stone * tier,
+      rewardGrain: base.grain * tier,
+      rewardGold: base.gold * tier,
+      rewardAmbrosia: base.ambrosia + (tier - 1) * 4,
+    };
+  });
+}

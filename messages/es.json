@@ -1,0 +1,415 @@
+{
+  "brand": {
+    "name": "Delos Project",
+    "tagline": "Estrategia Mitológica Web",
+    "subtitle": "Funda tu polis griega, honra a los Olímpicos y navega archipiélagos hexagonales vivos."
+  },
+  "common": {
+    "language": "Idioma",
+    "english": "English",
+    "spanish": "Español",
+    "loading": "Consultando al Oráculo...",
+    "errorGeneric": "Algo ha fallado. Inténtalo de nuevo.",
+    "save": "Guardar Cambios",
+    "saving": "Guardando...",
+    "saved": "Guardado",
+    "cancel": "Cancelar",
+    "logout": "Cerrar Sesión",
+    "capital": "Capital",
+    "coordinates": "Coordenadas",
+    "realm": "Reino",
+    "perHour": "/h",
+    "level": "Niv.",
+    "max": "Máx.",
+    "comingSoon": "Hito 2",
+    "close": "Cerrar",
+    "backHome": "Volver al Puerto"
+  },
+  "landing": {
+    "badge": "Estrategia Mitológica Open-Source",
+    "heroTitle": "Domina el Egeo. Honra a los Dioses.",
+    "heroDescription": "Un sucesor espiritual moderno de XG Proyect y SpaceInvasion, reconstruido en el luminoso mundo de la mitología griega. Equilibra Trabajadores, Júbilo y Fe en archipiélagos hexagonales procedurales.",
+    "setupRequiredCta": "Iniciar Instalación del Universo",
+    "setupRequiredNote": "Este mundo espera a su Fundador. Configura velocidades, genera los archipiélagos y reclama la primera polis.",
+    "enterWorldCta": "Entrar al Mundo",
+    "foundPolisCta": "Fundar una Polis",
+    "serverPulseTitle": "Telemetría del Universo",
+    "playersLabel": "Estrategas",
+    "polisesLabel": "Polis",
+    "resourceSpeedLabel": "Recursos",
+    "buildSpeedLabel": "Construcción",
+    "fleetSpeedLabel": "Flotas",
+    "features": {
+      "hexTitle": "Archipiélagos Hexagonales Procedurales",
+      "hexDesc": "Seis reinos divinos generados desde una sola semilla con islas, estrechos, guaridas de monstruos y ruinas antiguas.",
+      "godsTitle": "Patronos Olímpicos Asimétricos",
+      "godsDesc": "Jura lealtad a Zeus, Poseidón, Hades, Hera, Deméter o Hestia para moldear tu economía y velocidad naval.",
+      "constraintsTitle": "Trabajadores, Júbilo y Fe",
+      "constraintsDesc": "Más allá de una simple barra de energía: equilibra felicidad cívica, mano de obra y devoción para ganar bonificaciones.",
+      "selfHostTitle": "Espíritu XG Proyect, Stack Moderno",
+      "selfHostDesc": "Desarrollo local sin configuración, despliegue Docker en un comando y servidores locos hasta 100x."
+    }
+  },
+  "setup": {
+    "title": "Forjar un Nuevo Universo",
+    "subtitle": "Inspirado en los instaladores clásicos de servidores web — ajusta las reglas del mundo, genera los archipiélagos y corona al Fundador.",
+    "stepUniverse": "1. Universo y Semilla del Archipiélago",
+    "universeName": "Nombre del Universo",
+    "mapSeed": "Semilla del Mapa",
+    "randomizeSeed": "Semilla Aleatoria",
+    "previewTitle": "Vista Previa del Olimpo",
+    "stepSpeeds": "2. Velocidades y Reglas del Mundo",
+    "presetLabel": "Preset del Servidor",
+    "presets": {
+      "classic": {
+        "name": "Clásico 1x",
+        "desc": "Partida larga tradicional"
+      },
+      "heroic": {
+        "name": "Heroico 5x",
+        "desc": "Estrategia diaria ágil"
+      },
+      "titan": {
+        "name": "Titán 25x",
+        "desc": "Guerras rápidas de tarde"
+      },
+      "crazy": {
+        "name": "Loco 100x",
+        "desc": "Caos arcade y pruebas rápidas"
+      }
+    },
+    "resourceSpeed": "Multiplicador de Producción",
+    "buildSpeed": "Multiplicador de Construcción",
+    "fleetSpeed": "Multiplicador de Flotas",
+    "pveDensity": "Densidad de Encuentros PvE",
+    "pveOptions": {
+      "sparse": "Escasa",
+      "normal": "Equilibrada",
+      "abundant": "Abundante"
+    },
+    "nightTruce": "Activar Tregua Nocturna (respetar horas de sueño)",
+    "nightTruceHours": "Ventana de Tregua (horas UTC)",
+    "stepFounder": "3. Cuenta del Fundador y Dios Patrón",
+    "username": "Nombre del Fundador",
+    "email": "Correo Electrónico",
+    "password": "Contraseña (mín. 6 caracteres)",
+    "polisName": "Nombre de tu Capital",
+    "chooseGod": "Elige tu Deidad Patrona",
+    "submit": "Encender Universo y Entrar a la Polis",
+    "submitting": "Tallando Islas y Despertando Dioses...",
+    "setupToken": "Token de Instalación",
+    "setupTokenHint": "Configurado por el administrador mediante la variable de entorno SETUP_TOKEN.",
+    "setupTokenInvalid": "Token de instalación incorrecto."
+  },
+  "auth": {
+    "loginTitle": "Regresa a tu Polis",
+    "loginSubtitle": "Dirige tus flotas, cuida tus templos y vigila el Egeo.",
+    "identifier": "Usuario o Correo",
+    "password": "Contraseña",
+    "loginButton": "Entrar al Universo",
+    "loggingIn": "Entrando...",
+    "noAccount": "¿Nuevo en este universo?",
+    "goToSignup": "Fundar una Polis",
+    "signupTitle": "Funda tu Polis Capital",
+    "signupSubtitle": "Jura lealtad a una deidad olímpica para reclamar una isla en su reino.",
+    "username": "Nombre de Estratega",
+    "email": "Correo Electrónico",
+    "polisName": "Nombre de tu Polis Capital",
+    "chooseGod": "Selecciona tu Dios Patrón",
+    "signupButton": "Fundar Polis y Comenzar",
+    "signingUp": "Fundando Polis...",
+    "hasAccount": "¿Ya gobiernas una polis?",
+    "goToLogin": "Iniciar Sesión",
+    "invalidCredentials": "Usuario/correo o contraseña incorrectos."
+  },
+  "gods": {
+    "ZEUS": {
+      "name": "Zeus",
+      "title": "Señor del Cielo",
+      "bonus": "+15% Dracmas, +15% Fe, -10% Construcción, +10% Flotas"
+    },
+    "POSEIDON": {
+      "name": "Poseidón",
+      "title": "Agitador de los Mares",
+      "bonus": "+30% Velocidad Naval, +15% Madera, +10% Grano, +4 Trabajadores"
+    },
+    "HADES": {
+      "name": "Hades",
+      "title": "Soberano del Inframundo",
+      "bonus": "+25% Dracmas, +15% Mármol, +6 Trabajadores, +10% Almacén (-1 Júbilo)"
+    },
+    "HERA": {
+      "name": "Hera",
+      "title": "Reina del Olimpo",
+      "bonus": "+6 Júbilo, +6 Trabajadores, +15% Grano, +5% Todos los Recursos"
+    },
+    "DEMETER": {
+      "name": "Deméter",
+      "title": "Diosa de la Cosecha",
+      "bonus": "+30% Grano, +15% Madera, +8 Trabajadores, +15% Almacén"
+    },
+    "HESTIA": {
+      "name": "Hestia",
+      "title": "Guardiana del Hogar Sagrado",
+      "bonus": "+8 Júbilo, +20% Mármol, -15% Construcción, +20% Almacén y Fe"
+    }
+  },
+  "realms": {
+    "OLYMPUS": "Monte Olimpo",
+    "ATLANTIS": "Atlántida",
+    "TARTARUS": "Tártaro",
+    "SKY": "Cielo Celestial",
+    "ELYSIAN_FIELDS": "Campos Elíseos",
+    "GARDEN_OF_HESPERIDES": "Jardín de las Hespérides"
+  },
+  "resources": {
+    "wood": "Madera",
+    "stone": "Mármol",
+    "grain": "Grano",
+    "gold": "Dracmas",
+    "faith": "Fe",
+    "ambrosia": "Ambrosía"
+  },
+  "constraints": {
+    "workers": "Trabajadores",
+    "workersHint": "Mano de obra usada / disponible",
+    "joy": "Júbilo",
+    "joyHint": "Modificador de felicidad cívica",
+    "faith": "Fe",
+    "faithHint": "Reserva de favor divino"
+  },
+  "nav": {
+    "overview": "Resumen",
+    "buildings": "Edificios",
+    "research": "Investigación",
+    "barracks": "Cuartel",
+    "shipyard": "Astillero",
+    "map": "Archipiélago",
+    "alliance": "Alianza",
+    "forum": "Foro Ágora",
+    "admin": "Servidor",
+    "archon": "Arconte",
+    "polisSection": "Polis",
+    "empireSection": "Imperio",
+    "soon": "Pronto"
+  },
+  "cockpit": {
+    "activePolis": "Polis Activa",
+    "buildingsCount": "Niveles Totales",
+    "queuedOrders": "Cola en Espera",
+    "noSecondaryOrders": "Sin obras en espera.",
+    "patronTitle": "Deidad Patrona",
+    "footerTag": "Estrategia griega web de código abierto",
+    "keyFilter": "Filtrar",
+    "keySelect": "Elegir"
+  },
+  "telemetry": {
+    "stored": "Almacenado",
+    "vaultCapacity": "Capacidad",
+    "vaultFill": "Ocupación",
+    "hourlyOutput": "Producción/Hora",
+    "timeToFull": "Llenado en",
+    "full": "Lleno",
+    "fullRate": "Lleno · 0/h",
+    "fullHalted": "0/h (Lleno)",
+    "halted": "Detenido",
+    "uncapped": "Sin límite",
+    "source": "Origen",
+    "ambrosiaSource": "Misiones y Expediciones",
+    "assigned": "Asignados",
+    "workforceCap": "Capacidad laboral",
+    "availableIdle": "Disponibles",
+    "utilization": "Uso",
+    "morale": "Moral",
+    "outputModifier": "Modificador",
+    "status": "Estado",
+    "prosperous": "Próspera",
+    "unrest": "Descontento",
+    "patron": "Patrón",
+    "favorRate": "Favor/Hora",
+    "timeToMax": "Máximo en",
+    "maxed": "Máximo",
+    "flavors": {
+      "wood": "Cedro talado para naves y vigas",
+      "stone": "Mármol pentélico para murallas",
+      "grain": "Cebada para ciudadanos y ejércitos",
+      "gold": "Dracmas acuñados del ágora",
+      "ambrosia": "Néctar sagrado fuera de las bóvedas",
+      "workers": "Artesanos en minas y molinos",
+      "joy": "Moral cívica que ajusta la producción",
+      "faith": "Devoción hacia los dioses olímpicos"
+    }
+  },
+  "overview": {
+    "welcome": "Mando de la Polis",
+    "patronBlessing": "Bendición Patrona",
+    "activeQueue": "Cola de Construcción",
+    "noActiveQueue": "No hay obras activas ahora mismo. Ordena una mejora en Edificios.",
+    "economyBreakdown": "Telemetría Económica y Producción",
+    "outputRate": "Producción/Hora",
+    "storageCap": "Capacidad",
+    "fillTime": "Llenado",
+    "full": "Lleno",
+    "viewOnMap": "Ver en el Archipiélago",
+    "manageBuildings": "Gestionar Edificios",
+    "efficiencyNote": "Eficiencia Laboral",
+    "joyModifierNote": "Bono por Júbilo",
+    "nextStepsTitle": "Próximos Hitos de la Crónica",
+    "nextStepsFleets": "Hoplitas, Trirremes y Criaturas Míticas (Hito 2)",
+    "nextStepsForum": "Alianzas en Markdown y Foro Integrado (Hito 3)",
+    "resourceColumn": "Recurso",
+    "vaultCapacity": "Bóveda",
+    "fillPercent": "{pct}% lleno"
+  },
+  "buildings": {
+    "title": "Arquitectura de la Polis",
+    "subtitle": "Levanta explotaciones de recursos, monumentos cívicos y cimientos militares.",
+    "categories": {
+      "resource": "Extracción de Recursos",
+      "civic": "Cívico y Divino",
+      "military": "Cimientos Militares"
+    },
+    "queueTitle": "Cola de Construcción Activa",
+    "queueFull": "Cola Llena (2/2)",
+    "queueFullShort": "Cola Llena ({max}/{max})",
+    "all": "Todos",
+    "readyOnly": "Solo Listos",
+    "noneReady": "No hay edificios listos para mejorar con este filtro.",
+    "cancelShort": "Cancelar (80%)",
+    "idleQueue": "Fragua libre — elige un edificio abajo",
+    "researchTitle": "Investigación",
+    "troopsTitle": "Tropas y Flota",
+    "unlocksSoon": "Llega en el Hito 2",
+    "constructing": "En obra Niv. {level}",
+    "lvlShort": "Niv.",
+    "missingResource": "Falta {resource}",
+    "quickUpgrade": "Mejorar rápido {building}",
+    "upgradeTo": "Mejorar a Niv. {level}",
+    "upgrade": "Mejorar",
+    "upgrading": "Encolando...",
+    "maxLevelReached": "Nivel Máximo",
+    "requires": "Requiere {building} Niv. {level}",
+    "workersCost": "{count} trab./niv.",
+    "joyEffect": "{value} júbilo/niv.",
+    "faithEffect": "+{value} fe/h por niv.",
+    "storageEffect": "+{value} almacén/niv.",
+    "productionEffect": "Base {value}/h",
+    "cancelRefund": "Cancelar (80% reembolso)",
+    "items": {
+      "LUMBER_MILL": {
+        "name": "Aserradero",
+        "desc": "Tala cedro y pino en los bosques de la isla para naves y andamiaje."
+      },
+      "STONE_QUARRY": {
+        "name": "Cantera de Mármol",
+        "desc": "Extrae mármol del Egeo para monumentos, murallas y santuarios."
+      },
+      "GRAIN_FARM": {
+        "name": "Campos en Terrazas",
+        "desc": "Cultiva cebada y olivos para alimentar ciudadanos y elevar el júbilo."
+      },
+      "GOLD_MINE": {
+        "name": "Mina de Plata y Oro",
+        "desc": "Extrae mineral precioso para acuñar dracmas, aunque reduce el júbilo."
+      },
+      "AGORA": {
+        "name": "Gran Ágora",
+        "desc": "Corazón de la polis. Amplía trabajadores, acelera obras y desbloquea edificios."
+      },
+      "TEMPLE": {
+        "name": "Templo Olímpico",
+        "desc": "Transforma la devoción en Fe por hora y amplía tu reserva de favor divino."
+      },
+      "AMPHITHEATER": {
+        "name": "Anfiteatro",
+        "desc": "Acoge tragedias y festivales, elevando el Júbilo y la productividad."
+      },
+      "WAREHOUSE": {
+        "name": "Bóvedas de la Acrópolis",
+        "desc": "Amplía la capacidad máxima de Madera, Mármol, Grano y Dracmas."
+      },
+      "BARRACKS": {
+        "name": "Cuartel de Hoplitas",
+        "desc": "Campo de entrenamiento para falanges y guardianes míticos (Hito 2)."
+      },
+      "SHIPYARD": {
+        "name": "Astillero de Trirremes",
+        "desc": "Gradas navales para galeras de guerra y flotas de colonización (Hito 2)."
+      }
+    }
+  },
+  "map": {
+    "title": "Archipiélago del Egeo",
+    "subtitle": "Arrastra, haz zoom y cambia entre los 6 reinos divinos.",
+    "centerCapital": "Centrar en Capital",
+    "zoomIn": "Acercar",
+    "zoomOut": "Alejar",
+    "legend": {
+      "ownPolis": "Tu Polis",
+      "otherPolis": "Polis Rival",
+      "poi": "Encuentro PvE"
+    },
+    "inspector": {
+      "emptyPrompt": "Pulsa cualquier hexágono del mapa para inspeccionar su terreno, coordenadas, distancia y habitantes.",
+      "terrainLabel": "Terreno",
+      "distanceLabel": "Distancia desde Capital",
+      "hexes": "{count} hexágonos",
+      "travelTimeLabel": "Tránsito en Trirreme",
+      "buildable": "Hexágono Insular Colonizable",
+      "unbuildable": "Mar Abierto / Pico Inaccesible",
+      "polisOwner": "Gobernante",
+      "patronLabel": "Patrón",
+      "poiPower": "Poder Guardián",
+      "poiRewards": "Botín Estimado",
+      "tier": "Rango {tier}",
+      "raidSoon": "Incursiones navales y expediciones llegan en el Hito 2"
+    },
+    "terrains": {
+      "DEEP_SEA": "Mar Egeo Profundo",
+      "COASTAL_SEA": "Aguas Costeras",
+      "BEACH": "Costa Soleada",
+      "PLAINS": "Llanuras de Olivos",
+      "FOREST": "Bosque de Cipreses",
+      "MOUNTAIN": "Pico de Mármol",
+      "SACRED_GROVE": "Arboleda Sagrada"
+    },
+    "poiTypes": {
+      "MONSTER_LAIR": "Guarida de Monstruo",
+      "BARBARIAN_CAMP": "Campamento Bárbaro",
+      "SACRED_SHRINE": "Santuario Sagrado",
+      "ANCIENT_RUINS": "Ruinas Antiguas"
+    },
+    "poiNames": {
+      "hydra_cove": "Cala de la Hidra de Lerna",
+      "cyclops_ridge": "Cresta del Cíclope",
+      "minotaur_labyrinth": "Ruinas del Laberinto",
+      "harpy_crag": "Risco de las Arpías",
+      "thracian_raiders": "Saqueadores Tracios",
+      "corsair_outpost": "Puesto Corsario del Egeo",
+      "pelasgian_warband": "Banda Pelasga",
+      "oracle_stone": "Piedra Délfica",
+      "oracle_spring": "Manantial de Castalia",
+      "sunken_altar": "Altar Sumergido",
+      "mycenaean_vault": "Cámara Micénica",
+      "minoan_palace": "Palacio Minoico en Ruinas",
+      "bronze_citadel": "Ciudadela de Bronce"
+    }
+  },
+  "admin": {
+    "title": "Consola del Arconte",
+    "subtitle": "Administración en vivo estilo XG Proyect — ajusta velocidades o activa un Servidor Loco.",
+    "universeName": "Nombre del Universo",
+    "quickPreset": "Aplicar Preset de Velocidad",
+    "resourceSpeed": "Velocidad de Recursos",
+    "buildSpeed": "Velocidad de Construcción",
+    "fleetSpeed": "Velocidad de Flotas",
+    "nightTruce": "Escudo de Tregua Nocturna",
+    "saveSuccess": "¡Reglas del universo actualizadas en vivo!",
+    "returnToPolis": "Volver a la Polis"
+  },
+  "toasts": {
+    "queued": "{building} (Niv. {level}) en cola",
+    "canceled": "Obra cancelada · 80% reembolsado",
+    "completed": "¡{building} alcanzó el Niv. {level}!"
+  }
+}

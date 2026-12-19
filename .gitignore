@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# Local environment & embedded PGlite DB
+.env
+.env*.local
+.data/
+
+# Testing & logs
+coverage/
+*.tsbuildinfo
+.DS_Store

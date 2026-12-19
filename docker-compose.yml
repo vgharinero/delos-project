@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: delos
+      POSTGRES_PASSWORD: delos_secret_change_me
+      POSTGRES_DB: delos
+    volumes:
+      - delos_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U delos -d delos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://delos:delos_secret_change_me@db:5432/delos
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  delos_pg_data:

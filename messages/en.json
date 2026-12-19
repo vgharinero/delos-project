@@ -1,0 +1,415 @@
+{
+  "brand": {
+    "name": "Delos Project",
+    "tagline": "Mythic Browser Strategy",
+    "subtitle": "Forge your Greek polis, honor the Olympians, and chart living hex archipelagos."
+  },
+  "common": {
+    "language": "Language",
+    "english": "English",
+    "spanish": "Español",
+    "loading": "Consulting the Oracle...",
+    "errorGeneric": "Something went wrong. Please try again.",
+    "save": "Save Changes",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "cancel": "Cancel",
+    "logout": "Log Out",
+    "capital": "Capital",
+    "coordinates": "Coordinates",
+    "realm": "Realm",
+    "perHour": "/hr",
+    "level": "Lvl",
+    "max": "Max",
+    "comingSoon": "Milestone 2",
+    "close": "Close",
+    "backHome": "Back to Harbor"
+  },
+  "landing": {
+    "badge": "Open-Source Mythic Strategy",
+    "heroTitle": "Rule the Aegean. Honor the Gods.",
+    "heroDescription": "A modern spiritual successor to XG Proyect & SpaceInvasion, rebuilt in the sun-drenched world of Greek mythology. Balance Workers, Joy, and Faith across procedural hex islands.",
+    "setupRequiredCta": "Launch Universe Setup",
+    "setupRequiredNote": "This world awaits its Founder. Configure speeds, seed the archipelagos, and claim the first polis.",
+    "enterWorldCta": "Enter World",
+    "foundPolisCta": "Found a Polis",
+    "serverPulseTitle": "Live Universe Telemetry",
+    "playersLabel": "Strategists",
+    "polisesLabel": "Polises",
+    "resourceSpeedLabel": "Resources",
+    "buildSpeedLabel": "Construction",
+    "fleetSpeedLabel": "Fleets",
+    "features": {
+      "hexTitle": "Procedural Hex Archipelagos",
+      "hexDesc": "Six divine realms generated from a single seed with islands, straits, monster lairs, and ancient ruins.",
+      "godsTitle": "Asymmetric Olympian Patrons",
+      "godsDesc": "Swear fealty to Zeus, Poseidon, Hades, Hera, Demeter, or Hestia to shape your economy and fleet speed.",
+      "constraintsTitle": "Workers, Joy & Faith",
+      "constraintsDesc": "Outgrow flat energy bars: balance civic happiness, labor supply, and temple devotion to unlock bonus output.",
+      "selfHostTitle": "XG Proyect Spirit, Modern Stack",
+      "selfHostDesc": "Zero-config local dev, one-command Docker hosting, and custom Crazy Server speed presets up to 100x."
+    }
+  },
+  "setup": {
+    "title": "Forge a New Universe",
+    "subtitle": "Inspired by classic browser server installers — configure your world rules, generate the archipelagos, and crown the Founder.",
+    "stepUniverse": "1. Universe & Archipelago Seed",
+    "universeName": "Universe Name",
+    "mapSeed": "Archipelago Map Seed",
+    "randomizeSeed": "Randomize Seed",
+    "previewTitle": "Olympus Seed Preview",
+    "stepSpeeds": "2. Speed Presets & World Rules",
+    "presetLabel": "Server Preset",
+    "presets": {
+      "classic": {
+        "name": "Classic 1x",
+        "desc": "Slow-burn long campaign"
+      },
+      "heroic": {
+        "name": "Heroic 5x",
+        "desc": "Balanced daily strategy"
+      },
+      "titan": {
+        "name": "Titan 25x",
+        "desc": "Fast evening wars"
+      },
+      "crazy": {
+        "name": "Crazy 100x",
+        "desc": "Sandbox chaos & instant tests"
+      }
+    },
+    "resourceSpeed": "Resource Production Multiplier",
+    "buildSpeed": "Construction Speed Multiplier",
+    "fleetSpeed": "Fleet Travel Multiplier",
+    "pveDensity": "PvE Encounters Density",
+    "pveOptions": {
+      "sparse": "Sparse",
+      "normal": "Balanced",
+      "abundant": "Abundant"
+    },
+    "nightTruce": "Enable Night Truce Shield (respect sleep hours)",
+    "nightTruceHours": "Truce Window (UTC hours)",
+    "stepFounder": "3. Founder Account & Patron God",
+    "username": "Founder Username",
+    "email": "Email Address",
+    "password": "Password (min 6 chars)",
+    "polisName": "Capital Polis Name",
+    "chooseGod": "Choose Patron Deity",
+    "submit": "Ignite Universe & Enter Polis",
+    "submitting": "Carving Islands & Awakening Gods...",
+    "setupToken": "Installer Setup Token",
+    "setupTokenHint": "Configured by the server host via SETUP_TOKEN environment variable.",
+    "setupTokenInvalid": "Invalid setup token."
+  },
+  "auth": {
+    "loginTitle": "Return to Your Polis",
+    "loginSubtitle": "Command your fleet, tend your temples, and survey the Aegean.",
+    "identifier": "Username or Email",
+    "password": "Password",
+    "loginButton": "Enter Universe",
+    "loggingIn": "Entering...",
+    "noAccount": "New to this universe?",
+    "goToSignup": "Found a Polis",
+    "signupTitle": "Found Your Capital Polis",
+    "signupSubtitle": "Swear an oath to an Olympian deity to claim an island stronghold in their realm.",
+    "username": "Strategist Name",
+    "email": "Email",
+    "polisName": "Capital Polis Name",
+    "chooseGod": "Select Your Patron God",
+    "signupButton": "Found Polis & Begin",
+    "signingUp": "Founding Polis...",
+    "hasAccount": "Already command a polis?",
+    "goToLogin": "Log In",
+    "invalidCredentials": "Invalid username/email or password."
+  },
+  "gods": {
+    "ZEUS": {
+      "name": "Zeus",
+      "title": "Lord of the Sky",
+      "bonus": "+15% Gold, +15% Faith, -10% Build Time, +10% Fleet Speed"
+    },
+    "POSEIDON": {
+      "name": "Poseidon",
+      "title": "Earthshaker of the Seas",
+      "bonus": "+30% Fleet Speed, +15% Wood, +10% Grain, +4 Workers"
+    },
+    "HADES": {
+      "name": "Hades",
+      "title": "Sovereign of the Underworld",
+      "bonus": "+25% Gold, +15% Stone, +6 Workers, +10% Storage (-1 Joy)"
+    },
+    "HERA": {
+      "name": "Hera",
+      "title": "Queen of Olympus",
+      "bonus": "+6 Joy, +6 Workers, +15% Grain, +5% All Resources"
+    },
+    "DEMETER": {
+      "name": "Demeter",
+      "title": "Goddess of the Harvest",
+      "bonus": "+30% Grain, +15% Wood, +8 Workers, +15% Storage"
+    },
+    "HESTIA": {
+      "name": "Hestia",
+      "title": "Keeper of the Sacred Hearth",
+      "bonus": "+8 Joy, +20% Stone, -15% Build Time, +20% Storage & Faith"
+    }
+  },
+  "realms": {
+    "OLYMPUS": "Mount Olympus",
+    "ATLANTIS": "Atlantis",
+    "TARTARUS": "Tartarus",
+    "SKY": "Celestial Sky",
+    "ELYSIAN_FIELDS": "Elysian Fields",
+    "GARDEN_OF_HESPERIDES": "Garden of Hesperides"
+  },
+  "resources": {
+    "wood": "Timber",
+    "stone": "Marble",
+    "grain": "Grain",
+    "gold": "Drachmae",
+    "faith": "Faith",
+    "ambrosia": "Ambrosia"
+  },
+  "constraints": {
+    "workers": "Workers",
+    "workersHint": "Used / Available labor",
+    "joy": "Joy",
+    "joyHint": "Civic happiness modifier",
+    "faith": "Faith",
+    "faithHint": "Divine favor pool"
+  },
+  "nav": {
+    "overview": "Overview",
+    "buildings": "Buildings",
+    "research": "Research",
+    "barracks": "Barracks",
+    "shipyard": "Shipyard",
+    "map": "Archipelago",
+    "alliance": "Alliance",
+    "forum": "Agora Forum",
+    "admin": "Server",
+    "archon": "Archon",
+    "polisSection": "Polis",
+    "empireSection": "Empire",
+    "soon": "Soon"
+  },
+  "cockpit": {
+    "activePolis": "Active Polis",
+    "buildingsCount": "Total Levels",
+    "queuedOrders": "Queued Orders",
+    "noSecondaryOrders": "No waiting orders.",
+    "patronTitle": "Patron Deity",
+    "footerTag": "Open-source Greek browser strategy",
+    "keyFilter": "Filter",
+    "keySelect": "Select"
+  },
+  "telemetry": {
+    "stored": "Stored",
+    "vaultCapacity": "Vault Capacity",
+    "vaultFill": "Vault Fill",
+    "hourlyOutput": "Hourly Output",
+    "timeToFull": "Time to Full",
+    "full": "Full",
+    "fullRate": "Full · 0/h",
+    "fullHalted": "0/h (Full)",
+    "halted": "Halted",
+    "uncapped": "Uncapped",
+    "source": "Source",
+    "ambrosiaSource": "Quests & Expeditions",
+    "assigned": "Assigned",
+    "workforceCap": "Workforce Cap",
+    "availableIdle": "Available Idle",
+    "utilization": "Utilization",
+    "morale": "Morale",
+    "outputModifier": "Output Modifier",
+    "status": "Status",
+    "prosperous": "Prosperous",
+    "unrest": "Unrest",
+    "patron": "Patron",
+    "favorRate": "Favor Rate",
+    "timeToMax": "Time to Max",
+    "maxed": "Maxed",
+    "flavors": {
+      "wood": "Cedar felled for ships & frames",
+      "stone": "Pentelic marble carved for walls",
+      "grain": "Barley sustaining citizens & armies",
+      "gold": "Hand-struck owl coinage of the agora",
+      "ambrosia": "Sacred nectar beyond mortal vaults",
+      "workers": "Artisans staffing mines & mills",
+      "joy": "Civic morale shaping polis output",
+      "faith": "Devotion fueling Olympian blessings"
+    }
+  },
+  "overview": {
+    "welcome": "Polis Command",
+    "patronBlessing": "Patron Blessing",
+    "activeQueue": "Construction Queue",
+    "noActiveQueue": "No structures currently under construction. Order an upgrade from Buildings.",
+    "economyBreakdown": "Economy & Production Telemetry",
+    "outputRate": "Hourly Output",
+    "storageCap": "Storage Cap",
+    "fillTime": "Time to Full",
+    "full": "Full",
+    "viewOnMap": "Locate on Archipelago",
+    "manageBuildings": "Manage Buildings",
+    "efficiencyNote": "Labor Efficiency",
+    "joyModifierNote": "Joy Output Bonus",
+    "nextStepsTitle": "Next Chronicle Milestones",
+    "nextStepsFleets": "Hoplites, Triremes & Mythic Beasts (Milestone 2)",
+    "nextStepsForum": "Markdown Alliances & Built-in Forum (Milestone 3)",
+    "resourceColumn": "Resource",
+    "vaultCapacity": "Vault Storage",
+    "fillPercent": "{pct}% full"
+  },
+  "buildings": {
+    "title": "Polis Architecture",
+    "subtitle": "Construct extraction works, civic monuments, and military foundations.",
+    "categories": {
+      "resource": "Resource Extraction",
+      "civic": "Civic & Divine",
+      "military": "Military Foundations"
+    },
+    "queueTitle": "Active Construction Queue",
+    "queueFull": "Queue Full (2/2)",
+    "queueFullShort": "Queue Full ({max}/{max})",
+    "all": "All",
+    "readyOnly": "Ready Only",
+    "noneReady": "No buildings are ready to upgrade under this filter.",
+    "cancelShort": "Cancel (80%)",
+    "idleQueue": "Forge idle — select a building below",
+    "researchTitle": "Research",
+    "troopsTitle": "Troops & Fleet",
+    "unlocksSoon": "Unlocks in Milestone 2",
+    "constructing": "Building Lvl {level}",
+    "lvlShort": "Lv.",
+    "missingResource": "Need {resource}",
+    "quickUpgrade": "Quick upgrade {building}",
+    "upgradeTo": "Upgrade to Lvl {level}",
+    "upgrade": "Upgrade",
+    "upgrading": "Queuing...",
+    "maxLevelReached": "Max Level",
+    "requires": "Requires {building} Lvl {level}",
+    "workersCost": "{count} workers/lvl",
+    "joyEffect": "{value} joy/lvl",
+    "faithEffect": "+{value} faith/hr per lvl",
+    "storageEffect": "+{value} storage/lvl",
+    "productionEffect": "Base {value}/hr",
+    "cancelRefund": "Cancel (80% refund)",
+    "items": {
+      "LUMBER_MILL": {
+        "name": "Lumber Mill",
+        "desc": "Harvests cedar and pine across island groves for ships and scaffolding."
+      },
+      "STONE_QUARRY": {
+        "name": "Marble Quarry",
+        "desc": "Cuts gleaming Aegean marble for monuments, walls, and sanctuaries."
+      },
+      "GRAIN_FARM": {
+        "name": "Terraced Farm",
+        "desc": "Cultivates barley and olives to sustain citizens and boost civic joy."
+      },
+      "GOLD_MINE": {
+        "name": "Silver & Gold Mine",
+        "desc": "Extracts precious ore to mint drachmae, though deep shafts lower citizen joy."
+      },
+      "AGORA": {
+        "name": "Grand Agora",
+        "desc": "Heart of the polis. Expands available workers, speeds construction, and unlocks civic works."
+      },
+      "TEMPLE": {
+        "name": "Olympian Temple",
+        "desc": "Channels devotion into Faith per hour and expands your sacred favor capacity."
+      },
+      "AMPHITHEATER": {
+        "name": "Amphitheater",
+        "desc": "Hosts tragedies and festivals, dramatically raising Joy and production bonuses."
+      },
+      "WAREHOUSE": {
+        "name": "Acropolis Vaults",
+        "desc": "Expands storage capacity for Timber, Marble, Grain, and Drachmae."
+      },
+      "BARRACKS": {
+        "name": "Hoplite Barracks",
+        "desc": "Training grounds required to muster phalanxes and mythic guardians (Milestone 2)."
+      },
+      "SHIPYARD": {
+        "name": "Trireme Shipyard",
+        "desc": "Drydocks for war galleys and archipelago colonization fleets (Milestone 2)."
+      }
+    }
+  },
+  "map": {
+    "title": "Aegean Archipelago",
+    "subtitle": "Pan, zoom, and switch between the 6 divine realms.",
+    "centerCapital": "Center on Capital",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out",
+    "legend": {
+      "ownPolis": "Your Polis",
+      "otherPolis": "Rival Polis",
+      "poi": "PvE Encounter"
+    },
+    "inspector": {
+      "emptyPrompt": "Select any hex on the map to inspect its terrain, coordinates, travel distance, and inhabitants.",
+      "terrainLabel": "Terrain",
+      "distanceLabel": "Distance from Capital",
+      "hexes": "{count} hexes",
+      "travelTimeLabel": "Est. Trireme Transit",
+      "buildable": "Colonizable Island Hex",
+      "unbuildable": "Open Water / Impassable Peak",
+      "polisOwner": "Ruler",
+      "patronLabel": "Patron",
+      "poiPower": "Guardian Power",
+      "poiRewards": "Spoils Preview",
+      "tier": "Tier {tier}",
+      "raidSoon": "Naval Raids & Expeditions unlock in Milestone 2"
+    },
+    "terrains": {
+      "DEEP_SEA": "Deep Aegean Sea",
+      "COASTAL_SEA": "Coastal Shallows",
+      "BEACH": "Sunlit Shore",
+      "PLAINS": "Olive Plains",
+      "FOREST": "Cypress Forest",
+      "MOUNTAIN": "Marble Peak",
+      "SACRED_GROVE": "Sacred Grove"
+    },
+    "poiTypes": {
+      "MONSTER_LAIR": "Monster Lair",
+      "BARBARIAN_CAMP": "Barbarian Camp",
+      "SACRED_SHRINE": "Sacred Shrine",
+      "ANCIENT_RUINS": "Ancient Ruins"
+    },
+    "poiNames": {
+      "hydra_cove": "Lernaean Hydra Cove",
+      "cyclops_ridge": "Cyclops Ridge",
+      "minotaur_labyrinth": "Labyrinth Ruins",
+      "harpy_crag": "Harpy Crag",
+      "thracian_raiders": "Thracian Raiders",
+      "corsair_outpost": "Aegean Corsair Outpost",
+      "pelasgian_warband": "Pelasgian Warband",
+      "oracle_stone": "Delphic Boundary Stone",
+      "oracle_spring": "Castalian Spring",
+      "sunken_altar": "Sunken Marble Altar",
+      "mycenaean_vault": "Mycenaean Vault",
+      "minoan_palace": "Shattered Minoan Palace",
+      "bronze_citadel": "Abandoned Bronze Citadel"
+    }
+  },
+  "admin": {
+    "title": "Archon Server Console",
+    "subtitle": "Modern XG Proyect live administration — tune universe speeds or trigger a Crazy Server weekend.",
+    "universeName": "Universe Name",
+    "quickPreset": "Apply Speed Preset",
+    "resourceSpeed": "Resource Speed",
+    "buildSpeed": "Build Speed",
+    "fleetSpeed": "Fleet Speed",
+    "nightTruce": "Night Truce Shield",
+    "saveSuccess": "Universe rules updated live!",
+    "returnToPolis": "Return to Polis"
+  },
+  "toasts": {
+    "queued": "{building} (Lvl {level}) queued",
+    "canceled": "Construction canceled · 80% refunded",
+    "completed": "{building} reached Lvl {level}!"
+  }
+}
