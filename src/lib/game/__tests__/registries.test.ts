@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_BUILDINGS,
+  ALL_DEVOTIONS,
+  ALL_DIVINE_POWERS,
   ALL_ERAS,
   ALL_MAJOR_GODS,
   ALL_MINOR_GODS,
   ALL_POIS,
   ALL_REALMS,
+  ALL_TECHS,
   BUILDING_REGISTRY,
   BuildingIdSchema,
+  DEVOTION_REGISTRY,
+  DevotionIdSchema,
+  DIVINE_POWER_REGISTRY,
+  DivinePowerIdSchema,
   getEraByNumber,
   getMinorGodsByEra,
   getRealmByCode,
+  getTechsByBranch,
   MAJOR_GOD_REGISTRY,
   MINOR_GOD_REGISTRY,
   MinorGodIdSchema,
@@ -18,6 +26,8 @@ import {
   PoiIdSchema,
   RealmIdSchema,
   STARTER_BUILDING_LEVELS,
+  TECH_REGISTRY,
+  TechIdSchema,
 } from '../registries';
 
 describe('data-driven Zod registries', () => {
@@ -133,5 +143,95 @@ describe('data-driven Zod registries', () => {
     expect(MinorGodIdSchema.safeParse('THOR').success).toBe(false);
     expect(RealmIdSchema.safeParse('VALHALLA').success).toBe(false);
     expect(PoiIdSchema.safeParse('UNKNOWN_POI').success).toBe(false);
+    expect(TechIdSchema.safeParse('HYPERDRIVE').success).toBe(false);
+    expect(DevotionIdSchema.safeParse('DARK_RITUAL').success).toBe(false);
+    expect(DivinePowerIdSchema.safeParse('METEOR_SWARM').success).toBe(false);
+  });
+
+  it('defines all 14 Science techs across the 3 canonical branches with valid prerequisites', () => {
+    expect(ALL_TECHS).toHaveLength(14);
+    expect(getTechsByBranch('economy_logistics').map((t) => t.id)).toEqual([
+      'ARCHITECTURE',
+      'AGRONOMY',
+      'MINING',
+      'LOGISTICS',
+      'COLONIZATION',
+    ]);
+    expect(getTechsByBranch('warfare').map((t) => t.id)).toEqual([
+      'BRONZE_METALLURGY',
+      'PHALANX_TACTICS',
+      'COMPOSITE_ARCHERY',
+      'EQUESTRIAN_BREEDING',
+      'SIEGE_ENGINEERING',
+    ]);
+    expect(getTechsByBranch('sea_watch').map((t) => t.id)).toEqual([
+      'NAVAL_CARTOGRAPHY',
+      'NAVAL_HULL',
+      'ESPIONAGE',
+      'WATCHTOWER_ORACLE',
+    ]);
+
+    for (const tech of ALL_TECHS) {
+      for (const prereq of tech.prerequisites) {
+        expect(TECH_REGISTRY[prereq.techId]).toBeDefined();
+        expect(prereq.level).toBeLessThanOrEqual(
+          TECH_REGISTRY[prereq.techId].maxLevel
+        );
+      }
+    }
+  });
+
+  it('defines all 5 Devotion rites with faith-only costs and valid prerequisites', () => {
+    expect(ALL_DEVOTIONS.map((d) => d.id)).toEqual([
+      'TEMPLE_MYSTERIES',
+      'SHRINE_ATTUNEMENT',
+      'HEROIC_AWAKENING',
+      'REALM_CROSSING_RITE',
+      'TITAN_SLAYER_RITES',
+    ]);
+    expect(DEVOTION_REGISTRY.REALM_CROSSING_RITE.unlocksInterRealmCrossing).toBe(
+      true
+    );
+    expect(DEVOTION_REGISTRY.REALM_CROSSING_RITE.minEra).toBe(3);
+    expect(DEVOTION_REGISTRY.TITAN_SLAYER_RITES.minEra).toBe(4);
+    for (const dev of ALL_DEVOTIONS) {
+      expect(dev.baseFaithCost).toBeGreaterThan(0);
+      for (const prereq of dev.prerequisites) {
+        expect(DEVOTION_REGISTRY[prereq.devotionId]).toBeDefined();
+      }
+    }
+  });
+
+  it('defines all 12 Divine Powers in 1-to-1 parity with MinorGodRegistry', () => {
+    expect(ALL_DIVINE_POWERS).toHaveLength(12);
+    const seenMinorGods = new Set<string>();
+    for (const minor of ALL_MINOR_GODS) {
+      const power =
+        DIVINE_POWER_REGISTRY[
+          minor.divinePower.id as keyof typeof DIVINE_POWER_REGISTRY
+        ];
+      expect(power).toBeDefined();
+      expect(power.minorGodId).toBe(minor.id);
+      expect(power.era).toBe(minor.era);
+      expect(power.faithCost).toBe(minor.divinePower.faithCost);
+      expect(power.cooldownSeconds).toBe(minor.divinePower.cooldownSeconds);
+      expect(power.durationSeconds).toBe(minor.divinePower.durationSeconds);
+      seenMinorGods.add(power.minorGodId);
+    }
+    expect(seenMinorGods.size).toBe(12);
+  });
+
+  it('keeps Era I modifiers empty for backward compatibility and scales Eras II-IV', () => {
+    expect(getEraByNumber(1).modifiers).toEqual([]);
+    expect(getEraByNumber(1).ascendDurationSeconds).toBe(0);
+    expect(getEraByNumber(2).modifiers.length).toBeGreaterThan(0);
+    expect(getEraByNumber(3).modifiers.length).toBeGreaterThan(0);
+    expect(getEraByNumber(4).modifiers.length).toBeGreaterThan(0);
+    expect(getEraByNumber(2).ascendDurationSeconds).toBeLessThan(
+      getEraByNumber(3).ascendDurationSeconds
+    );
+    expect(getEraByNumber(3).ascendDurationSeconds).toBeLessThan(
+      getEraByNumber(4).ascendDurationSeconds
+    );
   });
 });

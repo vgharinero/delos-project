@@ -14,11 +14,14 @@ import {
 } from './modifiers';
 import type {
   BuildingId,
+  DevotionId,
+  DivinePowerId,
   EraNumber,
   MajorGodId,
   MinorGodId,
   ModifierTarget,
   RealmId,
+  TechId,
 } from './registries';
 
 export type BuildingLevelMap = Partial<Record<BuildingId, number>>;
@@ -31,7 +34,11 @@ export type ServerSpeedConfig = {
 
 export type PolisEconomyOptions = {
   realm?: RealmId;
+  era?: EraNumber;
   minorGods?: MinorGodId[];
+  techLevels?: Partial<Record<TechId, number>>;
+  devotionLevels?: Partial<Record<DevotionId, number>>;
+  activeDivinePowers?: DivinePowerId[];
   extraModifiers?: ModifierEntry[];
 };
 
@@ -133,6 +140,10 @@ export function getUpgradeDurationSeconds(
       majorGod: godId,
       minorGods: options?.minorGods,
       realm: options?.realm,
+      era: options?.era,
+      techLevels: options?.techLevels,
+      devotionLevels: options?.devotionLevels,
+      activeDivinePowers: options?.activeDivinePowers,
       extraModifiers: options?.extraModifiers,
     }),
     {
@@ -186,6 +197,10 @@ export function computePolisEconomy(
     majorGod: godId,
     minorGods: options?.minorGods,
     realm: options?.realm,
+    era: options?.era,
+    techLevels: options?.techLevels,
+    devotionLevels: options?.devotionLevels,
+    activeDivinePowers: options?.activeDivinePowers,
     extraModifiers: options?.extraModifiers,
   });
 

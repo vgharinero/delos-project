@@ -11,11 +11,15 @@ import {
 } from 'drizzle-orm/pg-core';
 import type {
   BuildingId,
+  DevotionId,
+  DivinePowerId,
   EraNumber,
   MajorGodId,
+  MinorGodId,
   NightTruceMode,
   PoiId,
   RealmId,
+  TechId,
 } from '@/lib/game/registries';
 
 export const userRoleEnum = pgEnum('user_role', ['ADMIN', 'PLAYER']);
@@ -161,10 +165,142 @@ export const worldPois = pgTable(
   ]
 );
 
+export type ResearchTrack = 'science' | 'devotion';
+
+export const userMinorGods = pgTable(
+  'user_minor_gods',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    era: integer('era').$type<2 | 3 | 4>().notNull(),
+    minorGodId: text('minor_god_id').$type<MinorGodId>().notNull(),
+    chosenAt: timestamp('chosen_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('user_minor_gods_user_era_uidx').on(table.userId, table.era),
+    index('user_minor_gods_user_id_idx').on(table.userId),
+  ]
+);
+
+export const userTechs = pgTable(
+  'user_techs',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    techId: text('tech_id').$type<TechId>().notNull(),
+    level: integer('level').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('user_techs_user_tech_uidx').on(table.userId, table.techId),
+    index('user_techs_user_id_idx').on(table.userId),
+  ]
+);
+
+export const userDevotions = pgTable(
+  'user_devotions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    devotionId: text('devotion_id').$type<DevotionId>().notNull(),
+    level: integer('level').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('user_devotions_user_devotion_uidx').on(
+      table.userId,
+      table.devotionId
+    ),
+    index('user_devotions_user_id_idx').on(table.userId),
+  ]
+);
+
+export const researchQueues = pgTable(
+  'research_queues',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    polisId: text('polis_id')
+      .notNull()
+      .references(() => polises.id, { onDelete: 'cascade' }),
+    track: text('track').$type<ResearchTrack>().notNull(),
+    targetId: text('target_id').notNull(),
+    targetLevel: integer('target_level').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    completesAt: timestamp('completes_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('research_queues_user_track_uidx').on(table.userId, table.track),
+    index('research_queues_user_id_idx').on(table.userId),
+  ]
+);
+
+export const activeDivinePowers = pgTable(
+  'active_divine_powers',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    polisId: text('polis_id').references(() => polises.id, {
+      onDelete: 'cascade',
+    }),
+    powerId: text('power_id').$type<DivinePowerId>().notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('active_divine_powers_user_id_idx').on(table.userId),
+    index('active_divine_powers_polis_id_idx').on(table.polisId),
+  ]
+);
+
+export const divinePowerCooldowns = pgTable(
+  'divine_power_cooldowns',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    powerId: text('power_id').$type<DivinePowerId>().notNull(),
+    readyAt: timestamp('ready_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('divine_power_cooldowns_user_power_uidx').on(
+      table.userId,
+      table.powerId
+    ),
+    index('divine_power_cooldowns_user_id_idx').on(table.userId),
+  ]
+);
+
 export type RealmType = RealmId;
 export type GodType = MajorGodId;
 export type BuildingType = BuildingId;
 export type PoiType = PoiId;
-export type { EraNumber, NightTruceMode };
+export type {
+  DevotionId,
+  DivinePowerId,
+  EraNumber,
+  MinorGodId,
+  NightTruceMode,
+  TechId,
+};
 export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type LocaleType = (typeof localeEnum.enumValues)[number];
