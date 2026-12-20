@@ -15,6 +15,7 @@ import type {
   BuildingType,
   DevotionId,
   DivinePowerId,
+  DoctrineId,
   EraNumber,
   MinorGodId,
   RealmType,
@@ -26,6 +27,12 @@ import type { ProgressionStateSnapshot } from '@/lib/game/progression-actions';
 import type { PolisSnapshot } from '@/lib/game/sync';
 import type { PlayerRankingSummary } from '@/lib/game/server-state';
 import type { EconomyDeltaPopup, EconomyPreview } from '@/components/ds';
+import type {
+  CombatReportView,
+  ExpeditionMissionType,
+  ExpeditionView,
+  MilitaryStateView,
+} from './military-types';
 
 export type FeedbackToast = {
   id: number;
@@ -56,6 +63,10 @@ type PolisContextValue = {
   snapshot: PolisSnapshot;
   progression: ProgressionStateSnapshot | null;
   progressionLoading: boolean;
+  military: MilitaryStateView | null;
+  militaryLoading: boolean;
+  expeditions: ExpeditionView[];
+  reports: CombatReportView[];
   allPolises: PolisSummary[];
   liveResources: Record<ResourceKey, number>;
   resourcePopups: EconomyDeltaPopup[];
@@ -74,6 +85,9 @@ type PolisContextValue = {
   clearError: () => void;
   refreshSnapshot: (polisId?: string) => Promise<void>;
   refreshProgression: (polisId?: string) => Promise<void>;
+  refreshMilitary: (polisId?: string) => Promise<void>;
+  refreshExpeditions: () => Promise<void>;
+  refreshReports: () => Promise<void>;
   selectPolis: (polisId: string) => Promise<void>;
   upgradeBuilding: (buildingType: BuildingType) => Promise<void>;
   cancelQueueItem: (queueId: string) => Promise<void>;
@@ -83,6 +97,21 @@ type PolisContextValue = {
   startDevotion: (devotionId: DevotionId) => Promise<boolean>;
   cancelDevotion: (queueId: string) => Promise<boolean>;
   castPower: (powerId: DivinePowerId) => Promise<boolean>;
+  recruitMilitary: (
+    kind: 'unit' | 'defense',
+    entityId: string,
+    quantity: number
+  ) => Promise<boolean>;
+  cancelMilitaryQueue: (queueId: string) => Promise<boolean>;
+  setDefensiveDoctrine: (doctrine: DoctrineId) => Promise<boolean>;
+  dispatchExpedition: (payload: {
+    originPolisId: string;
+    missionType: ExpeditionMissionType;
+    doctrine: DoctrineId;
+    units: Record<string, number>;
+    targetPoiId: string;
+  }) => Promise<{ ok: boolean; errorCode?: string; errorMessage?: string }>;
+  recallExpedition: (expeditionId: string) => Promise<boolean>;
 };
 
 const PolisContext = createContext<PolisContextValue | null>(null);
@@ -109,6 +138,7 @@ export function PolisProvider({
   const tBld = useTranslations('buildings');
   const tShell = useTranslations('shell');
   const tProg = useTranslations('progression');
+  const tMil = useTranslations('military');
 
   const [localSnapshot, setLocalSnapshot] = useState<PolisSnapshot | null>(null);
   const snapshot = localSnapshot ?? initialSnapshot;
@@ -117,6 +147,11 @@ export function PolisProvider({
     null
   );
   const [progressionLoading, setProgressionLoading] = useState(false);
+
+  const [military, setMilitary] = useState<MilitaryStateView | null>(null);
+  const [militaryLoading, setMilitaryLoading] = useState(false);
+  const [expeditions, setExpeditions] = useState<ExpeditionView[]>([]);
+  const [reports, setReports] = useState<CombatReportView[]>([]);
 
   const [nowMs, setNowMs] = useState<number>(() =>
     new Date(initialSnapshot.lastSyncedAt).getTime()
@@ -209,6 +244,59 @@ export function PolisProvider({
     [snapshot.id]
   );
 
+  const resolveMilitaryError = useCallback(
+    (payload: { code?: string; error?: string } | null | undefined) => {
+      if (payload?.code && tMil.has(`errors.${payload.code}`)) {
+        return tMil(`errors.${payload.code}`);
+      }
+      return payload?.error || tMil('errors.GENERIC');
+    },
+    [tMil]
+  );
+
+  const refreshMilitary = useCallback(
+    async (polisId?: string) => {
+      const targetId = polisId ?? snapshot.id;
+      setMilitaryLoading(true);
+      try {
+        const res = await fetch(
+          `/api/military?polisId=${encodeURIComponent(targetId)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as MilitaryStateView;
+        setMilitary(data);
+      } catch {
+        // Ignore transient refresh errors
+      } finally {
+        setMilitaryLoading(false);
+      }
+    },
+    [snapshot.id]
+  );
+
+  const refreshExpeditions = useCallback(async () => {
+    try {
+      const res = await fetch('/api/expeditions', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { expeditions: ExpeditionView[] };
+      setExpeditions(data.expeditions ?? []);
+    } catch {
+      // Ignore transient refresh errors
+    }
+  }, []);
+
+  const refreshReports = useCallback(async () => {
+    try {
+      const res = await fetch('/api/reports?limit=30', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { reports: CombatReportView[] };
+      setReports(data.reports ?? []);
+    } catch {
+      // Ignore transient refresh errors
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     fetch(`/api/progression?polisId=${encodeURIComponent(snapshot.id)}`, {
@@ -224,6 +312,45 @@ export function PolisProvider({
       .catch(() => {
         // Ignore transient refresh errors
       });
+
+    fetch(`/api/military?polisId=${encodeURIComponent(snapshot.id)}`, {
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as MilitaryStateView;
+        if (active) {
+          setMilitary(data);
+        }
+      })
+      .catch(() => {
+        // Ignore transient refresh errors
+      });
+
+    fetch('/api/expeditions', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { expeditions: ExpeditionView[] };
+        if (active) {
+          setExpeditions(data.expeditions ?? []);
+        }
+      })
+      .catch(() => {
+        // Ignore transient refresh errors
+      });
+
+    fetch('/api/reports?limit=30', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { reports: CombatReportView[] };
+        if (active) {
+          setReports(data.reports ?? []);
+        }
+      })
+      .catch(() => {
+        // Ignore transient refresh errors
+      });
+
     return () => {
       active = false;
     };
@@ -236,7 +363,11 @@ export function PolisProvider({
       setErrorMsg(null);
       setHoverPreview(null);
       try {
-        await Promise.all([refreshSnapshot(polisId), refreshProgression(polisId)]);
+        await Promise.all([
+          refreshSnapshot(polisId),
+          refreshProgression(polisId),
+          refreshMilitary(polisId),
+        ]);
         const target = initialPolises.find((p) => p.id === polisId);
         if (target) {
           pushToast(tShell('activePolisToast', { name: target.name }), 'info');
@@ -248,6 +379,7 @@ export function PolisProvider({
     [
       initialPolises,
       pushToast,
+      refreshMilitary,
       refreshProgression,
       refreshSnapshot,
       snapshot.id,
@@ -322,19 +454,78 @@ export function PolisProvider({
           });
         }
       }
+
+      if (military?.queue) {
+        for (const qItem of military.queue) {
+          const completeAtMs = new Date(qItem.completesAt).getTime();
+          const key = `unit:${qItem.id}`;
+          if (t >= completeAtMs && !syncedEventsRef.current.has(key)) {
+            syncedEventsRef.current.add(key);
+            const nameKey =
+              qItem.queueKind === 'unit'
+                ? `units.${qItem.entityId}.name`
+                : `defenses.${qItem.entityId}.name`;
+            const name = tMil.has(nameKey) ? tMil(nameKey) : qItem.entityId;
+            pushToast(tShell('unitQueueCompleted', { name }), 'success');
+            void Promise.all([refreshSnapshot(), refreshMilitary()]).then(() => {
+              router.refresh();
+            });
+          }
+        }
+      }
+
+      for (const exp of expeditions) {
+        if (exp.status === 'OUTBOUND') {
+          const arriveMs = new Date(exp.arrivesAt).getTime();
+          const key = `exp-arr:${exp.id}`;
+          if (t >= arriveMs && !syncedEventsRef.current.has(key)) {
+            syncedEventsRef.current.add(key);
+            void Promise.all([
+              refreshSnapshot(),
+              refreshMilitary(),
+              refreshExpeditions(),
+              refreshReports(),
+            ]);
+          }
+        } else if (
+          (exp.status === 'RETURNING' || exp.status === 'RECALLED') &&
+          exp.returnAt
+        ) {
+          const returnMs = new Date(exp.returnAt).getTime();
+          const key = `exp-ret:${exp.id}`;
+          if (t >= returnMs && !syncedEventsRef.current.has(key)) {
+            syncedEventsRef.current.add(key);
+            pushToast(tShell('expeditionCompleted', { polis: snapshot.name }), 'success');
+            void Promise.all([
+              refreshSnapshot(),
+              refreshMilitary(),
+              refreshExpeditions(),
+              refreshReports(),
+            ]);
+          }
+        }
+      }
     }, 1000);
 
     return () => window.clearInterval(id);
   }, [
+    expeditions,
+    military?.queue,
     pushToast,
+    refreshExpeditions,
+    refreshMilitary,
     refreshProgression,
+    refreshReports,
     refreshSnapshot,
     router,
     snapshot.activeDivinePowers,
+    snapshot.name,
     snapshot.queue,
     snapshot.researchQueue,
     tBld,
+    tMil,
     tProg,
+    tShell,
     tToasts,
   ]);
 
@@ -742,11 +933,220 @@ export function PolisProvider({
     [busyAction, pushToast, refreshProgression, resolveErrorText, snapshot.id, tProg]
   );
 
+  const recruitMilitary = useCallback(
+    async (
+      kind: 'unit' | 'defense',
+      entityId: string,
+      quantity: number
+    ): Promise<boolean> => {
+      if (busyAction) return false;
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch(`/api/polis/${snapshot.id}/military/recruit`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind, entityId, quantity }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveMilitaryError(payload));
+          return false;
+        }
+        const nameKey =
+          kind === 'unit' ? `units.${entityId}.name` : `defenses.${entityId}.name`;
+        const name = tMil.has(nameKey) ? tMil(nameKey) : entityId;
+        pushToast(tMil('toasts.recruited', { qty: quantity, name }), 'success');
+        await Promise.all([refreshSnapshot(), refreshMilitary()]);
+        return true;
+      } catch {
+        setErrorMsg(tMil('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      pushToast,
+      refreshMilitary,
+      refreshSnapshot,
+      resolveMilitaryError,
+      snapshot.id,
+      tMil,
+    ]
+  );
+
+  const cancelMilitaryQueue = useCallback(
+    async (queueId: string): Promise<boolean> => {
+      if (busyAction) return false;
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch(
+          `/api/polis/${snapshot.id}/military/queue/${queueId}`,
+          { method: 'DELETE' }
+        );
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveMilitaryError(payload));
+          return false;
+        }
+        pushToast(
+          tMil('toasts.canceled', {
+            count: payload.remainingCanceled ?? 0,
+          }),
+          'warning'
+        );
+        await Promise.all([refreshSnapshot(), refreshMilitary()]);
+        return true;
+      } catch {
+        setErrorMsg(tMil('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      pushToast,
+      refreshMilitary,
+      refreshSnapshot,
+      resolveMilitaryError,
+      snapshot.id,
+      tMil,
+    ]
+  );
+
+  const setDefensiveDoctrine = useCallback(
+    async (doctrine: DoctrineId): Promise<boolean> => {
+      if (busyAction) return false;
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch(`/api/polis/${snapshot.id}/doctrine`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doctrine }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveMilitaryError(payload));
+          return false;
+        }
+        const docName = tMil(`doctrines.${doctrine}.name`);
+        pushToast(tShell('doctrineUpdated', { doctrine: docName }), 'success');
+        await Promise.all([refreshSnapshot(), refreshMilitary()]);
+        return true;
+      } catch {
+        setErrorMsg(tMil('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      pushToast,
+      refreshMilitary,
+      refreshSnapshot,
+      resolveMilitaryError,
+      snapshot.id,
+      tMil,
+      tShell,
+    ]
+  );
+
+  const dispatchExpedition = useCallback(
+    async (payload: {
+      originPolisId: string;
+      missionType: ExpeditionMissionType;
+      doctrine: DoctrineId;
+      units: Record<string, number>;
+      targetPoiId: string;
+    }): Promise<{ ok: boolean; errorCode?: string; errorMessage?: string }> => {
+      if (busyAction) return { ok: false };
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch('/api/expeditions/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const msg = resolveMilitaryError(data);
+          return { ok: false, errorCode: data.code, errorMessage: msg };
+        }
+        pushToast(tMil('toasts.dispatched'), 'success');
+        await Promise.all([
+          refreshSnapshot(),
+          refreshMilitary(),
+          refreshExpeditions(),
+        ]);
+        return { ok: true };
+      } catch {
+        return { ok: false, errorMessage: tMil('errors.GENERIC') };
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      pushToast,
+      refreshExpeditions,
+      refreshMilitary,
+      refreshSnapshot,
+      resolveMilitaryError,
+      tMil,
+    ]
+  );
+
+  const recallExpedition = useCallback(
+    async (expeditionId: string): Promise<boolean> => {
+      if (busyAction) return false;
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch(`/api/expeditions/${expeditionId}/recall`, {
+          method: 'POST',
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveMilitaryError(payload));
+          return false;
+        }
+        pushToast(tMil('toasts.recalled'), 'warning');
+        await Promise.all([refreshExpeditions(), refreshSnapshot(), refreshMilitary()]);
+        return true;
+      } catch {
+        setErrorMsg(tMil('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      pushToast,
+      refreshExpeditions,
+      refreshMilitary,
+      refreshSnapshot,
+      resolveMilitaryError,
+      tMil,
+    ]
+  );
+
   const value = useMemo<PolisContextValue>(
     () => ({
       snapshot,
       progression,
       progressionLoading,
+      military,
+      militaryLoading,
+      expeditions,
+      reports,
       allPolises: initialPolises,
       liveResources,
       resourcePopups,
@@ -765,6 +1165,9 @@ export function PolisProvider({
       clearError: () => setErrorMsg(null),
       refreshSnapshot,
       refreshProgression,
+      refreshMilitary,
+      refreshExpeditions,
+      refreshReports,
       selectPolis,
       upgradeBuilding,
       cancelQueueItem,
@@ -774,29 +1177,46 @@ export function PolisProvider({
       startDevotion,
       cancelDevotion,
       castPower,
+      recruitMilitary,
+      cancelMilitaryQueue,
+      setDefensiveDoctrine,
+      dispatchExpedition,
+      recallExpedition,
     }),
     [
       ascendEra,
       busyAction,
       cancelDevotion,
+      cancelMilitaryQueue,
       cancelQueueItem,
       cancelScience,
       castPower,
+      dispatchExpedition,
       errorMsg,
+      expeditions,
       feedbackToast,
       hoverPreview,
       initialPolises,
       liveResources,
+      military,
+      militaryLoading,
       nightTruceEnabled,
       nowMs,
       playerStats,
       progression,
       progressionLoading,
       pushToast,
+      recallExpedition,
+      recruitMilitary,
+      refreshExpeditions,
+      refreshMilitary,
       refreshProgression,
+      refreshReports,
       refreshSnapshot,
+      reports,
       resourcePopups,
       selectPolis,
+      setDefensiveDoctrine,
       snapshot,
       startDevotion,
       startScience,

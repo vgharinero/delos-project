@@ -449,6 +449,67 @@
       "mycenaean_vault": "Mycenaean Vault",
       "minoan_palace": "Shattered Minoan Palace",
       "bronze_citadel": "Abandoned Bronze Citadel"
+    },
+    "realmSwitcherAria": "Switch realm",
+    "refresh": "Refresh",
+    "filters": {
+      "label": "Map Layers",
+      "islands": "Islands",
+      "pois": "POIs",
+      "polises": "Polises",
+      "expeditions": "Expeditions"
+    },
+    "coordLabel": "Canonical Coord",
+    "islandLabel": "Island {id}",
+    "islandSize": "{count} hexes",
+    "openSea": "Open Sea (00)",
+    "hoverPrompt": "Hover or tap any hex to inspect coordinates",
+    "actions": {
+      "attackPve": "Attack PvE",
+      "exploreRuins": "Explore Ruins",
+      "centerHere": "Center View",
+      "closeDrawer": "Close Inspector",
+      "viewMilitary": "Open Army & Fleet"
+    },
+    "respawningLabel": "Respawning",
+    "respawningIn": "Regenerates in {time}",
+    "availableNow": "Active Encounter",
+    "expeditionsLegend": {
+      "land": "Land March",
+      "naval": "Naval Voyage"
+    },
+    "expeditionDrawer": {
+      "title": "Active Movements Nearby",
+      "landMarch": "Land March",
+      "navalVoyage": "Naval Voyage",
+      "outbound": "Outbound",
+      "returning": "Returning",
+      "recalled": "Recalled",
+      "eta": "ETA {time}"
+    },
+    "combatModifiers": {
+      "title": "Biome Combat Modifiers",
+      "PLAINS": "Cavalry attack +15% · Open flanking ground",
+      "FOREST": "Ranged defense +22%, attack +10% · Cavalry attack −18% · Defender +8%",
+      "MOUNTAIN": "Thermopylae pass: Infantry defense +35% · Defender +15%, Attacker −10% · Cavalry −18%, Siege −15%",
+      "BEACH": "Amphibious landing: Attacker −15% · Defender +5% · Coastal defenses +15%",
+      "SACRED_GROVE": "Mythic aura: Mythic attack & defense +22% · Defender +5%",
+      "COASTAL_SEA": "Bireme attack +20% · Coastal defenses +20%",
+      "DEEP_SEA": "Trireme attack +25% · Coastal defenses −10%"
+    },
+    "drawer": {
+      "eyebrow": "Hex Inspector",
+      "buildableShort": "Colonizable",
+      "unbuildableShort": "Impassable",
+      "distanceShort": "{count} hexes",
+      "ownerYou": "Your Polis",
+      "ownerRival": "Rival Polis",
+      "capitalBadge": "Capital",
+      "colonyBadge": "Colony",
+      "noEntity": "Unclaimed hex. Select a PvE encounter to dispatch an expedition.",
+      "shrineHint": "Sacred Shrines are contested territorial objectives in Alliance campaigns.",
+      "bastionHint": "Realm Bastions are central fortresses contested via coordinated Alliance assaults.",
+      "pveReady": "Dispatch forces directly from your active polis ({polis})."
     }
   },
   "admin": {
@@ -491,7 +552,17 @@
       "research": "Knowledge & Faith",
       "troops": "Army",
       "fleets": "Fleet"
-    }
+    },
+    "relicsLabel": "Relics",
+    "relicsTooltip": "Mythic relics earned strictly in-game (PvE, shrines & titans). Used for Heroes and sacred rites — never purchasable.",
+    "expeditionOutbound": "Outbound",
+    "expeditionReturning": "Returning",
+    "expeditionRecalled": "Recalled",
+    "armyQueueUnit": "Recruitment",
+    "doctrineUpdated": "Defensive doctrine updated: {doctrine}",
+    "unitQueueCompleted": "Recruitment completed: {name}",
+    "expeditionCompleted": "Expedition returned to {polis}",
+    "dispatchAction": "Expedition"
   },
   "toasts": {
     "queued": "{building} (Lvl {level}) queued",
@@ -947,6 +1018,468 @@
       "devotionCompleted": "Devotion {name} reached Lvl {level}!",
       "powerCast": "{name} invoked on {polis}!",
       "powerExpired": "{name} has faded."
+    }
+  },
+  "military": {
+    "eyebrow": "War Council",
+    "title": "Army, Defense & Fleet",
+    "subtitle": "Recruit mortal phalanxes, mythic beasts, and triremes. Track live marches and inspect deterministic battle reports.",
+    "openMapCta": "Open Map",
+    "summary": {
+      "workersUsed": "Army Workers",
+      "grainUpkeep": "Grain Upkeep",
+      "cargoCap": "Fleet Cargo",
+      "activeMovements": "Active Movements",
+      "perHour": "{value}/h"
+    },
+    "tabs": {
+      "barracks": "Barracks",
+      "mythic": "Mythic Temple",
+      "shipyard": "Shipyard",
+      "defenses": "Wall & Defenses",
+      "movements": "Active Movements",
+      "simulator": "Simulator"
+    },
+    "sections": {
+      "humanUnits": "Mortal Troops & Siege",
+      "heroes": "Heroes (Anti-Mythic)",
+      "majorMythic": "Major God Mythic Beasts",
+      "minorMythic": "Minor God Mythic Beasts",
+      "navalFleet": "Warships, Transports & Scouts",
+      "fixedDefenses": "Fixed Polis Fortifications",
+      "activeQueue": "Active Recruitment Queue",
+      "recentReports": "Recent Battle Reports"
+    },
+    "families": {
+      "human": "Human",
+      "hero": "Hero",
+      "mythic": "Mythic",
+      "naval": "Naval"
+    },
+    "roles": {
+      "infantry": "Infantry",
+      "ranged": "Ranged",
+      "cavalry": "Cavalry",
+      "siege": "Siege",
+      "hero": "Hero",
+      "mythic": "Mythic",
+      "scout": "Scout",
+      "transport": "Transport",
+      "warship": "Warship",
+      "colony": "Colony"
+    },
+    "stats": {
+      "attack": "ATK",
+      "defense": "DEF",
+      "hp": "HP",
+      "speed": "SPD",
+      "cargo": "Cargo",
+      "slots": "Slots",
+      "weight": "Wt",
+      "upkeep": "Upkeep",
+      "workers": "Workers",
+      "owned": "Owned",
+      "rebuildRatio": "{pct}% Rebuilt",
+      "coastal": "Coastal",
+      "inland": "Land",
+      "antiNaval": "vs Fleet {mult}×",
+      "antiLand": "vs Land {mult}×",
+      "unitTime": "{time} / unit",
+      "totalTime": "Total {time}"
+    },
+    "actions": {
+      "recruit": "Recruit",
+      "buildDefense": "Fortify",
+      "quantityLabel": "Qty",
+      "cancelRefund": "Cancel (80% refund)",
+      "recall": "Recall",
+      "viewReport": "View Report",
+      "openReports": "Battle Reports",
+      "simulate": "Run Simulation",
+      "simulating": "Simulating...",
+      "resetSim": "Reset",
+      "copyShareLink": "Copy Share Link",
+      "copiedShareLink": "Link copied!",
+      "copyEmbed": "Copy Embed",
+      "copiedEmbed": "Embed copied!",
+      "close": "Close",
+      "dispatch": "Dispatch Expedition",
+      "dispatching": "Dispatching...",
+      "max": "Max",
+      "clear": "Clear"
+    },
+    "prereqs": {
+      "era": "Era {era}",
+      "building": "{name} Lvl {level}",
+      "tech": "Tech: {name} Lvl {level}",
+      "devotion": "Devotion: {name} Lvl {level}",
+      "majorGod": "Major God: {name}",
+      "minorGod": "Minor God: {name}",
+      "locked": "Locked",
+      "unlocked": "Ready"
+    },
+    "queue": {
+      "empty": "No units or fortifications currently in training.",
+      "progress": "{done} / {total} completed",
+      "remaining": "{count} remaining",
+      "refundHint": "Canceling refunds 80% of remaining units."
+    },
+    "toasts": {
+      "recruited": "Queued {qty}× {name}",
+      "canceled": "Canceled {count} remaining (80% refunded)",
+      "recalled": "Expedition recalled — returning home.",
+      "dispatched": "Expedition dispatched!"
+    },
+    "doctrineSelector": {
+      "eyebrow": "Polis Posture",
+      "title": "Defensive Tactical Doctrine",
+      "subtitle": "Secret battle stance applied whenever this polis is attacked. Hidden from enemies without high espionage.",
+      "activeBadge": "Active",
+      "saving": "Saving...",
+      "strongVs": "Strong vs",
+      "weakVs": "Weak vs"
+    },
+    "doctrines": {
+      "PHALANX": {
+        "name": "Phalanx",
+        "short": "Phalanx",
+        "desc": "Interlocking bronze shields reinforce frontal infantry and hold narrow passes.",
+        "strongAgainst": "Flank Charge, Swift Raid",
+        "weakAgainst": "Arrow Volley, Mythic Assault"
+      },
+      "FLANK_CHARGE": {
+        "name": "Flank Charge",
+        "short": "Flank",
+        "desc": "Swift cavalry strikes shatter enemy archers and rear siege engines.",
+        "strongAgainst": "Arrow Volley",
+        "weakAgainst": "Phalanx"
+      },
+      "ARROW_VOLLEY": {
+        "name": "Arrow Volley",
+        "short": "Volley",
+        "desc": "Massed ranged fire wears down dense formations across opening rounds.",
+        "strongAgainst": "Phalanx",
+        "weakAgainst": "Flank Charge, Swift Raid"
+      },
+      "MYTHIC_ASSAULT": {
+        "name": "Mythic Assault",
+        "short": "Mythic",
+        "desc": "Channel sacred aura and terrifying beasts to break mortal ranks.",
+        "strongAgainst": "Phalanx, Swift Raid",
+        "weakAgainst": "Phalanx with Heroes"
+      },
+      "SWIFT_RAID": {
+        "name": "Swift Raid",
+        "short": "Raid",
+        "desc": "Hit-and-run plundering maximizes spoils (+28% loot) while limiting casualties.",
+        "strongAgainst": "Arrow Volley",
+        "weakAgainst": "Phalanx"
+      }
+    },
+    "units": {
+      "MILITIA": {
+        "name": "Militia",
+        "desc": "Levied citizen spearmen suited for early island skirmishes."
+      },
+      "HOPLITE": {
+        "name": "Hoplite",
+        "desc": "Heavy shield-bearing infantry. Counters cavalry and holds the phalanx."
+      },
+      "ARCHER": {
+        "name": "Archer",
+        "desc": "Disciplined bowmen who harass heavy infantry from range."
+      },
+      "HIPPEIS": {
+        "name": "Hippeis",
+        "desc": "Aristocratic cavalry adept at flanking ranged units."
+      },
+      "BATTERING_RAM": {
+        "name": "Battering Ram",
+        "desc": "Timber siege engine built to shatter walls and fortifications."
+      },
+      "CATAPULT": {
+        "name": "Catapult",
+        "desc": "Heavy torsion artillery that pounds defenses from afar."
+      },
+      "CHAMPION": {
+        "name": "Champion",
+        "desc": "Fabled mortal hero wielding relic-forged arms. Counters mythic beasts."
+      },
+      "ORACLE_CAPTAIN": {
+        "name": "Oracle Captain",
+        "desc": "Inspiring commander blessed by foresight and heavy spoils capacity."
+      },
+      "DEMIGOD": {
+        "name": "Demigod",
+        "desc": "Semi-divine avatar capable of felling titans and monsters alike."
+      },
+      "THUNDER_LION": {
+        "name": "Thunder Lion",
+        "desc": "Lightning-crowned beast sacred to Zeus."
+      },
+      "KRAKEN_SPAWN": {
+        "name": "Kraken Spawn",
+        "desc": "Abyssal sea horror obeying Poseidon across open waves."
+      },
+      "CERBERUS": {
+        "name": "Cerberus",
+        "desc": "Three-headed hound of Hades with formidable armor."
+      },
+      "GOLDEN_GRIFFIN": {
+        "name": "Golden Griffin",
+        "desc": "Swift aerial guardian consecrated to Hera."
+      },
+      "SACRED_BOAR": {
+        "name": "Sacred Boar",
+        "desc": "Relentless tusked colossus favored by Demeter."
+      },
+      "HEARTH_GUARDIAN": {
+        "name": "Hearth Guardian",
+        "desc": "Unyielding stone sentinel blessed by Hestia."
+      },
+      "MINOTAUR": {
+        "name": "Minotaur",
+        "desc": "Brutal horned brute summoned in Athena’s service."
+      },
+      "CENTAUR": {
+        "name": "Centaur",
+        "desc": "Blazingly fast archer-charger devoted to Hermes."
+      },
+      "CYCLOPS": {
+        "name": "Cyclops",
+        "desc": "One-eyed giant swinging crushing boulders for Ares."
+      },
+      "SATYR": {
+        "name": "Satyr",
+        "desc": "Agile woodland stalker aligned with Persephone."
+      },
+      "SPHINX": {
+        "name": "Sphinx",
+        "desc": "Sun-blessed riddle guardian of Apollo."
+      },
+      "HYDRA": {
+        "name": "Hydra",
+        "desc": "Multi-headed marsh titan surging with Dionysus’ fury."
+      },
+      "SIREN": {
+        "name": "Siren",
+        "desc": "Enchanting naval predator serving Aphrodite."
+      },
+      "CHIMERA": {
+        "name": "Chimera",
+        "desc": "Fire-breathing horror answering Artemis’ hunt."
+      },
+      "BRONZE_COLOSSUS": {
+        "name": "Bronze Colossus",
+        "desc": "Towering automaton forged in Hephaestus’ fires."
+      },
+      "EMPUSA": {
+        "name": "Empusa",
+        "desc": "Spectral strike spirit conjured under Hecate."
+      },
+      "PHOENIX": {
+        "name": "Phoenix",
+        "desc": "Solar bird of rebirth soaring for Helios."
+      },
+      "WINGED_PEGASUS": {
+        "name": "Winged Pegasus",
+        "desc": "Rapid divine steed heralding Nike’s victory."
+      },
+      "SCOUT_SHIP": {
+        "name": "Scout Ship",
+        "desc": "Nimble galley built for speed and naval reconnaissance."
+      },
+      "TRANSPORT_GALLEY": {
+        "name": "Transport Galley",
+        "desc": "Carries 10 transport weight of land troops and heavy cargo across seas."
+      },
+      "BIREME": {
+        "name": "Bireme",
+        "desc": "Agile twin-banked warship excelling in coastal waters."
+      },
+      "TRIREME": {
+        "name": "Trireme",
+        "desc": "Formidable warship of the line dominating deep seas."
+      },
+      "FIRE_SHIP": {
+        "name": "Fire Ship",
+        "desc": "Heavy vessel unleashing Greek fire against enemy armadas."
+      },
+      "COLONY_SHIP": {
+        "name": "Colony Ship",
+        "desc": "Grand vessel equipped to establish new coastal polises."
+      }
+    },
+    "defenses": {
+      "WATCHTOWER": {
+        "name": "Watchtower",
+        "desc": "Elevated stone tower harassing approaching raiders."
+      },
+      "BALLISTA": {
+        "name": "Ballista",
+        "desc": "Mounted bolt-thrower piercing infantry and cavalry."
+      },
+      "COASTAL_BATTERY": {
+        "name": "Coastal Battery",
+        "desc": "Heavy shore catapult targeting landing fleets and warships."
+      },
+      "GREEK_FIRE_SIPHON": {
+        "name": "Greek Fire Siphon",
+        "desc": "Bronze flame projector devastating fleets and siege lines."
+      }
+    },
+    "movements": {
+      "empty": "No active expeditions at sea or on the march.",
+      "emptyHint": "Open the Archipelago map to launch raids against PvE encounters.",
+      "noReports": "No battle reports recorded yet.",
+      "missionAttack": "PvE Assault",
+      "missionExplore": "Explore Ruins",
+      "navalTag": "Naval",
+      "landTag": "Land",
+      "status": {
+        "OUTBOUND": "Outbound",
+        "RETURNING": "Returning",
+        "RECALLED": "Recalled",
+        "COMPLETED": "Completed"
+      },
+      "etaLabel": "Arrives in",
+      "returnLabel": "Returns in",
+      "targetLabel": "Target",
+      "doctrineLabel": "Doctrine",
+      "unitsSent": "Forces",
+      "cargoLabel": "Cargo",
+      "grainSpent": "Grain spent: {amount}",
+      "winner": {
+        "attacker": "Victory",
+        "defender": "Defeat",
+        "draw": "Draw"
+      }
+    },
+    "simulator": {
+      "disclaimerTitle": "Approximate Projection Only",
+      "disclaimerBody": "Enemy doctrines, hidden divine powers, and live server PRNG seeds may change the real outcome. Battle resolution is always executed authoritatively on the server.",
+      "attackerTitle": "Attacker Force",
+      "defenderTitle": "Defender Force",
+      "terrainLabel": "Terrain Biome",
+      "doctrineLabel": "Tactical Doctrine",
+      "wallLabel": "Wall Level",
+      "navalToggle": "Cross-Island Naval Battle",
+      "navalDesc": "Runs Phase 1 naval clash before amphibious landing.",
+      "unitsLabel": "Units",
+      "defensesLabel": "Fixed Defenses",
+      "resultTitle": "Projected Outcome",
+      "navalRounds": "Naval Rounds",
+      "landRounds": "Land Rounds",
+      "attackerLosses": "Attacker Losses",
+      "defenderLosses": "Defender Losses",
+      "rebuiltLabel": "Projected Rebuilt Defenses",
+      "gloryLabel": "Est. Glory",
+      "sunkWarning": "Transport galleys sunk in Phase 1 — land forces never disembarked.",
+      "noResultYet": "Configure forces and click Run Simulation to preview the clash."
+    },
+    "dispatchModal": {
+      "eyebrow": "Expedition Orders",
+      "title": "Dispatch Expedition",
+      "missionLabel": "Mission Type",
+      "attackPve": "Attack PvE",
+      "exploreRuins": "Explore Ruins",
+      "destinationLabel": "Destination",
+      "routeLand": "Same Island · Land March",
+      "routeNaval": "Cross-Island · Naval Voyage (Requires Transports)",
+      "routeCrossRealm": "Cross-Realm · Naval Voyage (Requires Rite)",
+      "doctrineLabel": "Secret Tactical Doctrine",
+      "doctrineHint": "Hidden on the map. Revealed only post-battle or via high espionage.",
+      "unitsTitle": "Select Owned Garrison",
+      "noOwnedUnits": "No units currently stationed in this polis. Recruit forces in Barracks or Shipyard first.",
+      "transportPreview": "Transport Capacity",
+      "slotsUsed": "{used} / {total} slots",
+      "cargoCap": "Cargo: {cap}",
+      "slowestSpeed": "Slowest Speed: {speed}",
+      "selectedCount": "{count} units selected",
+      "transportMissingWarning": "Cross-island voyages require Transport Galleys for all land troops.",
+      "emptyWarning": "Select at least one unit to dispatch.",
+      "landShipWarning": "Pure ships cannot march across land without land troops.",
+      "confirmCta": "Launch Expedition",
+      "originLabel": "Origin Polis"
+    },
+    "reportModal": {
+      "eyebrow": "Deterministic Battle Chronicle",
+      "title": "Combat Report",
+      "victory": "Attacker Victory",
+      "defeat": "Defender Victory",
+      "draw": "Stalemate",
+      "terrainLabel": "Biome",
+      "coordLabel": "Location",
+      "gloryLabel": "Glory",
+      "dateLabel": "Resolved",
+      "doctrinesTitle": "Revealed Tactical Doctrines",
+      "attackerDoctrine": "Attacker Doctrine",
+      "defenderDoctrine": "Defender Doctrine",
+      "phaseNaval": "Phase 1 · Naval Clash",
+      "phaseLand": "Phase 2 · Land Battle",
+      "phaseLoot": "Phase 3 · Spoils & Loot",
+      "phaseSkipped": "Skipped",
+      "noNavalCombat": "Land march on same island — naval clash bypassed.",
+      "sunkenTransportsTitle": "Transports Sunk Before Landing",
+      "sunkenTransportsBody": "Attacker escorts were destroyed at sea. All transport galleys sank and no land troops reached the shore.",
+      "wallBonus": "Wall Defense Bonus: +{pct}%",
+      "roundHeader": "Round",
+      "atkPower": "Atk Power",
+      "defPower": "Def Power",
+      "atkLoss": "Atk Loss",
+      "defLoss": "Def Loss",
+      "remaining": "Left",
+      "rebuiltTitle": "Rebuilt Fixed Defenses",
+      "rebuiltEmpty": "No fortifications destroyed or rebuilt.",
+      "lossesLabel": "Losses",
+      "survivorsLabel": "Survivors",
+      "cargoUsed": "Cargo carried: {used} / {cap}",
+      "shareLabel": "Shareable Link & Forum Embed",
+      "ruinsTitle": "Ancient Ruins Outcome",
+      "ruinsOutcomes": {
+        "treasure": "Hidden Treasury Discovered",
+        "relic": "Mythic Relic Recovered",
+        "mercenaries": "Mercenaries Joined Your Ranks",
+        "clue": "Ancient Oracle Clue Found",
+        "ambush": "Ruins Guardian Ambush"
+      },
+      "loading": "Loading battle chronicle...",
+      "notFound": "Battle report unavailable or access denied."
+    },
+    "errors": {
+      "INVALID_ENTITY": "Unknown unit or defense.",
+      "INVALID_QUANTITY": "Quantity must be between 1 and 500.",
+      "ERA_REQUIREMENT_NOT_MET": "Your polis has not reached the required Era.",
+      "BUILDING_REQUIREMENT_NOT_MET": "Required building level not yet constructed.",
+      "TECH_REQUIREMENT_NOT_MET": "Required Academy technology not researched.",
+      "DEVOTION_REQUIREMENT_NOT_MET": "Required Temple devotion not attained.",
+      "MAJOR_GOD_MISMATCH": "This mythic unit serves a different Major God.",
+      "MINOR_GOD_NOT_OWNED": "You must pledge to the required Minor God first.",
+      "INSUFFICIENT_RESOURCES": "Insufficient wood, stone, grain, or gold.",
+      "INSUFFICIENT_FAITH": "Insufficient Faith in this polis.",
+      "INSUFFICIENT_RELICS": "Insufficient Relics.",
+      "INSUFFICIENT_GRAIN": "Insufficient grain for expedition travel fuel.",
+      "EMPTY_ARMY": "Select at least one unit to dispatch.",
+      "INSUFFICIENT_UNITS": "Not enough owned units stationed in this polis.",
+      "NAVAL_TRANSPORT_REQUIRED": "Cross-island voyages require naval ships.",
+      "INSUFFICIENT_TRANSPORT_CAPACITY": "Not enough Transport Galley slots for your land troops.",
+      "REALM_CROSSING_LOCKED": "Cross-realm voyages require the Realm Crossing Rite devotion.",
+      "INVALID_MISSION_COMPOSITION": "Ships cannot march across land without land troops.",
+      "POI_RESPAWNING": "This encounter is currently regenerating.",
+      "POI_NOT_FOUND": "Target encounter was not found.",
+      "INVALID_TARGET": "Invalid mission target for this encounter type.",
+      "TARGET_REQUIRED": "A valid target encounter is required.",
+      "CANNOT_RECALL": "Only outbound expeditions can be recalled.",
+      "EXPEDITION_NOT_FOUND": "Expedition not found.",
+      "QUEUE_ITEM_NOT_FOUND": "Queue item already completed or removed.",
+      "NO_PATH_FOUND": "No valid route exists to this destination.",
+      "ORIGIN_NOT_FOUND": "Origin polis coordinates invalid.",
+      "TARGET_NOT_FOUND": "Destination coordinates invalid.",
+      "INVALID_DOCTRINE": "Invalid tactical doctrine.",
+      "POLIS_NOT_FOUND": "Polis not found.",
+      "REPORT_NOT_FOUND": "Report not found.",
+      "FORBIDDEN": "Access denied to this report.",
+      "GENERIC": "Unable to complete military action."
     }
   }
 }

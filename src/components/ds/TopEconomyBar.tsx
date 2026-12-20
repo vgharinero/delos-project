@@ -123,6 +123,13 @@ export type EconomyEraBadge = {
   onClick?: () => void;
 };
 
+export type EconomyRelicsBadge = {
+  label: string;
+  count: number;
+  tooltip?: string;
+  onClick?: () => void;
+};
+
 export type TopEconomyActivePower = {
   id: string;
   label: string;
@@ -173,6 +180,7 @@ type TopEconomyBarProps = {
   popups?: EconomyDeltaPopup[];
   telemetryMeta?: EconomyTelemetryMeta;
   eraBadge?: EconomyEraBadge;
+  relicsBadge?: EconomyRelicsBadge;
   activePowers?: TopEconomyActivePower[];
   breakdowns?: Partial<
     Record<DsResourceKey | 'faith' | 'workers' | 'joy', EconomyBreakdownRow[]>
@@ -417,6 +425,7 @@ export function TopEconomyBar({
   popups = [],
   telemetryMeta,
   eraBadge,
+  relicsBadge,
   activePowers = [],
   breakdowns,
   labels,
@@ -733,7 +742,8 @@ export function TopEconomyBar({
     },
   ];
 
-  const hasMetaStrip = Boolean(eraBadge) || activePowers.length > 0;
+  const hasMetaStrip =
+    Boolean(eraBadge) || Boolean(relicsBadge) || activePowers.length > 0;
 
   return (
     <div className="w-full space-y-1.5">
@@ -761,6 +771,33 @@ export function TopEconomyBar({
               ) : (
                 <span className="ds-num inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border border-[var(--ds-border-gilded)] bg-[var(--ds-surface)] text-[var(--ds-gold-bright)] font-semibold">
                   {eraBadge.label}
+                </span>
+              ))}
+
+            {relicsBadge &&
+              (relicsBadge.onClick ? (
+                <button
+                  type="button"
+                  onClick={relicsBadge.onClick}
+                  title={relicsBadge.tooltip}
+                  className="ds-num inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border border-[rgba(194,142,72,0.5)] bg-[rgba(194,142,72,0.1)] hover:bg-[rgba(194,142,72,0.18)] text-[var(--ds-ochre-soft)] font-semibold transition-colors cursor-pointer min-h-[28px]"
+                >
+                  <ResourceIcon kind="relics" size={14} />
+                  <span>{relicsBadge.count.toLocaleString()}</span>
+                  <span className="text-[var(--ds-ink-muted)] font-medium">
+                    {relicsBadge.label}
+                  </span>
+                </button>
+              ) : (
+                <span
+                  title={relicsBadge.tooltip}
+                  className="ds-num inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border border-[rgba(194,142,72,0.5)] bg-[rgba(194,142,72,0.1)] text-[var(--ds-ochre-soft)] font-semibold min-h-[28px]"
+                >
+                  <ResourceIcon kind="relics" size={14} />
+                  <span>{relicsBadge.count.toLocaleString()}</span>
+                  <span className="text-[var(--ds-ink-muted)] font-medium">
+                    {relicsBadge.label}
+                  </span>
                 </span>
               ))}
           </div>

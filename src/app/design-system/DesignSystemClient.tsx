@@ -349,6 +349,7 @@ export function DesignSystemClient() {
                 ['joy', 'Júbilo'],
                 ['faith', 'Devoción'],
                 ['ambrosia', 'Ambrosía'],
+                ['relics', 'Reliquias'],
               ] as [GameResourceIconKind, string][]
             ).map(([kind, label]) => (
               <span key={kind} className="inline-flex items-center gap-1.5 text-xs text-[var(--ds-ink-muted)]">

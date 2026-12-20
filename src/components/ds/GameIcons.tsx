@@ -8,7 +8,8 @@ export type GameResourceIconKind =
   | 'workers'
   | 'joy'
   | 'faith'
-  | 'ambrosia';
+  | 'ambrosia'
+  | 'relics';
 
 type ResourceIconProps = {
   kind: GameResourceIconKind;
@@ -197,6 +198,36 @@ export function ResourceIcon({
             strokeWidth="1"
           />
           <path d="M7.5 17H12.5" stroke="#DFCCF0" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'relics':
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox="0 0 20 20"
+          fill="none"
+          aria-hidden="true"
+          className={`shrink-0 ${className}`.trim()}
+        >
+          {/* Antique bronze & amber relic shard (in-game only, distinct from Tyrian ambrosia) */}
+          <path
+            d="M10 2L16.2 7.4L13.5 17.2H6.5L3.8 7.4L10 2Z"
+            fill="#A67438"
+            stroke="#E3C888"
+            strokeWidth="1.15"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M10 4.6L13.6 8.2L11.8 14.8H8.2L6.4 8.2L10 4.6Z"
+            fill="#DEB477"
+          />
+          <path
+            d="M10 4.6V14.8"
+            stroke="#7A5024"
+            strokeWidth="1"
+            strokeLinecap="round"
+          />
         </svg>
       );
   }
