@@ -13,6 +13,7 @@ import {
 import { RealmIdSchema } from '@/lib/game/registries';
 import { getServerStatus } from '@/lib/game/server-state';
 import { syncRealmPoiRespawns } from '@/lib/game/sync';
+import { getRealmTerritoriesSummary } from '@/lib/game/territory-actions';
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -53,14 +54,16 @@ export async function GET(req: Request) {
     .innerJoin(users, eq(polises.userId, users.id))
     .where(eq(polises.realm, realm));
 
-  const [protectionMap, colonizeSummary, realmPois] = await Promise.all([
-    getPointsAndProtectionByUserIds(
-      db,
-      realmPolises.map((p) => p.userId)
-    ),
-    getUserColonizeSummary(db, user.id),
-    db.select().from(worldPois).where(eq(worldPois.realm, realm)),
-  ]);
+  const [protectionMap, colonizeSummary, realmPois, territorySummary] =
+    await Promise.all([
+      getPointsAndProtectionByUserIds(
+        db,
+        realmPolises.map((p) => p.userId)
+      ),
+      getUserColonizeSummary(db, user.id),
+      db.select().from(worldPois).where(eq(worldPois.realm, realm)),
+      getRealmTerritoriesSummary(db, realm, status.config.mapSeed),
+    ]);
 
   const islands = getRealmIslands(status.config.mapSeed, realm).map((island) => ({
     id: island.islandId,
@@ -87,6 +90,8 @@ export async function GET(req: Request) {
       };
     }),
     pois: realmPois,
+    territories: territorySummary.territories,
+    hegemon: territorySummary.hegemon,
     expeditions: activeExpeditions,
   });
 }
