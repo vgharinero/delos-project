@@ -4,8 +4,11 @@ import { ensureDatabaseReady } from '@/db';
 import { polises, users, worldPois, type RealmType } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
 import { REALMS } from '@/lib/game/constants';
+import { getRealmIslands } from '@/lib/game/map-generator';
+import { getActiveMapExpeditions } from '@/lib/game/military-actions';
 import { RealmIdSchema } from '@/lib/game/registries';
 import { getServerStatus } from '@/lib/game/server-state';
+import { syncRealmPoiRespawns } from '@/lib/game/sync';
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -24,6 +27,11 @@ export async function GET(req: Request) {
   const realm: RealmType = parsedRealm.success ? parsedRealm.data : 'OLYMPUS';
 
   const db = await ensureDatabaseReady();
+  const now = new Date();
+
+  // Lazily restore respawning POIs and advance any due active expeditions
+  await syncRealmPoiRespawns(realm, { db, now });
+  const activeExpeditions = await getActiveMapExpeditions(db, realm, now);
 
   const realmPolises = await db
     .select({
@@ -45,15 +53,24 @@ export async function GET(req: Request) {
     .from(worldPois)
     .where(eq(worldPois.realm, realm));
 
+  const islands = getRealmIslands(status.config.mapSeed, realm).map((island) => ({
+    id: island.islandId,
+    name: island.name,
+    size: island.size,
+    centroid: island.centroid,
+  }));
+
   return NextResponse.json({
     realm,
     realmMeta: REALMS[realm],
     mapSeed: status.config.mapSeed,
     fleetSpeed: status.config.fleetSpeed,
+    islands,
     polises: realmPolises.map((p) => ({
       ...p,
       isOwn: p.userId === user.id,
     })),
     pois: realmPois,
+    expeditions: activeExpeditions,
   });
 }

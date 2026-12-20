@@ -11,8 +11,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import type {
   BuildingId,
+  DefenseId,
   DevotionId,
   DivinePowerId,
+  DoctrineId,
   EraNumber,
   MajorGodId,
   MinorGodId,
@@ -20,6 +22,7 @@ import type {
   PoiId,
   RealmId,
   TechId,
+  UnitId,
 } from '@/lib/game/registries';
 
 export const userRoleEnum = pgEnum('user_role', ['ADMIN', 'PLAYER']);
@@ -53,6 +56,7 @@ export const users = pgTable('users', {
   role: userRoleEnum('role').notNull().default('PLAYER'),
   god: text('god').$type<MajorGodId>().notNull(),
   ambrosia: integer('ambrosia').notNull().default(50),
+  relics: integer('relics').notNull().default(0),
   preferredLocale: localeEnum('preferred_locale').notNull().default('en'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
@@ -85,6 +89,10 @@ export const polises = pgTable(
     isCapital: boolean('is_capital').notNull().default(false),
     realm: text('realm').$type<RealmId>().notNull(),
     era: integer('era').$type<EraNumber>().notNull().default(1),
+    defensiveDoctrine: text('defensive_doctrine')
+      .$type<DoctrineId>()
+      .notNull()
+      .default('PHALANX'),
     q: integer('q').notNull(),
     r: integer('r').notNull(),
     wood: integer('wood').notNull().default(500),
@@ -290,17 +298,163 @@ export const divinePowerCooldowns = pgTable(
   ]
 );
 
+export type UnitQueueKind = 'unit' | 'defense';
+export type ExpeditionTargetType = 'poi' | 'polis' | 'territory' | 'hex';
+export type ExpeditionMissionType = 'ATTACK_PVE' | 'EXPLORE_RUINS' | 'RETURN';
+export type ExpeditionStatus = 'OUTBOUND' | 'RETURNING' | 'COMPLETED' | 'RECALLED';
+export type CombatWinner = 'attacker' | 'defender' | 'draw';
+
+export const polisUnits = pgTable(
+  'polis_units',
+  {
+    id: text('id').primaryKey(),
+    polisId: text('polis_id')
+      .notNull()
+      .references(() => polises.id, { onDelete: 'cascade' }),
+    unitId: text('unit_id').$type<UnitId>().notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex('polis_units_polis_unit_uidx').on(table.polisId, table.unitId),
+    index('polis_units_polis_id_idx').on(table.polisId),
+  ]
+);
+
+export const polisDefenses = pgTable(
+  'polis_defenses',
+  {
+    id: text('id').primaryKey(),
+    polisId: text('polis_id')
+      .notNull()
+      .references(() => polises.id, { onDelete: 'cascade' }),
+    defenseId: text('defense_id').$type<DefenseId>().notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex('polis_defenses_polis_defense_uidx').on(
+      table.polisId,
+      table.defenseId
+    ),
+    index('polis_defenses_polis_id_idx').on(table.polisId),
+  ]
+);
+
+export const unitQueues = pgTable(
+  'unit_queues',
+  {
+    id: text('id').primaryKey(),
+    polisId: text('polis_id')
+      .notNull()
+      .references(() => polises.id, { onDelete: 'cascade' }),
+    queueKind: text('queue_kind').$type<UnitQueueKind>().notNull(),
+    buildingId: text('building_id').$type<BuildingId>().notNull(),
+    entityId: text('entity_id').notNull(),
+    quantity: integer('quantity').notNull(),
+    completedCount: integer('completed_count').notNull().default(0),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    unitDurationSeconds: integer('unit_duration_seconds').notNull(),
+    completesAt: timestamp('completes_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [index('unit_queues_polis_id_idx').on(table.polisId)]
+);
+
+export const expeditions = pgTable(
+  'expeditions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    originPolisId: text('origin_polis_id')
+      .notNull()
+      .references(() => polises.id, { onDelete: 'cascade' }),
+    originRealm: text('origin_realm').$type<RealmId>().notNull(),
+    targetRealm: text('target_realm').$type<RealmId>().notNull(),
+    targetQ: integer('target_q').notNull(),
+    targetR: integer('target_r').notNull(),
+    targetType: text('target_type').$type<ExpeditionTargetType>().notNull(),
+    targetId: text('target_id'),
+    missionType: text('mission_type').$type<ExpeditionMissionType>().notNull(),
+    doctrine: text('doctrine').$type<DoctrineId>().notNull(),
+    isNaval: boolean('is_naval').notNull().default(false),
+    pathJson: text('path_json').notNull(),
+    departedAt: timestamp('departed_at', { withTimezone: true }).notNull(),
+    arrivesAt: timestamp('arrives_at', { withTimezone: true }).notNull(),
+    returnAt: timestamp('return_at', { withTimezone: true }),
+    unitsJson: text('units_json').notNull(),
+    cargoJson: text('cargo_json').notNull().default('{}'),
+    grainSpent: integer('grain_spent').notNull().default(0),
+    status: text('status').$type<ExpeditionStatus>().notNull().default('OUTBOUND'),
+    reportId: text('report_id'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('expeditions_user_id_idx').on(table.userId),
+    index('expeditions_origin_polis_id_idx').on(table.originPolisId),
+    index('expeditions_status_arrives_idx').on(table.status, table.arrivesAt),
+    index('expeditions_target_realm_status_idx').on(
+      table.targetRealm,
+      table.status
+    ),
+  ]
+);
+
+export const combatReports = pgTable(
+  'combat_reports',
+  {
+    id: text('id').primaryKey(),
+    seed: text('seed').notNull(),
+    attackerUserId: text('attacker_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    attackerPolisId: text('attacker_polis_id').references(() => polises.id, {
+      onDelete: 'set null',
+    }),
+    defenderUserId: text('defender_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    defenderPolisId: text('defender_polis_id').references(() => polises.id, {
+      onDelete: 'set null',
+    }),
+    targetRealm: text('target_realm').$type<RealmId>().notNull(),
+    targetQ: integer('target_q').notNull(),
+    targetR: integer('target_r').notNull(),
+    targetType: text('target_type').$type<ExpeditionTargetType>().notNull(),
+    targetNameKey: text('target_name_key').notNull(),
+    missionType: text('mission_type').$type<ExpeditionMissionType>().notNull(),
+    winner: text('winner').$type<CombatWinner>().notNull(),
+    attackerDoctrine: text('attacker_doctrine').$type<DoctrineId>().notNull(),
+    defenderDoctrine: text('defender_doctrine').$type<DoctrineId>().notNull(),
+    terrain: text('terrain').notNull(),
+    isNaval: boolean('is_naval').notNull().default(false),
+    summaryJson: text('summary_json').notNull(),
+    shareToken: text('share_token').notNull().unique(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('combat_reports_attacker_user_id_idx').on(table.attackerUserId),
+    index('combat_reports_defender_user_id_idx').on(table.defenderUserId),
+  ]
+);
+
 export type RealmType = RealmId;
 export type GodType = MajorGodId;
 export type BuildingType = BuildingId;
 export type PoiType = PoiId;
 export type {
+  DefenseId,
   DevotionId,
   DivinePowerId,
+  DoctrineId,
   EraNumber,
   MinorGodId,
   NightTruceMode,
   TechId,
+  UnitId,
 };
 export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type LocaleType = (typeof localeEnum.enumValues)[number];

@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS "users" (
   "role" "user_role" DEFAULT 'PLAYER' NOT NULL,
   "god" text NOT NULL,
   "ambrosia" integer DEFAULT 50 NOT NULL,
+  "relics" integer DEFAULT 0 NOT NULL,
   "preferred_locale" "locale_type" DEFAULT 'en' NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -118,6 +119,7 @@ CREATE TABLE IF NOT EXISTS "polises" (
   "is_capital" boolean DEFAULT false NOT NULL,
   "realm" text NOT NULL,
   "era" integer DEFAULT 1 NOT NULL,
+  "defensive_doctrine" text DEFAULT 'PHALANX' NOT NULL,
   "q" integer NOT NULL,
   "r" integer NOT NULL,
   "wood" integer DEFAULT 500 NOT NULL,
@@ -236,6 +238,92 @@ CREATE TABLE IF NOT EXISTS "divine_power_cooldowns" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "divine_power_cooldowns_user_power_uidx" ON "divine_power_cooldowns" ("user_id", "power_id");
 CREATE INDEX IF NOT EXISTS "divine_power_cooldowns_user_id_idx" ON "divine_power_cooldowns" ("user_id");
+
+CREATE TABLE IF NOT EXISTS "polis_units" (
+  "id" text PRIMARY KEY NOT NULL,
+  "polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
+  "unit_id" text NOT NULL,
+  "count" integer DEFAULT 0 NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "polis_units_polis_unit_uidx" ON "polis_units" ("polis_id", "unit_id");
+CREATE INDEX IF NOT EXISTS "polis_units_polis_id_idx" ON "polis_units" ("polis_id");
+
+CREATE TABLE IF NOT EXISTS "polis_defenses" (
+  "id" text PRIMARY KEY NOT NULL,
+  "polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
+  "defense_id" text NOT NULL,
+  "count" integer DEFAULT 0 NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "polis_defenses_polis_defense_uidx" ON "polis_defenses" ("polis_id", "defense_id");
+CREATE INDEX IF NOT EXISTS "polis_defenses_polis_id_idx" ON "polis_defenses" ("polis_id");
+
+CREATE TABLE IF NOT EXISTS "unit_queues" (
+  "id" text PRIMARY KEY NOT NULL,
+  "polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
+  "queue_kind" text NOT NULL,
+  "building_id" text NOT NULL,
+  "entity_id" text NOT NULL,
+  "quantity" integer NOT NULL,
+  "completed_count" integer DEFAULT 0 NOT NULL,
+  "started_at" timestamp with time zone NOT NULL,
+  "unit_duration_seconds" integer NOT NULL,
+  "completes_at" timestamp with time zone NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "unit_queues_polis_id_idx" ON "unit_queues" ("polis_id");
+
+CREATE TABLE IF NOT EXISTS "expeditions" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "origin_polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
+  "origin_realm" text NOT NULL,
+  "target_realm" text NOT NULL,
+  "target_q" integer NOT NULL,
+  "target_r" integer NOT NULL,
+  "target_type" text NOT NULL,
+  "target_id" text,
+  "mission_type" text NOT NULL,
+  "doctrine" text NOT NULL,
+  "is_naval" boolean DEFAULT false NOT NULL,
+  "path_json" text NOT NULL,
+  "departed_at" timestamp with time zone NOT NULL,
+  "arrives_at" timestamp with time zone NOT NULL,
+  "return_at" timestamp with time zone,
+  "units_json" text NOT NULL,
+  "cargo_json" text DEFAULT '{}' NOT NULL,
+  "grain_spent" integer DEFAULT 0 NOT NULL,
+  "status" text DEFAULT 'OUTBOUND' NOT NULL,
+  "report_id" text,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "expeditions_user_id_idx" ON "expeditions" ("user_id");
+CREATE INDEX IF NOT EXISTS "expeditions_origin_polis_id_idx" ON "expeditions" ("origin_polis_id");
+CREATE INDEX IF NOT EXISTS "expeditions_status_arrives_idx" ON "expeditions" ("status", "arrives_at");
+CREATE INDEX IF NOT EXISTS "expeditions_target_realm_status_idx" ON "expeditions" ("target_realm", "status");
+
+CREATE TABLE IF NOT EXISTS "combat_reports" (
+  "id" text PRIMARY KEY NOT NULL,
+  "seed" text NOT NULL,
+  "attacker_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "attacker_polis_id" text REFERENCES "polises"("id") ON DELETE SET NULL,
+  "defender_user_id" text REFERENCES "users"("id") ON DELETE SET NULL,
+  "defender_polis_id" text REFERENCES "polises"("id") ON DELETE SET NULL,
+  "target_realm" text NOT NULL,
+  "target_q" integer NOT NULL,
+  "target_r" integer NOT NULL,
+  "target_type" text NOT NULL,
+  "target_name_key" text NOT NULL,
+  "mission_type" text NOT NULL,
+  "winner" text NOT NULL,
+  "attacker_doctrine" text NOT NULL,
+  "defender_doctrine" text NOT NULL,
+  "terrain" text NOT NULL,
+  "is_naval" boolean DEFAULT false NOT NULL,
+  "summary_json" text NOT NULL,
+  "share_token" text NOT NULL UNIQUE,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "combat_reports_attacker_user_id_idx" ON "combat_reports" ("attacker_user_id");
+CREATE INDEX IF NOT EXISTS "combat_reports_defender_user_id_idx" ON "combat_reports" ("defender_user_id");
 `;
 
 export const MIGRATION_DDL = `
@@ -302,6 +390,8 @@ DO $$ BEGIN
 END $$;
 
 ALTER TABLE "polises" ADD COLUMN IF NOT EXISTS "era" integer DEFAULT 1 NOT NULL;
+ALTER TABLE "polises" ADD COLUMN IF NOT EXISTS "defensive_doctrine" text DEFAULT 'PHALANX' NOT NULL;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "relics" integer DEFAULT 0 NOT NULL;
 
 DO $$ BEGIN
   IF NOT EXISTS (
