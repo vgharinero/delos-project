@@ -10,13 +10,32 @@ import { DoctrineIdSchema, RealmIdSchema } from '@/lib/game/registries';
 
 const DispatchBodySchema = z.object({
   originPolisId: z.string().min(1),
-  missionType: z.enum(['ATTACK_PVE', 'EXPLORE_RUINS']),
+  missionType: z.enum([
+    'ATTACK_PVE',
+    'EXPLORE_RUINS',
+    'ATTACK_PVP',
+    'RAID_PVP',
+    'SPY',
+    'COLONIZE',
+    'DEPLOY',
+    'INTERCEPT',
+  ]),
   doctrine: DoctrineIdSchema,
   units: z.record(z.string(), z.number().int().nonnegative()),
   targetPoiId: z.string().min(1).optional(),
+  targetPolisId: z.string().min(1).optional(),
+  targetExpeditionId: z.string().min(1).optional(),
   targetRealm: RealmIdSchema.optional(),
   targetQ: z.number().int().optional(),
   targetR: z.number().int().optional(),
+  cargo: z
+    .object({
+      wood: z.number().int().nonnegative().optional(),
+      stone: z.number().int().nonnegative().optional(),
+      grain: z.number().int().nonnegative().optional(),
+      gold: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
 });
 
 export async function POST(req: Request) {

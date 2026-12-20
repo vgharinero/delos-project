@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { withTransaction, type DelosDatabase } from '@/db';
 import {
   buildings,
@@ -29,8 +29,23 @@ import {
   type DefenseComposition,
   type RecruitmentKind,
 } from './military';
-import { collectModifiersForContext } from './modifiers';
+import {
+  COLONIZATION_FOUNDING_COST,
+  validateColonization,
+} from './colonize';
+import { computeInterceptPoint } from './intercept';
+import { generateRealmGrid } from './map-generator';
+import { collectModifiersForContext, evaluateModifiers } from './modifiers';
 import { computeTransitPlan, type AxialPoint } from './pathfinding';
+import {
+  getRecentPvpAttacksCount24h,
+  getUserPointsSnapshot,
+} from './pvp-actions';
+import {
+  evaluateAntiBashing,
+  evaluateNewbieProtection,
+  evaluateNightTruce,
+} from './pvp-rules';
 import {
   ALL_DEFENSES,
   ALL_DOCTRINES,
@@ -657,18 +672,36 @@ export async function setPolisDefensiveDoctrine(
   };
 }
 
+export type DispatchMissionType =
+  | 'ATTACK_PVE'
+  | 'EXPLORE_RUINS'
+  | 'ATTACK_PVP'
+  | 'RAID_PVP'
+  | 'SPY'
+  | 'COLONIZE'
+  | 'DEPLOY'
+  | 'INTERCEPT';
+
 export async function dispatchExpedition(
   db: DelosDatabase,
   userId: string,
   input: {
     originPolisId: string;
-    missionType: 'ATTACK_PVE' | 'EXPLORE_RUINS';
+    missionType: DispatchMissionType;
     doctrine: DoctrineId;
     units: ArmyComposition;
     targetPoiId?: string;
+    targetPolisId?: string;
+    targetExpeditionId?: string;
     targetRealm?: RealmId;
     targetQ?: number;
     targetR?: number;
+    cargo?: {
+      wood?: number;
+      stone?: number;
+      grain?: number;
+      gold?: number;
+    };
   },
   now: Date = new Date()
 ) {
@@ -711,12 +744,72 @@ export async function dispatchExpedition(
       );
     }
 
+    const [progression, ownedUnits] = await Promise.all([
+      syncUserProgression(userId, { db: tx, now }),
+      getPolisUnitsMap(tx, originPolis.id),
+    ]);
+
+    const activePowerIds = progression.activeDivinePowers
+      .filter((p) => p.polisId === null || p.polisId === originPolis.id)
+      .map((p) => p.powerId);
+
+    const resolveTargetPolis = async () => {
+      if (input.targetPolisId) {
+        const [p] = await tx
+          .select()
+          .from(polises)
+          .where(eq(polises.id, input.targetPolisId))
+          .limit(1);
+        return p ?? null;
+      }
+      if (
+        input.targetRealm !== undefined &&
+        input.targetQ !== undefined &&
+        input.targetR !== undefined
+      ) {
+        const [p] = await tx
+          .select()
+          .from(polises)
+          .where(
+            and(
+              eq(polises.realm, input.targetRealm),
+              eq(polises.q, input.targetQ),
+              eq(polises.r, input.targetR)
+            )
+          )
+          .limit(1);
+        return p ?? null;
+      }
+      return null;
+    };
+
+    const mission = input.missionType;
     let targetRealm: RealmId;
     let targetQ: number;
     let targetR: number;
+    let targetType: 'poi' | 'polis' | 'hex' = 'poi';
     let targetId: string | null = null;
+    let targetExpeditionId: string | null = null;
+    let interceptHexJson: string | null = null;
+    let defenderUserForFairPlay: typeof users.$inferSelect | null = null;
+    let cargoToDeduct = { wood: 0, stone: 0, grain: 0, gold: 0 };
+    let cargoToStore: ExpeditionCargo = {
+      wood: 0,
+      stone: 0,
+      grain: 0,
+      gold: 0,
+      relics: 0,
+      ambrosia: 0,
+    };
 
-    if (input.targetPoiId) {
+    if (mission === 'ATTACK_PVE' || mission === 'EXPLORE_RUINS') {
+      if (!input.targetPoiId) {
+        throw new MilitaryActionError(
+          400,
+          'TARGET_REQUIRED',
+          'targetPoiId is required for PvE expeditions'
+        );
+      }
       const [poi] = await tx
         .select()
         .from(worldPois)
@@ -732,10 +825,7 @@ export async function dispatchExpedition(
           'Target POI is currently respawning'
         );
       }
-      if (
-        input.missionType === 'EXPLORE_RUINS' &&
-        poi.type !== 'ANCIENT_RUINS'
-      ) {
+      if (mission === 'EXPLORE_RUINS' && poi.type !== 'ANCIENT_RUINS') {
         throw new MilitaryActionError(
           400,
           'INVALID_TARGET',
@@ -743,7 +833,7 @@ export async function dispatchExpedition(
         );
       }
       if (
-        input.missionType === 'ATTACK_PVE' &&
+        mission === 'ATTACK_PVE' &&
         poi.type !== 'BARBARIAN_CAMP' &&
         poi.type !== 'MONSTER_LAIR' &&
         poi.type !== 'ANCIENT_RUINS'
@@ -757,23 +847,402 @@ export async function dispatchExpedition(
       targetRealm = poi.realm;
       targetQ = poi.q;
       targetR = poi.r;
+      targetType = 'poi';
       targetId = poi.id;
+    } else if (mission === 'ATTACK_PVP' || mission === 'RAID_PVP' || mission === 'SPY') {
+      const targetPolis = await resolveTargetPolis();
+      if (!targetPolis) {
+        throw new MilitaryActionError(
+          404,
+          'TARGET_POLIS_NOT_FOUND',
+          'Target polis not found'
+        );
+      }
+      if (targetPolis.userId === userId) {
+        throw new MilitaryActionError(
+          400,
+          'CANNOT_TARGET_SELF',
+          'Cannot target your own polis with hostile missions'
+        );
+      }
+      const [defUser] = await tx
+        .select()
+        .from(users)
+        .where(eq(users.id, targetPolis.userId))
+        .limit(1);
+      if (!defUser) {
+        throw new MilitaryActionError(404, 'DEFENDER_NOT_FOUND', 'Defender not found');
+      }
+      defenderUserForFairPlay = defUser;
+
+      // Newbie protection check (PvP attacks, raids, and spying)
+      const [atkPts, defPts] = await Promise.all([
+        getUserPointsSnapshot(tx, userId),
+        getUserPointsSnapshot(tx, defUser.id),
+      ]);
+      const newbieCheck = evaluateNewbieProtection(
+        config,
+        atkPts.total,
+        defPts.total,
+        defUser.newbieProtectionBrokenAt,
+        defUser.createdAt
+      );
+      if (newbieCheck.protected) {
+        throw new MilitaryActionError(
+          403,
+          'NEWBIE_PROTECTION_ACTIVE',
+          'Target player is under newbie protection'
+        );
+      }
+
+      if (mission === 'ATTACK_PVP' || mission === 'RAID_PVP') {
+        const recentAttacks = await getRecentPvpAttacksCount24h(
+          tx,
+          userId,
+          targetPolis.id,
+          now
+        );
+        const bashCheck = evaluateAntiBashing(config, recentAttacks);
+        if (bashCheck.blocked) {
+          throw new MilitaryActionError(
+            429,
+            'ANTI_BASHING_LIMIT',
+            `Anti-bashing limit reached (${bashCheck.recentAttacksCount24h}/${bashCheck.maxPerDay} attacks in 24h)`
+          );
+        }
+      }
+
+      targetRealm = targetPolis.realm;
+      targetQ = targetPolis.q;
+      targetR = targetPolis.r;
+      targetType = 'polis';
+      targetId = targetPolis.id;
+    } else if (mission === 'DEPLOY') {
+      const targetPolis = await resolveTargetPolis();
+      if (!targetPolis || targetPolis.userId !== userId) {
+        throw new MilitaryActionError(
+          404,
+          'TARGET_POLIS_NOT_FOUND',
+          'DEPLOY must target one of your own polises'
+        );
+      }
+      if (targetPolis.id === originPolis.id) {
+        throw new MilitaryActionError(
+          400,
+          'SAME_POLIS',
+          'Cannot deploy to the same origin polis'
+        );
+      }
+      targetRealm = targetPolis.realm;
+      targetQ = targetPolis.q;
+      targetR = targetPolis.r;
+      targetType = 'polis';
+      targetId = targetPolis.id;
+      cargoToDeduct = {
+        wood: Math.max(0, Math.floor(input.cargo?.wood ?? 0)),
+        stone: Math.max(0, Math.floor(input.cargo?.stone ?? 0)),
+        grain: Math.max(0, Math.floor(input.cargo?.grain ?? 0)),
+        gold: Math.max(0, Math.floor(input.cargo?.gold ?? 0)),
+      };
+      cargoToStore = { ...cargoToDeduct, relics: 0, ambrosia: 0 };
+    } else if (mission === 'COLONIZE') {
+      if (
+        input.targetRealm === undefined ||
+        input.targetQ === undefined ||
+        input.targetR === undefined
+      ) {
+        throw new MilitaryActionError(
+          400,
+          'TARGET_REQUIRED',
+          'targetRealm, targetQ, and targetR are required for COLONIZE'
+        );
+      }
+      targetRealm = input.targetRealm;
+      targetQ = input.targetQ;
+      targetR = input.targetR;
+      targetType = 'hex';
+      targetId = null;
+
+      const extraCargo = {
+        wood: Math.max(0, Math.floor(input.cargo?.wood ?? 0)),
+        stone: Math.max(0, Math.floor(input.cargo?.stone ?? 0)),
+        grain: Math.max(0, Math.floor(input.cargo?.grain ?? 0)),
+        gold: Math.max(0, Math.floor(input.cargo?.gold ?? 0)),
+      };
+      cargoToDeduct = {
+        wood: COLONIZATION_FOUNDING_COST.wood + extraCargo.wood,
+        stone: COLONIZATION_FOUNDING_COST.stone + extraCargo.stone,
+        grain: COLONIZATION_FOUNDING_COST.grain + extraCargo.grain,
+        gold: COLONIZATION_FOUNDING_COST.gold + extraCargo.gold,
+      };
+      cargoToStore = { ...cargoToDeduct, relics: 0, ambrosia: 0 };
+    } else if (mission === 'INTERCEPT') {
+      if (!input.targetExpeditionId) {
+        throw new MilitaryActionError(
+          400,
+          'TARGET_REQUIRED',
+          'targetExpeditionId is required for INTERCEPT'
+        );
+      }
+      const [targetExp] = await tx
+        .select()
+        .from(expeditions)
+        .where(eq(expeditions.id, input.targetExpeditionId))
+        .limit(1);
+      if (
+        !targetExp ||
+        targetExp.status === 'COMPLETED'
+      ) {
+        throw new MilitaryActionError(
+          404,
+          'TARGET_EXPEDITION_NOT_FOUND',
+          'Active target expedition not found'
+        );
+      }
+      if (targetExp.userId === userId) {
+        throw new MilitaryActionError(
+          400,
+          'CANNOT_TARGET_SELF',
+          'Cannot intercept your own expedition'
+        );
+      }
+      if (targetExp.targetRealm !== originPolis.realm) {
+        throw new MilitaryActionError(
+          400,
+          'INTERCEPT_CROSS_REALM_UNSUPPORTED',
+          'Interceptor must launch from the same realm as the target expedition'
+        );
+      }
+
+      const [defUser] = await tx
+        .select()
+        .from(users)
+        .where(eq(users.id, targetExp.userId))
+        .limit(1);
+      if (defUser) {
+        defenderUserForFairPlay = defUser;
+        const [atkPts, defPts] = await Promise.all([
+          getUserPointsSnapshot(tx, userId),
+          getUserPointsSnapshot(tx, defUser.id),
+        ]);
+        const newbieCheck = evaluateNewbieProtection(
+          config,
+          atkPts.total,
+          defPts.total,
+          defUser.newbieProtectionBrokenAt,
+          defUser.createdAt
+        );
+        if (newbieCheck.protected) {
+          throw new MilitaryActionError(
+            403,
+            'NEWBIE_PROTECTION_ACTIVE',
+            'Target player is under newbie protection'
+          );
+        }
+      }
+
+      const capacity = computeFleetCapacity(units);
+      if (capacity.totalUnits <= 0) {
+        throw new MilitaryActionError(
+          400,
+          'EMPTY_ARMY',
+          'Expedition must include at least one unit'
+        );
+      }
+      for (const [rawId, count] of Object.entries(units)) {
+        const qty = Math.floor(count ?? 0);
+        if (qty <= 0) continue;
+        const owned = Math.floor(ownedUnits[rawId as UnitId] ?? 0);
+        if (owned < qty) {
+          throw new MilitaryActionError(
+            400,
+            'INSUFFICIENT_UNITS',
+            `Not enough ${rawId} units (need ${qty}, have ${owned})`
+          );
+        }
+      }
+
+      const speedEval = evaluateModifiers({
+        target: 'fleet_speed',
+        base: Math.max(0.25, capacity.slowestSpeed),
+        modifiers: [
+          ...collectModifiersForContext({
+            majorGod: owner?.god ?? 'ZEUS',
+            minorGods: progression.minorGodIds,
+            realm: originPolis.realm,
+            era: parseEra(originPolis.era),
+            techLevels: progression.techLevels,
+            devotionLevels: progression.devotionLevels,
+            activeDivinePowers: activePowerIds,
+          }),
+          {
+            source: 'server_config',
+            sourceId: 'server_fleet_speed',
+            target: 'fleet_speed',
+            operation: 'mul',
+            value: Math.max(0.1, config.fleetSpeed),
+          },
+        ],
+        clamp: { min: 0.1 },
+      });
+
+      const grid = generateRealmGrid(config.mapSeed, originPolis.realm);
+      const targetPath = parseJsonObject<AxialPoint[]>(targetExp.pathJson, []);
+      const interceptPlan = computeInterceptPoint(
+        { q: originPolis.q, r: originPolis.r },
+        {
+          path: targetPath,
+          departedAt: targetExp.departedAt,
+          arrivesAt: targetExp.arrivesAt,
+          returnAt: targetExp.returnAt,
+          status: targetExp.status,
+        },
+        speedEval.final,
+        grid,
+        {
+          now,
+          isNaval: capacity.hasAnyNavalUnit,
+        }
+      );
+
+      if (!interceptPlan) {
+        throw new MilitaryActionError(
+          409,
+          'INTERCEPT_IMPOSSIBLE',
+          'Fleet cannot reach any waypoint before the target completes its journey'
+        );
+      }
+
+      const interceptIsNaval = capacity.hasAnyNavalUnit || targetExp.isNaval;
+      const grainCost = Math.max(
+        capacity.totalUnits > 0 && interceptPlan.distance > 0 ? 1 : 0,
+        Math.ceil(
+          Object.entries(units).reduce((acc, [rawId, qty]) => {
+            const def = UNIT_REGISTRY[rawId as UnitId];
+            return acc + (def ? def.travelGrainPerHex * (qty ?? 0) * interceptPlan.distance : 0);
+          }, 0)
+        )
+      );
+
+      if (originPolis.grain < grainCost) {
+        throw new MilitaryActionError(
+          400,
+          'INSUFFICIENT_GRAIN',
+          `Need ${grainCost} grain for travel fuel`
+        );
+      }
+
+      if (grainCost > 0) {
+        const grainUpdated = await tx
+          .update(polises)
+          .set({ grain: sql`${polises.grain} - ${grainCost}` })
+          .where(
+            and(eq(polises.id, originPolis.id), gte(polises.grain, grainCost))
+          )
+          .returning();
+        if (grainUpdated.length === 0) {
+          throw new MilitaryActionError(
+            409,
+            'INSUFFICIENT_GRAIN',
+            'Insufficient grain for travel fuel'
+          );
+        }
+      }
+
+      for (const [rawId, rawQty] of Object.entries(units)) {
+        const unitId = parseUnitId(rawId);
+        const qty = Math.floor(rawQty ?? 0);
+        if (!unitId || qty <= 0) continue;
+
+        const updated = await tx
+          .update(polisUnits)
+          .set({ count: sql`${polisUnits.count} - ${qty}` })
+          .where(
+            and(
+              eq(polisUnits.polisId, originPolis.id),
+              eq(polisUnits.unitId, unitId),
+              gte(polisUnits.count, qty)
+            )
+          )
+          .returning();
+        if (updated.length === 0) {
+          throw new MilitaryActionError(
+            409,
+            'INSUFFICIENT_UNITS',
+            `Insufficient ${unitId} units`
+          );
+        }
+      }
+
+      // Break attacker newbie protection atomically on initiating INTERCEPT
+      await tx
+        .update(users)
+        .set({ newbieProtectionBrokenAt: now })
+        .where(and(eq(users.id, userId), isNull(users.newbieProtectionBrokenAt)));
+
+      targetRealm = originPolis.realm;
+      targetQ = interceptPlan.hex.q;
+      targetR = interceptPlan.hex.r;
+      targetType = 'hex';
+      targetExpeditionId = targetExp.id;
+      interceptHexJson = JSON.stringify(interceptPlan.hex);
+
+      const arrivesAt = interceptPlan.interceptAt;
+      const returnAt = new Date(
+        arrivesAt.getTime() + interceptPlan.travelDurationSeconds * 1000
+      );
+
+      const [created] = await tx
+        .insert(expeditions)
+        .values({
+          id: crypto.randomUUID(),
+          userId,
+          originPolisId: originPolis.id,
+          originRealm: originPolis.realm,
+          targetRealm,
+          targetQ,
+          targetR,
+          targetType,
+          targetId: null,
+          targetExpeditionId,
+          interceptHexJson,
+          missionType: 'INTERCEPT',
+          doctrine,
+          isNaval: interceptIsNaval,
+          pathJson: JSON.stringify(interceptPlan.path),
+          departedAt: now,
+          arrivesAt,
+          returnAt,
+          unitsJson: JSON.stringify(units),
+          cargoJson: JSON.stringify({}),
+          grainSpent: grainCost,
+          status: 'OUTBOUND',
+          reportId: null,
+          createdAt: now,
+        })
+        .returning();
+
+      return {
+        expedition: formatExpeditionRow(created),
+        transit: {
+          ok: true as const,
+          path: interceptPlan.path,
+          distance: interceptPlan.distance,
+          isNaval: interceptIsNaval,
+          crossedSea: interceptIsNaval,
+          isCrossRealm: false,
+          durationSeconds: interceptPlan.travelDurationSeconds,
+          grainCost,
+        },
+        interceptPlan,
+      };
     } else {
       throw new MilitaryActionError(
         400,
-        'TARGET_REQUIRED',
-        'targetPoiId is required for PvE expeditions'
+        'INVALID_MISSION',
+        `Unsupported mission type: ${String(mission)}`
       );
     }
-
-    const [progression, ownedUnits] = await Promise.all([
-      syncUserProgression(userId, { db: tx, now }),
-      getPolisUnitsMap(tx, originPolis.id),
-    ]);
-
-    const activePowerIds = progression.activeDivinePowers
-      .filter((p) => p.polisId === null || p.polisId === originPolis.id)
-      .map((p) => p.powerId);
 
     const transit = computeTransitPlan({
       seed: config.mapSeed,
@@ -799,6 +1268,85 @@ export async function dispatchExpedition(
       );
     }
 
+    if (mission === 'COLONIZE') {
+      const originGrid = generateRealmGrid(config.mapSeed, originPolis.realm);
+      const targetGrid =
+        originPolis.realm === targetRealm
+          ? originGrid
+          : generateRealmGrid(config.mapSeed, targetRealm);
+      const originTile = originGrid.find(
+        (t) => t.q === originPolis.q && t.r === originPolis.r
+      );
+      const targetTile = targetGrid.find(
+        (t) => t.q === targetQ && t.r === targetR
+      );
+
+      const [existingPolis, existingPoi, ownedPolises] = await Promise.all([
+        tx
+          .select({ id: polises.id })
+          .from(polises)
+          .where(
+            and(
+              eq(polises.realm, targetRealm),
+              eq(polises.q, targetQ),
+              eq(polises.r, targetR)
+            )
+          )
+          .limit(1)
+          .then((rows) => rows[0]),
+        tx
+          .select({ id: worldPois.id })
+          .from(worldPois)
+          .where(
+            and(
+              eq(worldPois.realm, targetRealm),
+              eq(worldPois.q, targetQ),
+              eq(worldPois.r, targetR)
+            )
+          )
+          .limit(1)
+          .then((rows) => rows[0]),
+        tx
+          .select({ id: polises.id })
+          .from(polises)
+          .where(eq(polises.userId, userId)),
+      ]);
+
+      const colCheck = validateColonization({
+        basePolisCap: config.basePolisCap,
+        maxPolisCap: config.maxPolisCap,
+        ownedPolisCount: ownedPolises.length,
+        originRealm: originPolis.realm,
+        originTile: originTile ?? { islandId: '00' },
+        targetRealm,
+        targetTile: targetTile ?? null,
+        isOccupied: Boolean(existingPolis || existingPoi),
+        units,
+        resources: {
+          wood: originPolis.wood,
+          stone: originPolis.stone,
+          grain: originPolis.grain,
+          gold: originPolis.gold,
+        },
+        techLevels: progression.techLevels,
+        devotionLevels: progression.devotionLevels,
+        isNavalPath: transit.isNaval,
+        majorGod: owner?.god ?? 'ZEUS',
+        minorGods: progression.minorGodIds,
+        era: parseEra(originPolis.era),
+      });
+
+      if (!colCheck.ok) {
+        throw new MilitaryActionError(
+          colCheck.errorCode === 'HEX_OCCUPIED' || colCheck.errorCode === 'POLIS_CAP_REACHED'
+            ? 409
+            : 400,
+          colCheck.errorCode,
+          colCheck.errorMessage
+        );
+      }
+    }
+
     const compositionCheck = validateCompositionForMission({
       units,
       ownedUnits,
@@ -815,31 +1363,89 @@ export async function dispatchExpedition(
       );
     }
 
-    if (originPolis.grain < transit.grainCost) {
+    // Validate cargo against capacity and available resources
+    const totalCargoSend =
+      cargoToDeduct.wood +
+      cargoToDeduct.stone +
+      cargoToDeduct.grain +
+      cargoToDeduct.gold;
+    if (
+      mission === 'DEPLOY' &&
+      totalCargoSend > compositionCheck.capacity.totalCargoCapacity
+    ) {
       throw new MilitaryActionError(
         400,
-        'INSUFFICIENT_GRAIN',
-        `Need ${transit.grainCost} grain for travel fuel`
+        'INSUFFICIENT_CARGO_CAPACITY',
+        `Cargo (${totalCargoSend}) exceeds fleet capacity (${compositionCheck.capacity.totalCargoCapacity})`
       );
     }
 
-    // Atomically deduct grain fuel
-    if (transit.grainCost > 0) {
-      const grainUpdated = await tx
+    const totalGrainNeeded = transit.grainCost + cargoToDeduct.grain;
+    if (
+      originPolis.wood < cargoToDeduct.wood ||
+      originPolis.stone < cargoToDeduct.stone ||
+      originPolis.grain < totalGrainNeeded ||
+      originPolis.gold < cargoToDeduct.gold
+    ) {
+      throw new MilitaryActionError(
+        400,
+        cargoToDeduct.wood === 0 && cargoToDeduct.stone === 0 && cargoToDeduct.gold === 0
+          ? 'INSUFFICIENT_GRAIN'
+          : 'INSUFFICIENT_RESOURCES',
+        `Insufficient resources for expedition and travel fuel (need ${totalGrainNeeded} grain)`
+      );
+    }
+
+    const arrivesAt = new Date(now.getTime() + transit.durationSeconds * 1000);
+    const returnAt =
+      mission === 'DEPLOY' || mission === 'COLONIZE'
+        ? arrivesAt
+        : new Date(arrivesAt.getTime() + transit.durationSeconds * 1000);
+
+    // Night truce STRICT_BLOCK check for PvP attacks & raids arriving at personal polises
+    if (mission === 'ATTACK_PVP' || mission === 'RAID_PVP') {
+      const truceCheck = evaluateNightTruce(config, arrivesAt, {
+        isPersonalPolis: true,
+      });
+      if (truceCheck.blocked) {
+        throw new MilitaryActionError(
+          403,
+          'NIGHT_TRUCE_BLOCKED',
+          'PvP attacks cannot arrive during the Night Truce window'
+        );
+      }
+    }
+
+    // Atomically deduct grain fuel + cargo
+    if (
+      totalGrainNeeded > 0 ||
+      cargoToDeduct.wood > 0 ||
+      cargoToDeduct.stone > 0 ||
+      cargoToDeduct.gold > 0
+    ) {
+      const resUpdated = await tx
         .update(polises)
-        .set({ grain: sql`${polises.grain} - ${transit.grainCost}` })
+        .set({
+          wood: sql`${polises.wood} - ${cargoToDeduct.wood}`,
+          stone: sql`${polises.stone} - ${cargoToDeduct.stone}`,
+          grain: sql`${polises.grain} - ${totalGrainNeeded}`,
+          gold: sql`${polises.gold} - ${cargoToDeduct.gold}`,
+        })
         .where(
           and(
             eq(polises.id, originPolis.id),
-            gte(polises.grain, transit.grainCost)
+            gte(polises.wood, cargoToDeduct.wood),
+            gte(polises.stone, cargoToDeduct.stone),
+            gte(polises.grain, totalGrainNeeded),
+            gte(polises.gold, cargoToDeduct.gold)
           )
         )
         .returning();
-      if (grainUpdated.length === 0) {
+      if (resUpdated.length === 0) {
         throw new MilitaryActionError(
           409,
-          'INSUFFICIENT_GRAIN',
-          'Insufficient grain for travel fuel'
+          'INSUFFICIENT_RESOURCES',
+          'Insufficient resources for expedition and travel fuel'
         );
       }
     }
@@ -871,8 +1477,16 @@ export async function dispatchExpedition(
       }
     }
 
-    const arrivesAt = new Date(now.getTime() + transit.durationSeconds * 1000);
-    const returnAt = new Date(arrivesAt.getTime() + transit.durationSeconds * 1000);
+    // Break attacker's newbie protection permanently on initiating hostile PvP action
+    if (
+      defenderUserForFairPlay &&
+      (mission === 'ATTACK_PVP' || mission === 'RAID_PVP' || mission === 'SPY')
+    ) {
+      await tx
+        .update(users)
+        .set({ newbieProtectionBrokenAt: now })
+        .where(and(eq(users.id, userId), isNull(users.newbieProtectionBrokenAt)));
+    }
 
     const [created] = await tx
       .insert(expeditions)
@@ -884,9 +1498,11 @@ export async function dispatchExpedition(
         targetRealm,
         targetQ,
         targetR,
-        targetType: 'poi',
+        targetType,
         targetId,
-        missionType: input.missionType,
+        targetExpeditionId,
+        interceptHexJson,
+        missionType: mission,
         doctrine,
         isNaval: transit.isNaval,
         pathJson: JSON.stringify(transit.path),
@@ -894,7 +1510,7 @@ export async function dispatchExpedition(
         arrivesAt,
         returnAt,
         unitsJson: JSON.stringify(units),
-        cargoJson: JSON.stringify({}),
+        cargoJson: JSON.stringify(cargoToStore),
         grainSpent: transit.grainCost,
         status: 'OUTBOUND',
         reportId: null,
@@ -999,6 +1615,10 @@ function formatExpeditionRow(row: typeof expeditions.$inferSelect) {
     targetR: row.targetR,
     targetType: row.targetType,
     targetId: row.targetId,
+    targetExpeditionId: row.targetExpeditionId,
+    interceptHex: row.interceptHexJson
+      ? parseJsonObject<AxialPoint>(row.interceptHexJson, { q: row.targetQ, r: row.targetR })
+      : null,
     missionType: row.missionType,
     doctrine: row.doctrine,
     isNaval: row.isNaval,

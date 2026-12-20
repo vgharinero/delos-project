@@ -6,6 +6,10 @@ import { getCurrentUser } from '@/lib/auth';
 import { REALMS } from '@/lib/game/constants';
 import { getRealmIslands } from '@/lib/game/map-generator';
 import { getActiveMapExpeditions } from '@/lib/game/military-actions';
+import {
+  getPointsAndProtectionByUserIds,
+  getUserColonizeSummary,
+} from '@/lib/game/pvp-actions';
 import { RealmIdSchema } from '@/lib/game/registries';
 import { getServerStatus } from '@/lib/game/server-state';
 import { syncRealmPoiRespawns } from '@/lib/game/sync';
@@ -38,6 +42,7 @@ export async function GET(req: Request) {
       id: polises.id,
       name: polises.name,
       isCapital: polises.isCapital,
+      era: polises.era,
       q: polises.q,
       r: polises.r,
       userId: polises.userId,
@@ -48,10 +53,14 @@ export async function GET(req: Request) {
     .innerJoin(users, eq(polises.userId, users.id))
     .where(eq(polises.realm, realm));
 
-  const realmPois = await db
-    .select()
-    .from(worldPois)
-    .where(eq(worldPois.realm, realm));
+  const [protectionMap, colonizeSummary, realmPois] = await Promise.all([
+    getPointsAndProtectionByUserIds(
+      db,
+      realmPolises.map((p) => p.userId)
+    ),
+    getUserColonizeSummary(db, user.id),
+    db.select().from(worldPois).where(eq(worldPois.realm, realm)),
+  ]);
 
   const islands = getRealmIslands(status.config.mapSeed, realm).map((island) => ({
     id: island.islandId,
@@ -65,11 +74,18 @@ export async function GET(req: Request) {
     realmMeta: REALMS[realm],
     mapSeed: status.config.mapSeed,
     fleetSpeed: status.config.fleetSpeed,
+    canColonize: colonizeSummary.canColonizeMore,
+    colonization: colonizeSummary,
     islands,
-    polises: realmPolises.map((p) => ({
-      ...p,
-      isOwn: p.userId === user.id,
-    })),
+    polises: realmPolises.map((p) => {
+      const meta = protectionMap.get(p.userId);
+      return {
+        ...p,
+        ownerUsername: p.username,
+        isOwn: p.userId === user.id,
+        newbieProtected: meta?.newbieProtected ?? false,
+      };
+    }),
     pois: realmPois,
     expeditions: activeExpeditions,
   });

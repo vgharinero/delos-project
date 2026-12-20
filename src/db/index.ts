@@ -88,6 +88,13 @@ CREATE TABLE IF NOT EXISTS "server_config" (
   "night_truce_mode" text DEFAULT 'OFF' NOT NULL,
   "night_truce_start_hour" integer DEFAULT 0 NOT NULL,
   "night_truce_end_hour" integer DEFAULT 7 NOT NULL,
+  "newbie_protection_enabled" boolean DEFAULT true NOT NULL,
+  "newbie_protection_max_points" integer DEFAULT 500 NOT NULL,
+  "newbie_protection_ratio" double precision DEFAULT 0.2 NOT NULL,
+  "anti_bashing_enabled" boolean DEFAULT true NOT NULL,
+  "anti_bashing_max_attacks_per_day" integer DEFAULT 6 NOT NULL,
+  "base_polis_cap" integer DEFAULT 2 NOT NULL,
+  "max_polis_cap" integer DEFAULT 8 NOT NULL,
   "initialized_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -101,6 +108,7 @@ CREATE TABLE IF NOT EXISTS "users" (
   "ambrosia" integer DEFAULT 50 NOT NULL,
   "relics" integer DEFAULT 0 NOT NULL,
   "preferred_locale" "locale_type" DEFAULT 'en' NOT NULL,
+  "newbie_protection_broken_at" timestamp with time zone,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -281,6 +289,8 @@ CREATE TABLE IF NOT EXISTS "expeditions" (
   "target_r" integer NOT NULL,
   "target_type" text NOT NULL,
   "target_id" text,
+  "target_expedition_id" text,
+  "intercept_hex_json" text,
   "mission_type" text NOT NULL,
   "doctrine" text NOT NULL,
   "is_naval" boolean DEFAULT false NOT NULL,
@@ -324,6 +334,26 @@ CREATE TABLE IF NOT EXISTS "combat_reports" (
 );
 CREATE INDEX IF NOT EXISTS "combat_reports_attacker_user_id_idx" ON "combat_reports" ("attacker_user_id");
 CREATE INDEX IF NOT EXISTS "combat_reports_defender_user_id_idx" ON "combat_reports" ("defender_user_id");
+
+CREATE TABLE IF NOT EXISTS "espionage_reports" (
+  "id" text PRIMARY KEY NOT NULL,
+  "attacker_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "attacker_polis_id" text REFERENCES "polises"("id") ON DELETE SET NULL,
+  "defender_user_id" text REFERENCES "users"("id") ON DELETE SET NULL,
+  "defender_polis_id" text REFERENCES "polises"("id") ON DELETE SET NULL,
+  "target_realm" text NOT NULL,
+  "target_q" integer NOT NULL,
+  "target_r" integer NOT NULL,
+  "success" boolean NOT NULL,
+  "intel_tier" integer DEFAULT 0 NOT NULL,
+  "doctrine_revealed" boolean DEFAULT false NOT NULL,
+  "payload_json" text NOT NULL,
+  "scouts_lost" integer DEFAULT 0 NOT NULL,
+  "share_token" text NOT NULL UNIQUE,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "espionage_reports_attacker_user_id_idx" ON "espionage_reports" ("attacker_user_id");
+CREATE INDEX IF NOT EXISTS "espionage_reports_defender_user_id_idx" ON "espionage_reports" ("defender_user_id");
 `;
 
 export const MIGRATION_DDL = `
@@ -410,6 +440,17 @@ DO $$ BEGIN
 END $$;
 
 ALTER TABLE "server_config" ALTER COLUMN "night_truce_enabled" SET DEFAULT false;
+
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "newbie_protection_enabled" boolean DEFAULT true NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "newbie_protection_max_points" integer DEFAULT 500 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "newbie_protection_ratio" double precision DEFAULT 0.2 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "anti_bashing_enabled" boolean DEFAULT true NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "anti_bashing_max_attacks_per_day" integer DEFAULT 6 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "base_polis_cap" integer DEFAULT 2 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "max_polis_cap" integer DEFAULT 8 NOT NULL;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "newbie_protection_broken_at" timestamp with time zone;
+ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "target_expedition_id" text;
+ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "intercept_hex_json" text;
 
 INSERT INTO "buildings" ("id", "polis_id", "type", "level")
 SELECT p."id" || ':' || v."type", p."id", v."type", v."level"
