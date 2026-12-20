@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ensureDatabaseReady } from '@/db';
 import { users, type GodType } from '@/db/schema';
 import { createCapitalPolisForUser, getServerStatus } from '@/lib/game/server-state';
+import { MajorGodIdSchema } from '@/lib/game/registries';
 import { createSessionCookie, hashPassword, isHttpsRequest } from '@/lib/auth';
 import { isValidLocale, LOCALE_COOKIE } from '@/i18n/config';
 
@@ -12,7 +13,7 @@ const signupSchema = z.object({
   username: z.string().trim().min(3).max(24),
   email: z.string().trim().email(),
   password: z.string().min(6).max(128),
-  god: z.enum(['ZEUS', 'POSEIDON', 'HADES', 'HERA', 'DEMETER', 'HESTIA']),
+  god: MajorGodIdSchema,
   polisName: z.string().trim().min(2).max(32).optional(),
   locale: z.enum(['en', 'es']).optional(),
 });

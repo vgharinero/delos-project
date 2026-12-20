@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ensureDatabaseReady } from '@/db';
 import { serverConfig } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
+import { NightTruceModeSchema } from '@/lib/game/registries';
 import { getServerStatus } from '@/lib/game/server-state';
 
 const patchSchema = z.object({
@@ -12,6 +13,7 @@ const patchSchema = z.object({
   buildSpeed: z.number().min(0.5).max(500).optional(),
   fleetSpeed: z.number().min(0.5).max(200).optional(),
   nightTruceEnabled: z.boolean().optional(),
+  nightTruceMode: NightTruceModeSchema.optional(),
   nightTruceStartHour: z.number().int().min(0).max(23).optional(),
   nightTruceEndHour: z.number().int().min(0).max(23).optional(),
 });
@@ -51,10 +53,19 @@ export async function PATCH(req: Request) {
     );
   }
 
+  const updatePayload = { ...parsed.data };
+  if (updatePayload.nightTruceMode !== undefined) {
+    updatePayload.nightTruceEnabled = updatePayload.nightTruceMode !== 'OFF';
+  } else if (updatePayload.nightTruceEnabled !== undefined) {
+    updatePayload.nightTruceMode = updatePayload.nightTruceEnabled
+      ? 'STRICT_BLOCK'
+      : 'OFF';
+  }
+
   const db = await ensureDatabaseReady();
   const [updated] = await db
     .update(serverConfig)
-    .set(parsed.data)
+    .set(updatePayload)
     .where(eq(serverConfig.id, 'default'))
     .returning();
 

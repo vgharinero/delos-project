@@ -4,10 +4,10 @@ import React, { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { Dices, KeyRound, Rocket } from 'lucide-react';
-import type { GodType } from '@/db/schema';
+import type { GodType, NightTruceMode } from '@/db/schema';
 import { getGodPortraitPath } from '@/lib/game/art';
 import { ALL_GODS, SPEED_PRESETS, type SpeedPresetId } from '@/lib/game/constants';
-import { Badge, Button, GameSwitch, Surface, TextInput } from '@/components/ds';
+import { Badge, Button, Surface, TextInput } from '@/components/ds';
 import { HexMapCanvas } from './HexMapCanvas';
 
 export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean }) {
@@ -26,7 +26,7 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
   const [buildSpeed, setBuildSpeed] = useState<number>(SPEED_PRESETS.heroic.buildSpeed);
   const [fleetSpeed, setFleetSpeed] = useState<number>(SPEED_PRESETS.heroic.fleetSpeed);
   const [pveDensity, setPveDensity] = useState<'sparse' | 'normal' | 'abundant'>('normal');
-  const [nightTruceEnabled, setNightTruceEnabled] = useState(true);
+  const [nightTruceMode, setNightTruceMode] = useState<NightTruceMode>('OFF');
   const [nightTruceStartHour, setNightTruceStartHour] = useState(0);
   const [nightTruceEndHour, setNightTruceEndHour] = useState(7);
 
@@ -72,7 +72,8 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
           buildSpeed,
           fleetSpeed,
           pveDensity,
-          nightTruceEnabled,
+          nightTruceMode,
+          nightTruceEnabled: nightTruceMode !== 'OFF',
           nightTruceStartHour,
           nightTruceEndHour,
           adminUsername,
@@ -252,12 +253,21 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
           </label>
 
           <div className="space-y-3">
-            <GameSwitch
-              checked={nightTruceEnabled}
-              onChange={setNightTruceEnabled}
-              label={t('nightTruce')}
-            />
-            {nightTruceEnabled && (
+            <label className="block space-y-1.5">
+              <span className="ds-eyebrow text-[var(--ds-ink-muted)] block">
+                {t('nightTruceMode')}
+              </span>
+              <select
+                value={nightTruceMode}
+                onChange={(e) => setNightTruceMode(e.target.value as NightTruceMode)}
+                className="w-full h-10 px-3.5 rounded-[2px] ds-surface-recessed border border-[var(--ds-border-frame)] text-sm text-[var(--ds-ink)] outline-none focus:border-[var(--ds-border-gilded)]"
+              >
+                <option value="OFF">{t('nightTruceModes.OFF')}</option>
+                <option value="DEFENSE_BONUS">{t('nightTruceModes.DEFENSE_BONUS')}</option>
+                <option value="STRICT_BLOCK">{t('nightTruceModes.STRICT_BLOCK')}</option>
+              </select>
+            </label>
+            {nightTruceMode !== 'OFF' && (
               <div className="flex items-center gap-3 text-xs text-[var(--ds-ink-muted)]">
                 <span>{t('nightTruceHours')}:</span>
                 <TextInput

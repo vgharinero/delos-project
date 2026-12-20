@@ -39,10 +39,11 @@ const RES_LABEL_ES: Record<CoreResourceKey, string> = {
   gold: 'Dracmas',
 };
 
-const CAT_LABEL: Record<BuildingCategory, string> = {
-  resource: 'Extracción',
-  civic: 'Cívico',
-  military: 'Militar',
+const CAT_LABEL_KEY: Record<BuildingCategory, string> = {
+  resource: 'categories.resource',
+  civic: 'categories.civic',
+  knowledge: 'categories.knowledge',
+  military: 'categories.military',
 };
 
 function fmtNum(n: number): string {
@@ -79,15 +80,25 @@ function buildingMetric(type: BuildingType, level: number): { label: string; val
     return { label: 'Base / hora', value: `${fmtNum(prod)}/h` };
   }
   if (def.storageBonusPerLevel > 0) {
-    return { label: 'Capacidad extra', value: `+${fmtNum(level * def.storageBonusPerLevel)}` };
+    const pct = Math.round(def.protectedStorageRatio * 100);
+    return {
+      label: pct > 0 ? `Capacidad (${pct}% prot.)` : 'Capacidad extra',
+      value: `+${fmtNum(level * def.storageBonusPerLevel)}`,
+    };
   }
   if (def.faithRatePerLevel > 0) {
     return { label: 'Devoción base', value: `+${fmtNum(level * def.faithRatePerLevel)}/h` };
   }
-  if (type === 'AGORA') {
+  if (def.workersCapacityPerLevel > 0) {
     return {
-      label: 'Trabajadores base',
-      value: `+${fmtNum(level * 12)}`,
+      label: 'Capacidad trab.',
+      value: `+${fmtNum(level * def.workersCapacityPerLevel)}`,
+    };
+  }
+  if (def.defenseBonusPerLevel > 0) {
+    return {
+      label: 'Defensa muralla',
+      value: `+${Math.round(level * def.defenseBonusPerLevel * 100)}%`,
     };
   }
   if (def.joyPerLevel !== 0) {
@@ -137,9 +148,10 @@ export default function BuildingsPage() {
       snapshot.buildings.filter((b) => BUILDINGS[b.type].category === cat).length;
     return [
       { id: 'all', label: tBld('all'), count: snapshot.buildings.length },
-      { id: 'resource', label: CAT_LABEL.resource, count: countFor('resource') },
-      { id: 'civic', label: CAT_LABEL.civic, count: countFor('civic') },
-      { id: 'military', label: CAT_LABEL.military, count: countFor('military') },
+      { id: 'resource', label: tBld(CAT_LABEL_KEY.resource), count: countFor('resource') },
+      { id: 'civic', label: tBld(CAT_LABEL_KEY.civic), count: countFor('civic') },
+      { id: 'knowledge', label: tBld(CAT_LABEL_KEY.knowledge), count: countFor('knowledge') },
+      { id: 'military', label: tBld(CAT_LABEL_KEY.military), count: countFor('military') },
     ];
   }, [snapshot.buildings, tBld]);
 
@@ -231,11 +243,23 @@ export default function BuildingsPage() {
             const targetLevel = highestQueuedLevel + 1;
             const isMax = b.level >= def.maxLevel;
             const affordable = COST_KEYS.every((k) => liveResources[k] >= b.nextCost[k]);
-            const canQueueNow = !isMax && b.prerequisiteMet && affordable && !queueFull && !busyAction;
+            const unlocked = b.eraMet && b.prerequisiteMet;
+            const canQueueNow = !isMax && unlocked && affordable && !queueFull && !busyAction;
             const isExpanded = expandedType === b.type;
-            const reqName = def.prerequisite
-              ? tBld(`items.${def.prerequisite.type}.name`)
-              : null;
+            const missingPrereqs = def.prerequisites.filter(
+              (req) =>
+                (snapshot.buildings.find((item) => item.type === req.type)?.level ?? 0) <
+                req.level
+            );
+            const requirementTexts = [
+              ...(!b.eraMet ? [tBld('requiresEra', { era: def.minEra })] : []),
+              ...missingPrereqs.map((req) =>
+                tBld('requires', {
+                  building: tBld(`items.${req.type}.name`),
+                  level: req.level,
+                })
+              ),
+            ];
 
             const activeQueueItem = queuedForThis[0];
             const activeRemainingSec = activeQueueItem
@@ -288,7 +312,7 @@ export default function BuildingsPage() {
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="ds-eyebrow text-[var(--ds-gold)]">
-                              {CAT_LABEL[def.category]}
+                              {tBld(CAT_LABEL_KEY[def.category])}
                             </span>
                             <span className="text-[var(--ds-ink-subtle)]" aria-hidden="true">·</span>
                             <span className="ds-num text-xs font-semibold text-[var(--ds-ink-muted)]">
@@ -321,12 +345,10 @@ export default function BuildingsPage() {
                         {desc}
                       </p>
 
-                      {!b.prerequisiteMet && def.prerequisite && reqName && (
+                      {!unlocked && requirementTexts.length > 0 && (
                         <div className="px-3 py-2 rounded-[2px] border border-[var(--ds-ochre)]/45 bg-[var(--ds-ochre)]/10 text-xs text-[var(--ds-ochre-soft)] flex items-center gap-2">
                           <Lock className="w-3.5 h-3.5 shrink-0" />
-                          <span>
-                            {tBld('requires', { building: reqName, level: def.prerequisite.level })}
-                          </span>
+                          <span>{requirementTexts.join(' · ')}</span>
                         </div>
                       )}
 
@@ -476,7 +498,7 @@ export default function BuildingsPage() {
                         >
                           {isMax ? (
                             <span>{tBld('maxLevelReached')}</span>
-                          ) : !b.prerequisiteMet ? (
+                          ) : !unlocked ? (
                             <>
                               <Lock className="w-3.5 h-3.5" />
                               <span>Bloqueado</span>
@@ -526,7 +548,7 @@ export default function BuildingsPage() {
                   <div className="px-3.5 pt-1 pb-2.5 bg-[var(--ds-surface)] space-y-1 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="ds-eyebrow text-[var(--ds-gold)]/90 truncate">
-                        {CAT_LABEL[def.category]}
+                        {tBld(CAT_LABEL_KEY[def.category])}
                       </span>
                       <span className="ds-num text-xs font-semibold text-[var(--ds-ink-muted)] shrink-0">
                         {queuedForThis.length > 0
@@ -537,12 +559,10 @@ export default function BuildingsPage() {
                     <div className="ds-title text-[22px] text-[var(--ds-ink)] leading-tight group-hover:text-[var(--ds-gold-bright)] transition-colors">
                       {name}
                     </div>
-                    {!b.prerequisiteMet && def.prerequisite && reqName && (
+                    {!unlocked && requirementTexts.length > 0 && (
                       <div className="inline-flex items-center gap-1 text-[11px] text-[var(--ds-ochre-soft)] pt-0.5">
                         <Lock className="w-3 h-3 shrink-0" />
-                        <span className="truncate">
-                          {tBld('requires', { building: reqName, level: def.prerequisite.level })}
-                        </span>
+                        <span className="truncate">{requirementTexts.join(' · ')}</span>
                       </div>
                     )}
                   </div>
@@ -589,8 +609,8 @@ export default function BuildingsPage() {
                       title={
                         isMax
                           ? tBld('maxLevelReached')
-                          : !b.prerequisiteMet
-                          ? 'Requisitos pendientes'
+                          : !unlocked
+                          ? requirementTexts.join(' · ') || 'Requisitos pendientes'
                           : queueFull
                           ? tBld('queueFull')
                           : `Mejorar a Niv. ${targetLevel}`
@@ -612,7 +632,7 @@ export default function BuildingsPage() {
                         canQueueNow ? 'ds-btn-primary' : 'ds-btn-locked'
                       }`}
                     >
-                      {!b.prerequisiteMet || isMax ? (
+                      {!unlocked || isMax ? (
                         <Lock className="w-3.5 h-3.5" />
                       ) : (
                         <ArrowUp className="w-3.5 h-3.5" />

@@ -63,31 +63,7 @@ function getDbState(): DbState {
   return globalForDb.__delosDbState;
 }
 
-const BOOTSTRAP_DDL = `
-DO $$ BEGIN
-  CREATE TYPE "realm_type" AS ENUM ('OLYMPUS', 'ATLANTIS', 'TARTARUS', 'SKY', 'ELYSIAN_FIELDS', 'GARDEN_OF_HESPERIDES');
-EXCEPTION
-  WHEN duplicate_object THEN null;
-END $$;
-
-DO $$ BEGIN
-  CREATE TYPE "god_type" AS ENUM ('ZEUS', 'POSEIDON', 'HADES', 'HERA', 'DEMETER', 'HESTIA');
-EXCEPTION
-  WHEN duplicate_object THEN null;
-END $$;
-
-DO $$ BEGIN
-  CREATE TYPE "building_type" AS ENUM ('LUMBER_MILL', 'STONE_QUARRY', 'GRAIN_FARM', 'GOLD_MINE', 'AGORA', 'TEMPLE', 'AMPHITHEATER', 'WAREHOUSE', 'BARRACKS', 'SHIPYARD');
-EXCEPTION
-  WHEN duplicate_object THEN null;
-END $$;
-
-DO $$ BEGIN
-  CREATE TYPE "poi_type" AS ENUM ('MONSTER_LAIR', 'BARBARIAN_CAMP', 'SACRED_SHRINE', 'ANCIENT_RUINS');
-EXCEPTION
-  WHEN duplicate_object THEN null;
-END $$;
-
+export const BOOTSTRAP_DDL = `
 DO $$ BEGIN
   CREATE TYPE "user_role" AS ENUM ('ADMIN', 'PLAYER');
 EXCEPTION
@@ -108,7 +84,8 @@ CREATE TABLE IF NOT EXISTS "server_config" (
   "build_speed" double precision DEFAULT 1 NOT NULL,
   "fleet_speed" double precision DEFAULT 1 NOT NULL,
   "pve_density" text DEFAULT 'normal' NOT NULL,
-  "night_truce_enabled" boolean DEFAULT true NOT NULL,
+  "night_truce_enabled" boolean DEFAULT false NOT NULL,
+  "night_truce_mode" text DEFAULT 'OFF' NOT NULL,
   "night_truce_start_hour" integer DEFAULT 0 NOT NULL,
   "night_truce_end_hour" integer DEFAULT 7 NOT NULL,
   "initialized_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -120,7 +97,7 @@ CREATE TABLE IF NOT EXISTS "users" (
   "email" text NOT NULL UNIQUE,
   "password_hash" text NOT NULL,
   "role" "user_role" DEFAULT 'PLAYER' NOT NULL,
-  "god" "god_type" NOT NULL,
+  "god" text NOT NULL,
   "ambrosia" integer DEFAULT 50 NOT NULL,
   "preferred_locale" "locale_type" DEFAULT 'en' NOT NULL,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -139,7 +116,8 @@ CREATE TABLE IF NOT EXISTS "polises" (
   "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
   "name" text NOT NULL,
   "is_capital" boolean DEFAULT false NOT NULL,
-  "realm" "realm_type" NOT NULL,
+  "realm" text NOT NULL,
+  "era" integer DEFAULT 1 NOT NULL,
   "q" integer NOT NULL,
   "r" integer NOT NULL,
   "wood" integer DEFAULT 500 NOT NULL,
@@ -161,7 +139,7 @@ CREATE INDEX IF NOT EXISTS "polises_user_id_idx" ON "polises" ("user_id");
 CREATE TABLE IF NOT EXISTS "buildings" (
   "id" text PRIMARY KEY NOT NULL,
   "polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
-  "type" "building_type" NOT NULL,
+  "type" text NOT NULL,
   "level" integer DEFAULT 0 NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "buildings_polis_type_uidx" ON "buildings" ("polis_id", "type");
@@ -170,7 +148,7 @@ CREATE INDEX IF NOT EXISTS "buildings_polis_id_idx" ON "buildings" ("polis_id");
 CREATE TABLE IF NOT EXISTS "building_queues" (
   "id" text PRIMARY KEY NOT NULL,
   "polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
-  "building_type" "building_type" NOT NULL,
+  "building_type" text NOT NULL,
   "target_level" integer NOT NULL,
   "started_at" timestamp with time zone NOT NULL,
   "completes_at" timestamp with time zone NOT NULL
@@ -179,10 +157,10 @@ CREATE INDEX IF NOT EXISTS "building_queues_polis_id_idx" ON "building_queues" (
 
 CREATE TABLE IF NOT EXISTS "world_pois" (
   "id" text PRIMARY KEY NOT NULL,
-  "realm" "realm_type" NOT NULL,
+  "realm" text NOT NULL,
   "q" integer NOT NULL,
   "r" integer NOT NULL,
-  "type" "poi_type" NOT NULL,
+  "type" text NOT NULL,
   "name_key" text NOT NULL,
   "tier" integer DEFAULT 1 NOT NULL,
   "power" integer DEFAULT 100 NOT NULL,
@@ -197,10 +175,107 @@ CREATE UNIQUE INDEX IF NOT EXISTS "world_pois_realm_q_r_uidx" ON "world_pois" ("
 CREATE INDEX IF NOT EXISTS "world_pois_realm_idx" ON "world_pois" ("realm");
 `;
 
+export const MIGRATION_DDL = `
+DO $$ BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'users'
+      AND column_name = 'god'
+      AND udt_name = 'god_type'
+  ) THEN
+    ALTER TABLE "users" ALTER COLUMN "god" TYPE text USING "god"::text;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'polises'
+      AND column_name = 'realm'
+      AND udt_name = 'realm_type'
+  ) THEN
+    ALTER TABLE "polises" ALTER COLUMN "realm" TYPE text USING "realm"::text;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'buildings'
+      AND column_name = 'type'
+      AND udt_name = 'building_type'
+  ) THEN
+    ALTER TABLE "buildings" ALTER COLUMN "type" TYPE text USING "type"::text;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'building_queues'
+      AND column_name = 'building_type'
+      AND udt_name = 'building_type'
+  ) THEN
+    ALTER TABLE "building_queues" ALTER COLUMN "building_type" TYPE text USING "building_type"::text;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'world_pois'
+      AND column_name = 'realm'
+      AND udt_name = 'realm_type'
+  ) THEN
+    ALTER TABLE "world_pois" ALTER COLUMN "realm" TYPE text USING "realm"::text;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'world_pois'
+      AND column_name = 'type'
+      AND udt_name = 'poi_type'
+  ) THEN
+    ALTER TABLE "world_pois" ALTER COLUMN "type" TYPE text USING "type"::text;
+  END IF;
+END $$;
+
+ALTER TABLE "polises" ADD COLUMN IF NOT EXISTS "era" integer DEFAULT 1 NOT NULL;
+
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'server_config'
+      AND column_name = 'night_truce_mode'
+  ) THEN
+    ALTER TABLE "server_config" ADD COLUMN "night_truce_mode" text DEFAULT 'OFF' NOT NULL;
+    UPDATE "server_config"
+    SET "night_truce_mode" = CASE
+      WHEN "night_truce_enabled" THEN 'STRICT_BLOCK'
+      ELSE 'OFF'
+    END;
+  END IF;
+END $$;
+
+ALTER TABLE "server_config" ALTER COLUMN "night_truce_enabled" SET DEFAULT false;
+
+INSERT INTO "buildings" ("id", "polis_id", "type", "level")
+SELECT p."id" || ':' || v."type", p."id", v."type", v."level"
+FROM "polises" p
+CROSS JOIN (VALUES ('HOUSING', 1), ('ACADEMY', 0), ('MARKET', 0), ('WALL', 0)) AS v("type", "level")
+ON CONFLICT ("polis_id", "type") DO NOTHING;
+`;
+
+export async function runDatabaseBootstrap(
+  executeRaw: (sql: string) => Promise<void>
+): Promise<void> {
+  await executeRaw(BOOTSTRAP_DDL);
+  await executeRaw(MIGRATION_DDL);
+}
+
 export async function ensureDatabaseReady(): Promise<DelosDatabase> {
   const state = getDbState();
   if (!state.initPromise) {
-    state.initPromise = state.executeRaw(BOOTSTRAP_DDL).catch((err) => {
+    state.initPromise = runDatabaseBootstrap(state.executeRaw).catch((err) => {
       state.initPromise = null;
       throw err;
     });

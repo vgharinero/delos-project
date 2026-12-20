@@ -59,13 +59,17 @@ const BUILDING_ART_MAP: Record<BuildingType, string> = {
   GRAIN_FARM: '/art/buildings/grain_farm.jpg',
   GOLD_MINE: '/art/buildings/gold_mine.jpg',
   AGORA: '/art/buildings/agora.jpg',
+  HOUSING: '/art/buildings/agora.jpg',
   TEMPLE: '/art/buildings/temple.jpg',
+  ACADEMY: '/art/buildings/temple.jpg',
   AMPHITHEATER: '/art/buildings/amphitheater.jpg',
   WAREHOUSE: '/art/buildings/warehouse.jpg',
+  MARKET: '/art/buildings/warehouse.jpg',
   BARRACKS: '/art/buildings/barracks.jpg',
   SHIPYARD: '/art/buildings/shipyard.jpg',
+  WALL: '/art/buildings/barracks.jpg',
 };
 
 export function getBuildingArtPath(type: BuildingType): string {
-  return BUILDING_ART_MAP[type];
+  return BUILDING_ART_MAP[type] ?? '/art/buildings/agora.jpg';
 }

@@ -5,6 +5,7 @@ import { ensureDatabaseReady } from '@/db';
 import { serverConfig, users, worldPois, type GodType } from '@/db/schema';
 import { ALL_REALMS } from '@/lib/game/constants';
 import { generateInitialPois } from '@/lib/game/map-generator';
+import { MajorGodIdSchema, NightTruceModeSchema } from '@/lib/game/registries';
 import { createCapitalPolisForUser, getServerStatus } from '@/lib/game/server-state';
 import { createSessionCookie, hashPassword, isHttpsRequest } from '@/lib/auth';
 import { isValidLocale, LOCALE_COOKIE } from '@/i18n/config';
@@ -17,13 +18,14 @@ const setupSchema = z.object({
   buildSpeed: z.number().min(0.5).max(500),
   fleetSpeed: z.number().min(0.5).max(200),
   pveDensity: z.enum(['sparse', 'normal', 'abundant']),
-  nightTruceEnabled: z.boolean(),
+  nightTruceEnabled: z.boolean().optional(),
+  nightTruceMode: NightTruceModeSchema.optional(),
   nightTruceStartHour: z.number().int().min(0).max(23),
   nightTruceEndHour: z.number().int().min(0).max(23),
   adminUsername: z.string().trim().min(3).max(24),
   adminEmail: z.string().trim().email(),
   adminPassword: z.string().min(6).max(128),
-  adminGod: z.enum(['ZEUS', 'POSEIDON', 'HADES', 'HERA', 'DEMETER', 'HESTIA']),
+  adminGod: MajorGodIdSchema,
   polisName: z.string().trim().min(2).max(32).optional(),
   locale: z.enum(['en', 'es']).optional(),
 });
@@ -46,6 +48,7 @@ export async function GET() {
         fleetSpeed: status.config.fleetSpeed,
         pveDensity: status.config.pveDensity,
         nightTruceEnabled: status.config.nightTruceEnabled,
+        nightTruceMode: status.config.nightTruceMode,
       },
     });
   } catch (err) {
@@ -85,6 +88,10 @@ export async function POST(req: Request) {
     const db = await ensureDatabaseReady();
     const locale = isValidLocale(data.locale) ? data.locale : 'en';
 
+    const nightTruceMode =
+      data.nightTruceMode ?? (data.nightTruceEnabled ? 'STRICT_BLOCK' : 'OFF');
+    const nightTruceEnabled = nightTruceMode !== 'OFF';
+
     await db.insert(serverConfig).values({
       id: 'default',
       universeName: data.universeName,
@@ -93,7 +100,8 @@ export async function POST(req: Request) {
       buildSpeed: data.buildSpeed,
       fleetSpeed: data.fleetSpeed,
       pveDensity: data.pveDensity,
-      nightTruceEnabled: data.nightTruceEnabled,
+      nightTruceEnabled,
+      nightTruceMode,
       nightTruceStartHour: data.nightTruceStartHour,
       nightTruceEndHour: data.nightTruceEndHour,
       initializedAt: new Date(),

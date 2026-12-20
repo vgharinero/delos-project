@@ -88,6 +88,12 @@
       "abundant": "Abundant"
     },
     "nightTruce": "Enable Night Truce Shield (respect sleep hours)",
+    "nightTruceMode": "Night Truce Mode",
+    "nightTruceModes": {
+      "OFF": "Off (24/7 open combat)",
+      "DEFENSE_BONUS": "Defense Bonus (+100% polis defense)",
+      "STRICT_BLOCK": "Strict Block (blocks PvP arrivals on polis)"
+    },
     "nightTruceHours": "Truce Window (UTC hours)",
     "stepFounder": "3. Founder Account & Patron God",
     "username": "Founder Username",
@@ -184,6 +190,9 @@
     "research": "Research",
     "barracks": "Barracks",
     "shipyard": "Shipyard",
+    "military": "Army & Fleet",
+    "militaryFull": "Army, Defense & Fleet",
+    "polis": "Polis",
     "map": "Archipelago",
     "alliance": "Alliance",
     "forum": "Agora Forum",
@@ -266,7 +275,8 @@
     "subtitle": "Construct extraction works, civic monuments, and military foundations.",
     "categories": {
       "resource": "Resource Extraction",
-      "civic": "Civic & Divine",
+      "civic": "Civic & Trade",
+      "knowledge": "Knowledge & Faith",
       "military": "Military Foundations"
     },
     "queueTitle": "Active Construction Queue",
@@ -289,6 +299,7 @@
     "upgrading": "Queuing...",
     "maxLevelReached": "Max Level",
     "requires": "Requires {building} Lvl {level}",
+    "requiresEra": "Requires Era {era}",
     "workersCost": "{count} workers/lvl",
     "joyEffect": "{value} joy/lvl",
     "faithEffect": "+{value} faith/hr per lvl",
@@ -326,7 +337,23 @@
       },
       "WAREHOUSE": {
         "name": "Acropolis Vaults",
-        "desc": "Expands storage capacity for Timber, Marble, Grain, and Drachmae."
+        "desc": "Expands storage capacity for Timber, Marble, Grain, and Drachmae and protects 18% from raids."
+      },
+      "HOUSING": {
+        "name": "Citizen Housing",
+        "desc": "Primary source of available Workers to staff extraction works, civic buildings, and armies."
+      },
+      "MARKET": {
+        "name": "Agora Market",
+        "desc": "Enables peer-to-peer trade offers, inter-polis shipments, and emergency NPC exchange."
+      },
+      "ACADEMY": {
+        "name": "Academy",
+        "desc": "Researches account-wide Science & Wisdom technologies using physical resources."
+      },
+      "WALL": {
+        "name": "City Wall",
+        "desc": "Fortifies the polis defense bonus and unlocks fixed defensive emplacements."
       },
       "BARRACKS": {
         "name": "Hoplite Barracks",
@@ -377,7 +404,8 @@
       "MONSTER_LAIR": "Monster Lair",
       "BARBARIAN_CAMP": "Barbarian Camp",
       "SACRED_SHRINE": "Sacred Shrine",
-      "ANCIENT_RUINS": "Ancient Ruins"
+      "ANCIENT_RUINS": "Ancient Ruins",
+      "REALM_BASTION": "Realm Bastion"
     },
     "poiNames": {
       "hydra_cove": "Lernaean Hydra Cove",
@@ -404,8 +432,24 @@
     "buildSpeed": "Build Speed",
     "fleetSpeed": "Fleet Speed",
     "nightTruce": "Night Truce Shield",
+    "nightTruceMode": "Night Truce Mode",
     "saveSuccess": "Universe rules updated live!",
     "returnToPolis": "Return to Polis"
+  },
+  "shell": {
+    "joyAmphitheater": "Amphitheater Lvl {level}",
+    "joyNeedsAmphitheater": "Needs Amphitheater",
+    "joyStable": "Civic balance",
+    "moduleSoon": "{section} · unlocks in upcoming gameplay slice",
+    "queueChannelSoon": "Queue channel ready for the next gameplay module.",
+    "truceActive": "Truce",
+    "truceOpen": "Open",
+    "queues": {
+      "build": "Build",
+      "research": "Research",
+      "troops": "Army",
+      "fleets": "Fleet"
+    }
   },
   "toasts": {
     "queued": "{building} (Lvl {level}) queued",

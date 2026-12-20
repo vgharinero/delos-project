@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { CheckCircle2, Save, ServerCog } from 'lucide-react';
 import { SPEED_PRESETS, type SpeedPresetId } from '@/lib/game/constants';
-import { Button, GameSwitch, Surface, TextInput } from '@/components/ds';
+import type { NightTruceMode } from '@/db/schema';
+import { Button, Surface, TextInput } from '@/components/ds';
 
 export default function AdminConsolePage() {
   const t = useTranslations('admin');
@@ -15,7 +16,7 @@ export default function AdminConsolePage() {
   const [resourceSpeed, setResourceSpeed] = useState(1);
   const [buildSpeed, setBuildSpeed] = useState(1);
   const [fleetSpeed, setFleetSpeed] = useState(1);
-  const [nightTruceEnabled, setNightTruceEnabled] = useState(true);
+  const [nightTruceMode, setNightTruceMode] = useState<NightTruceMode>('OFF');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
@@ -29,7 +30,9 @@ export default function AdminConsolePage() {
           setResourceSpeed(data.resourceSpeed);
           setBuildSpeed(data.buildSpeed);
           setFleetSpeed(data.fleetSpeed);
-          setNightTruceEnabled(data.nightTruceEnabled);
+          setNightTruceMode(
+            data.nightTruceMode ?? (data.nightTruceEnabled ? 'STRICT_BLOCK' : 'OFF')
+          );
         }
       })
       .finally(() => setLoading(false));
@@ -56,7 +59,8 @@ export default function AdminConsolePage() {
           resourceSpeed,
           buildSpeed,
           fleetSpeed,
-          nightTruceEnabled,
+          nightTruceMode,
+          nightTruceEnabled: nightTruceMode !== 'OFF',
         }),
       });
       if (res.ok) {
@@ -149,11 +153,20 @@ export default function AdminConsolePage() {
         </div>
 
         <div className="pt-2 border-t border-[var(--ds-border-hairline)]">
-          <GameSwitch
-            checked={nightTruceEnabled}
-            onChange={setNightTruceEnabled}
-            label={t('nightTruce')}
-          />
+          <label className="block space-y-1.5 max-w-md">
+            <span className="ds-eyebrow text-[var(--ds-ink-muted)] block">
+              {t('nightTruceMode')}
+            </span>
+            <select
+              value={nightTruceMode}
+              onChange={(e) => setNightTruceMode(e.target.value as NightTruceMode)}
+              className="w-full h-10 px-3.5 rounded-[2px] ds-surface-recessed border border-[var(--ds-border-frame)] text-sm text-[var(--ds-ink)] outline-none focus:border-[var(--ds-border-gilded)]"
+            >
+              <option value="OFF">{tSetup('nightTruceModes.OFF')}</option>
+              <option value="DEFENSE_BONUS">{tSetup('nightTruceModes.DEFENSE_BONUS')}</option>
+              <option value="STRICT_BLOCK">{tSetup('nightTruceModes.STRICT_BLOCK')}</option>
+            </select>
+          </label>
         </div>
 
         {savedBanner && (

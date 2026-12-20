@@ -73,7 +73,9 @@ export default async function GameLayout({
         r: p.r,
       }))}
       initialPlayerStats={initialPlayerStats}
-      nightTruceEnabled={status.config.nightTruceEnabled}
+      nightTruceEnabled={
+        status.config.nightTruceEnabled && status.config.nightTruceMode !== 'OFF'
+      }
       userRole={user.role}
       username={user.username}
     >
