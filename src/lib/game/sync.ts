@@ -17,6 +17,7 @@ import {
   sacGroups,
   serverConfig,
   territoryGarrisons,
+  titanContributions,
   unitQueues,
   userDevotions,
   userMinorGods,
@@ -24,6 +25,7 @@ import {
   users,
   worldPois,
   worldTerritories,
+  worldTitans,
   type BuildingType,
   type DevotionId,
   type DivinePowerId,
@@ -87,6 +89,11 @@ import {
   type MinorGodEra,
   type TechLevelMap,
 } from './progression';
+import {
+  computeTitanAttack,
+  TITAN_TEMPLATES,
+} from './titans';
+import { syncWorldTitans } from './titan-actions';
 import {
   parseBuildingId,
   parseDefenseId,
@@ -656,6 +663,8 @@ function scaleCargoBySurvivors(
   };
 }
 
+export { syncWorldTitans };
+
 export async function syncRealmPoiRespawns(
   realm: RealmType,
   options?: { db?: DelosDatabase; now?: Date }
@@ -876,6 +885,10 @@ export async function syncUserExpeditions(
 
   let resolvedOutbound = 0;
   let completedReturns = 0;
+  let touchedTitan = false;
+
+  // Ensure titan lifecycle is fresh before resolving arriving ATTACK_TITAN strikes
+  await syncWorldTitans(db, now);
 
   // Step A: Lazily resolve arrived OUTBOUND expeditions
   const dueOutbound = await db
@@ -2533,6 +2546,159 @@ export async function syncUserExpeditions(
             }
           }
         }
+      } else if (exp.missionType === 'ATTACK_TITAN' && exp.targetId) {
+        const [titan] = await tx
+          .select()
+          .from(worldTitans)
+          .where(eq(worldTitans.id, exp.targetId))
+          .limit(1);
+
+        if (
+          titan &&
+          titan.status === 'ACTIVE' &&
+          titan.currentHp > 0 &&
+          exp.arrivesAt.getTime() >= titan.startsAt.getTime() &&
+          exp.arrivesAt.getTime() <= titan.endsAt.getTime()
+        ) {
+          const [originPolis, senderAllianceId] = await Promise.all([
+            tx
+              .select()
+              .from(polises)
+              .where(eq(polises.id, exp.originPolisId))
+              .limit(1)
+              .then((rows) => rows[0]),
+            getUserAllianceId(tx, userId),
+          ]);
+
+          const atkModCtx = await loadModifierContextAtTime(
+            tx,
+            userId,
+            exp.originPolisId,
+            originPolis?.realm ?? exp.originRealm,
+            parseEraNumber(originPolis?.era ?? 1),
+            exp.arrivesAt
+          );
+
+          const combatSeed = `titan:${exp.id}:${titan.id}:${exp.arrivesAt.toISOString()}`;
+          const strike = computeTitanAttack({
+            titanKey: titan.titanKey,
+            titanCurrentHp: titan.currentHp,
+            units: sentUnits,
+            era: parseEraNumber(originPolis?.era ?? 1),
+            modifierContext: atkModCtx,
+            seed: combatSeed,
+          });
+
+          // Atomic HP deduction guarded by status='ACTIVE' AND current_hp > 0
+          const updatedTitan = await tx
+            .update(worldTitans)
+            .set({
+              currentHp: sql`GREATEST(0, ${worldTitans.currentHp} - ${strike.actualHpDeducted})`,
+              status: sql`CASE WHEN ${worldTitans.currentHp} - ${strike.actualHpDeducted} <= 0 THEN 'DEFEATED' ELSE ${worldTitans.status} END`,
+            })
+            .where(
+              and(
+                eq(worldTitans.id, titan.id),
+                eq(worldTitans.status, 'ACTIVE'),
+                gt(worldTitans.currentHp, 0)
+              )
+            )
+            .returning();
+
+          if (updatedTitan.length > 0) {
+            const actualDealt = Math.max(
+              0,
+              titan.currentHp - updatedTitan[0].currentHp
+            );
+            const killedNow =
+              updatedTitan[0].status === 'DEFEATED' ||
+              updatedTitan[0].currentHp === 0;
+            const gloryGain =
+              Math.max(1, Math.round(actualDealt * 0.05)) +
+              (killedNow ? 150 : 0);
+
+            await tx
+              .insert(titanContributions)
+              .values({
+                id: crypto.randomUUID(),
+                titanId: titan.id,
+                userId,
+                allianceId: senderAllianceId,
+                damage: actualDealt,
+                attacksCount: 1,
+                updatedAt: exp.arrivesAt,
+              })
+              .onConflictDoUpdate({
+                target: [titanContributions.titanId, titanContributions.userId],
+                set: {
+                  allianceId: senderAllianceId,
+                  damage: sql`${titanContributions.damage} + ${actualDealt}`,
+                  attacksCount: sql`${titanContributions.attacksCount} + 1`,
+                  updatedAt: exp.arrivesAt,
+                },
+              });
+
+            if (gloryGain > 0) {
+              await tx
+                .update(users)
+                .set({ glory: sql`${users.glory} + ${gloryGain}` })
+                .where(eq(users.id, userId));
+            }
+
+            survivingUnits = strike.survivingUnits;
+            const hasSurvivors = countTotalUnits(survivingUnits) > 0;
+            const winner: 'attacker' | 'defender' | 'draw' = killedNow
+              ? 'attacker'
+              : hasSurvivors
+                ? 'draw'
+                : 'defender';
+
+            const newReportId = crypto.randomUUID();
+            const shareToken = `${combatSeed}:share`
+              .replace(/[^a-zA-Z0-9_-]/g, '_')
+              .slice(0, 64) + `_${newReportId.slice(0, 8)}`;
+
+            const template = TITAN_TEMPLATES[titan.titanKey];
+            await tx.insert(combatReports).values({
+              id: newReportId,
+              seed: combatSeed,
+              attackerUserId: userId,
+              attackerPolisId: exp.originPolisId,
+              defenderUserId: null,
+              defenderPolisId: null,
+              targetRealm: titan.realm,
+              targetQ: titan.q,
+              targetR: titan.r,
+              targetType: 'hex',
+              targetNameKey: template?.nameKey ?? `titans.${titan.titanKey}.name`,
+              missionType: 'ATTACK_TITAN',
+              winner,
+              attackerDoctrine: exp.doctrine,
+              defenderDoctrine: 'PHALANX',
+              terrain: 'PLAINS',
+              isNaval: exp.isNaval,
+              summaryJson: JSON.stringify({
+                titanId: titan.id,
+                titanKey: titan.titanKey,
+                damageDealt: actualDealt,
+                titanRemainingHp: updatedTitan[0].currentHp,
+                titanMaxHp: updatedTitan[0].maxHp,
+                killingBlow: killedNow,
+                gloryGained: gloryGain,
+                eraMultiplier: strike.eraMultiplier,
+                titanDamageMultiplier: strike.titanDamageMultiplier,
+                attackerTotalLosses: strike.losses,
+                attackerFinalUnits: strike.survivingUnits,
+              }),
+              shareToken,
+              createdAt: exp.arrivesAt,
+            });
+            reportId = newReportId;
+            if (killedNow) {
+              touchedTitan = true;
+            }
+          }
+        }
       }
 
       if (completeImmediately) {
@@ -2676,6 +2842,11 @@ export async function syncUserExpeditions(
     });
 
     if (completed) completedReturns += 1;
+  }
+
+  // Trigger lazy idempotent reward distribution immediately if a strike killed a Titan
+  if (touchedTitan) {
+    await syncWorldTitans(db, now);
   }
 
   return { resolvedOutbound, completedReturns };

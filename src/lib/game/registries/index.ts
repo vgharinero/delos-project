@@ -11,3 +11,4 @@ export * from './pois';
 export * from './units';
 export * from './defenses';
 export * from './doctrines';
+export * from './cosmetics';

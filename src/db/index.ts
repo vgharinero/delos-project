@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS "server_config" (
   "market_max_ratio" double precision DEFAULT 2.0 NOT NULL,
   "npc_daily_cap_per_market_level" integer DEFAULT 500 NOT NULL,
   "anti_pushing_max_daily_gift" integer DEFAULT 2000 NOT NULL,
+  "universe_mode" text DEFAULT 'CONTINUOUS' NOT NULL,
   "initialized_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -111,6 +112,10 @@ CREATE TABLE IF NOT EXISTS "users" (
   "god" text NOT NULL,
   "ambrosia" integer DEFAULT 50 NOT NULL,
   "relics" integer DEFAULT 0 NOT NULL,
+  "equipped_frame" text,
+  "equipped_title" text,
+  "equipped_theme" text,
+  "glory" integer DEFAULT 0 NOT NULL,
   "preferred_locale" "locale_type" DEFAULT 'en' NOT NULL,
   "newbie_protection_broken_at" timestamp with time zone,
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -132,6 +137,8 @@ CREATE TABLE IF NOT EXISTS "polises" (
   "realm" text NOT NULL,
   "era" integer DEFAULT 1 NOT NULL,
   "defensive_doctrine" text DEFAULT 'PHALANX' NOT NULL,
+  "skin_id" text,
+  "notes" text DEFAULT '' NOT NULL,
   "q" integer NOT NULL,
   "r" integer NOT NULL,
   "wood" integer DEFAULT 500 NOT NULL,
@@ -485,6 +492,86 @@ CREATE TABLE IF NOT EXISTS "transfer_ledger" (
   "created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 CREATE INDEX IF NOT EXISTS "transfer_ledger_sender_receiver_day_idx" ON "transfer_ledger" ("sender_user_id", "receiver_user_id", "day_key");
+
+CREATE TABLE IF NOT EXISTS "forum_threads" (
+  "id" text PRIMARY KEY NOT NULL,
+  "category" text NOT NULL,
+  "alliance_id" text REFERENCES "alliances"("id") ON DELETE CASCADE,
+  "author_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "title" text NOT NULL,
+  "pinned" boolean DEFAULT false NOT NULL,
+  "locked" boolean DEFAULT false NOT NULL,
+  "hidden" boolean DEFAULT false NOT NULL,
+  "reply_count" integer DEFAULT 0 NOT NULL,
+  "last_post_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "forum_threads_category_last_post_idx" ON "forum_threads" ("category", "last_post_at");
+CREATE INDEX IF NOT EXISTS "forum_threads_alliance_last_post_idx" ON "forum_threads" ("alliance_id", "last_post_at");
+CREATE INDEX IF NOT EXISTS "forum_threads_author_user_id_idx" ON "forum_threads" ("author_user_id");
+
+CREATE TABLE IF NOT EXISTS "forum_posts" (
+  "id" text PRIMARY KEY NOT NULL,
+  "thread_id" text NOT NULL REFERENCES "forum_threads"("id") ON DELETE CASCADE,
+  "author_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "body_md" text NOT NULL,
+  "embeds_json" text DEFAULT '{"reports":[],"espionage":[],"coords":[]}' NOT NULL,
+  "hidden" boolean DEFAULT false NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "forum_posts_thread_created_idx" ON "forum_posts" ("thread_id", "created_at");
+CREATE INDEX IF NOT EXISTS "forum_posts_author_user_id_idx" ON "forum_posts" ("author_user_id");
+
+CREATE TABLE IF NOT EXISTS "world_titans" (
+  "id" text PRIMARY KEY NOT NULL,
+  "titan_key" text NOT NULL,
+  "realm" text NOT NULL,
+  "q" integer NOT NULL,
+  "r" integer NOT NULL,
+  "max_hp" integer NOT NULL,
+  "current_hp" integer NOT NULL,
+  "starts_at" timestamp with time zone NOT NULL,
+  "ends_at" timestamp with time zone NOT NULL,
+  "status" text DEFAULT 'ANNOUNCED' NOT NULL,
+  "rewards_distributed_at" timestamp with time zone,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "world_titans_status_window_idx" ON "world_titans" ("status", "starts_at", "ends_at");
+CREATE INDEX IF NOT EXISTS "world_titans_realm_status_idx" ON "world_titans" ("realm", "status");
+
+CREATE TABLE IF NOT EXISTS "titan_contributions" (
+  "id" text PRIMARY KEY NOT NULL,
+  "titan_id" text NOT NULL REFERENCES "world_titans"("id") ON DELETE CASCADE,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "alliance_id" text REFERENCES "alliances"("id") ON DELETE SET NULL,
+  "damage" integer DEFAULT 0 NOT NULL,
+  "attacks_count" integer DEFAULT 0 NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "titan_contributions_titan_user_uidx" ON "titan_contributions" ("titan_id", "user_id");
+CREATE INDEX IF NOT EXISTS "titan_contributions_titan_damage_idx" ON "titan_contributions" ("titan_id", "damage");
+
+CREATE TABLE IF NOT EXISTS "titan_rewards_claimed" (
+  "id" text PRIMARY KEY NOT NULL,
+  "titan_id" text NOT NULL REFERENCES "world_titans"("id") ON DELETE CASCADE,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "relics_awarded" integer DEFAULT 0 NOT NULL,
+  "ambrosia_awarded" integer DEFAULT 0 NOT NULL,
+  "title_unlocked" text,
+  "claimed_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "titan_rewards_claimed_titan_user_uidx" ON "titan_rewards_claimed" ("titan_id", "user_id");
+CREATE INDEX IF NOT EXISTS "titan_rewards_claimed_user_id_idx" ON "titan_rewards_claimed" ("user_id");
+
+CREATE TABLE IF NOT EXISTS "user_cosmetics" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "cosmetic_id" text NOT NULL,
+  "unlocked_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "user_cosmetics_user_cosmetic_uidx" ON "user_cosmetics" ("user_id", "cosmetic_id");
+CREATE INDEX IF NOT EXISTS "user_cosmetics_user_id_idx" ON "user_cosmetics" ("user_id");
 `;
 
 export const MIGRATION_DDL = `
@@ -583,7 +670,14 @@ ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "market_min_ratio" double p
 ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "market_max_ratio" double precision DEFAULT 2.0 NOT NULL;
 ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "npc_daily_cap_per_market_level" integer DEFAULT 500 NOT NULL;
 ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "anti_pushing_max_daily_gift" integer DEFAULT 2000 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "universe_mode" text DEFAULT 'CONTINUOUS' NOT NULL;
 ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "newbie_protection_broken_at" timestamp with time zone;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "equipped_frame" text;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "equipped_title" text;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "equipped_theme" text;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "glory" integer DEFAULT 0 NOT NULL;
+ALTER TABLE "polises" ADD COLUMN IF NOT EXISTS "skin_id" text;
+ALTER TABLE "polises" ADD COLUMN IF NOT EXISTS "notes" text DEFAULT '' NOT NULL;
 ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "target_expedition_id" text;
 ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "intercept_hex_json" text;
 ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "sac_group_id" text;

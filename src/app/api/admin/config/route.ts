@@ -27,6 +27,7 @@ const patchSchema = z.object({
   marketMaxRatio: z.number().min(1).max(10).optional(),
   npcDailyCapPerMarketLevel: z.number().int().min(50).max(100000).optional(),
   antiPushingMaxDailyGift: z.number().int().min(0).max(1000000).optional(),
+  universeMode: z.enum(['CONTINUOUS', 'SEASON']).optional(),
 });
 
 export async function GET() {
