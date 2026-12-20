@@ -10,6 +10,7 @@ import {
   type RealmType,
 } from '@/db/schema';
 import { ALL_BUILDINGS, GODS, STARTER_BUILDING_LEVELS } from './constants';
+import { getUpgradeCost } from './engine';
 import { findSpawnHex, hexKey } from './map-generator';
 
 export async function getServerStatus() {
@@ -101,4 +102,91 @@ export async function userOwnsPolis(userId: string, polisId: string) {
     .where(and(eq(polises.id, polisId), eq(polises.userId, userId)))
     .limit(1);
   return Boolean(row);
+}
+
+export type PlayerRankingSummary = {
+  rank: number;
+  totalPlayers: number;
+  points: number;
+  pointsToNextRank: number | null;
+  breakdown: {
+    buildings: number;
+    research: number;
+    army: number;
+    fleet: number;
+    defense: number;
+  };
+};
+
+export async function computePlayerRanking(
+  userId: string
+): Promise<PlayerRankingSummary> {
+  const db = await ensureDatabaseReady();
+
+  const [allUsers, allPolises, allBuildings] = await Promise.all([
+    db.select({ id: users.id }).from(users),
+    db.select({ id: polises.id, userId: polises.userId }).from(polises),
+    db
+      .select({
+        polisId: buildings.polisId,
+        type: buildings.type,
+        level: buildings.level,
+      })
+      .from(buildings),
+  ]);
+
+  const ownerByPolis = new Map<string, string>();
+  for (const p of allPolises) {
+    ownerByPolis.set(p.id, p.userId);
+  }
+
+  const buildingPointsByUser = new Map<string, number>();
+  for (const u of allUsers) {
+    buildingPointsByUser.set(u.id, 0);
+  }
+
+  for (const b of allBuildings) {
+    const ownerId = ownerByPolis.get(b.polisId);
+    if (!ownerId || b.level <= 0) continue;
+
+    let costSum = 0;
+    for (let lvl = 1; lvl <= b.level; lvl++) {
+      const c = getUpgradeCost(b.type, lvl);
+      costSum += c.wood + c.stone + c.grain + c.gold;
+    }
+    buildingPointsByUser.set(
+      ownerId,
+      (buildingPointsByUser.get(ownerId) ?? 0) + costSum
+    );
+  }
+
+  const ranked = allUsers
+    .map((u) => {
+      const buildingPts = Math.floor((buildingPointsByUser.get(u.id) ?? 0) / 100);
+      return {
+        userId: u.id,
+        buildings: buildingPts,
+        total: buildingPts,
+      };
+    })
+    .sort((a, b) => b.total - a.total || a.userId.localeCompare(b.userId));
+
+  const idx = ranked.findIndex((entry) => entry.userId === userId);
+  const current = idx >= 0 ? ranked[idx] : { buildings: 0, total: 0 };
+  const rank = idx >= 0 ? idx + 1 : ranked.length + 1;
+  const above = idx > 0 ? ranked[idx - 1] : null;
+
+  return {
+    rank,
+    totalPlayers: Math.max(1, ranked.length),
+    points: current.total,
+    pointsToNextRank: above ? Math.max(0, above.total - current.total) : null,
+    breakdown: {
+      buildings: current.buildings,
+      research: 0,
+      army: 0,
+      fleet: 0,
+      defense: 0,
+    },
+  };
 }

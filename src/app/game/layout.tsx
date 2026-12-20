@@ -6,7 +6,11 @@ import { polises } from '@/db/schema';
 import { GameShell } from '@/components/GameShell';
 import { PolisProvider } from '@/components/PolisProvider';
 import { getCurrentUser } from '@/lib/auth';
-import { createCapitalPolisForUser, getServerStatus } from '@/lib/game/server-state';
+import {
+  computePlayerRanking,
+  createCapitalPolisForUser,
+  getServerStatus,
+} from '@/lib/game/server-state';
 import { syncPolisState } from '@/lib/game/sync';
 
 export const dynamic = 'force-dynamic';
@@ -48,7 +52,10 @@ export default async function GameLayout({
   }
 
   const capital = userPolises.find((p) => p.isCapital) ?? userPolises[0];
-  const initialSnapshot = await syncPolisState(capital.id);
+  const [initialSnapshot, initialPlayerStats] = await Promise.all([
+    syncPolisState(capital.id),
+    computePlayerRanking(user.id),
+  ]);
 
   if (!initialSnapshot) {
     redirect('/login');
@@ -57,6 +64,16 @@ export default async function GameLayout({
   return (
     <PolisProvider
       initialSnapshot={initialSnapshot}
+      initialPolises={userPolises.map((p) => ({
+        id: p.id,
+        name: p.name,
+        isCapital: p.isCapital,
+        realm: p.realm,
+        q: p.q,
+        r: p.r,
+      }))}
+      initialPlayerStats={initialPlayerStats}
+      nightTruceEnabled={status.config.nightTruceEnabled}
       userRole={user.role}
       username={user.username}
     >

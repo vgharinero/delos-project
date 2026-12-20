@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { Dices, KeyRound, Rocket, Shield } from 'lucide-react';
+import { Dices, KeyRound, Rocket } from 'lucide-react';
 import type { GodType } from '@/db/schema';
+import { getGodPortraitPath } from '@/lib/game/art';
 import { ALL_GODS, SPEED_PRESETS, type SpeedPresetId } from '@/lib/game/constants';
-import { ClassicalMedallion } from './ClassicalMedallions';
+import { Badge, Button, GameSwitch, Surface, TextInput } from '@/components/ds';
 import { HexMapCanvas } from './HexMapCanvas';
 
 export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean }) {
@@ -105,81 +106,76 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {requiresToken && (
-        <section className="glass-surface rounded-2xl p-5 sm:p-6 space-y-3 border border-[#d9b664]/45">
-          <div className="flex items-center gap-2 text-base font-bold text-[#f3d98b]">
-            <KeyRound className="w-5 h-5" />
+        <Surface tier="gilded" elevation="surface" className="p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2 ds-title text-xl text-[var(--ds-gold-bright)]">
+            <KeyRound className="w-4 h-4" />
             <span>{t('setupToken')}</span>
           </div>
-          <p className="text-sm text-[#c7cdd6]">{t('setupTokenHint')}</p>
-          <input
+          <p className="ds-caption">{t('setupTokenHint')}</p>
+          <TextInput
             type="password"
             required
             value={setupToken}
             onChange={(e) => setSetupToken(e.target.value)}
-            className="w-full max-w-md min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4] font-mono"
+            className="max-w-md ds-num"
           />
-        </section>
+        </Surface>
       )}
 
       {/* Step 1: Universe & Seed Preview */}
-      <section className="glass-surface rounded-2xl p-5 sm:p-6 space-y-5">
-        <h2 className="text-xl font-bold text-[#f8f7f4]">
+      <Surface tier="frame" elevation="surface" className="p-5 sm:p-6 space-y-5">
+        <h2 className="ds-title text-2xl text-[var(--ds-ink)]">
           {t('stepUniverse')}
         </h2>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <div className="space-y-4">
-            <label className="block space-y-1.5">
-              <span className="text-sm font-medium text-[#f8f7f4]">{t('universeName')}</span>
-              <input
-                type="text"
-                required
-                minLength={2}
-                maxLength={40}
-                value={universeName}
-                onChange={(e) => setUniverseName(e.target.value)}
-                className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4] text-base"
-              />
-            </label>
+            <TextInput
+              label={t('universeName')}
+              type="text"
+              required
+              minLength={2}
+              maxLength={40}
+              value={universeName}
+              onChange={(e) => setUniverseName(e.target.value)}
+            />
 
             <div className="space-y-1.5">
-              <span className="text-sm font-medium text-[#f8f7f4] block">{t('mapSeed')}</span>
+              <span className="ds-eyebrow text-[var(--ds-ink-muted)] block">
+                {t('mapSeed')}
+              </span>
               <div className="flex flex-wrap sm:flex-nowrap gap-2">
-                <input
+                <TextInput
                   type="text"
                   required
                   minLength={2}
                   maxLength={40}
                   value={mapSeed}
                   onChange={(e) => setMapSeed(e.target.value)}
-                  className="flex-1 min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 font-mono text-[#f8f7f4] text-base"
+                  className="flex-1 ds-num"
                 />
-                <button
-                  type="button"
-                  onClick={randomizeSeed}
-                  className="glass-btn px-4 py-2.5 rounded-xl inline-flex items-center gap-2 text-sm font-semibold cursor-pointer"
-                >
-                  <Dices className="w-4 h-4 text-[#d9b664]" />
+                <Button variant="secondary" onClick={randomizeSeed}>
+                  <Dices className="w-4 h-4 text-[var(--ds-gold)]" />
                   <span>{t('randomizeSeed')}</span>
-                </button>
+                </Button>
               </div>
             </div>
           </div>
 
           <div className="space-y-2">
-            <span className="text-sm font-medium text-[#c7cdd6] block">
+            <span className="ds-eyebrow text-[var(--ds-ink-muted)] block">
               {t('previewTitle')}
             </span>
-            <div className="h-52 rounded-xl overflow-hidden border border-white/15 bg-[#0F2A43]">
+            <div className="h-52 rounded-[3px] overflow-hidden border border-[var(--ds-border-frame)] bg-[#0F2A43]">
               <HexMapCanvas seed={mapSeed || 'delos'} realm="OLYMPUS" previewOnly />
             </div>
           </div>
         </div>
-      </section>
+      </Surface>
 
       {/* Step 2: Speeds & Rules */}
-      <section className="glass-surface rounded-2xl p-5 sm:p-6 space-y-5">
-        <h2 className="text-xl font-bold text-[#f8f7f4]">
+      <Surface tier="frame" elevation="surface" className="p-5 sm:p-6 space-y-5">
+        <h2 className="ds-title text-2xl text-[var(--ds-ink)]">
           {t('stepSpeeds')}
         </h2>
 
@@ -191,67 +187,63 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
                 key={id}
                 type="button"
                 onClick={() => applyPreset(id)}
-                className={`min-h-20 p-3.5 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
+                className={`p-3.5 rounded-[3px] border text-left transition-colors cursor-pointer ${
                   active
-                    ? 'bg-white/15 border-[#d9b664] text-[#f8f7f4]'
-                    : 'bg-black/35 border-white/10 hover:border-white/25 text-[#c7cdd6]'
+                    ? 'bg-[var(--ds-elevated)] border-[var(--ds-border-gilded)] text-[var(--ds-ink)]'
+                    : 'ds-surface-recessed border-[var(--ds-border-frame)] hover:border-[var(--ds-gold)]/55 text-[var(--ds-ink-muted)]'
                 }`}
               >
-                <div className="font-bold text-base text-[#f3d98b]">
+                <div className="ds-title text-lg text-[var(--ds-gold-bright)]">
                   {t(`presets.${id}.name`)}
                 </div>
-                <div className="text-sm mt-1">{t(`presets.${id}.desc`)}</div>
+                <div className="text-xs mt-1">{t(`presets.${id}.desc`)}</div>
               </button>
             );
           })}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('resourceSpeed')}</span>
-            <input
-              type="number"
-              min={0.5}
-              max={500}
-              step={0.5}
-              value={resourceSpeed}
-              onChange={(e) => setResourceSpeed(Number(e.target.value) || 1)}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 font-mono tabular-nums text-[#f8f7f4]"
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('buildSpeed')}</span>
-            <input
-              type="number"
-              min={0.5}
-              max={500}
-              step={0.5}
-              value={buildSpeed}
-              onChange={(e) => setBuildSpeed(Number(e.target.value) || 1)}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 font-mono tabular-nums text-[#f8f7f4]"
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('fleetSpeed')}</span>
-            <input
-              type="number"
-              min={0.5}
-              max={200}
-              step={0.5}
-              value={fleetSpeed}
-              onChange={(e) => setFleetSpeed(Number(e.target.value) || 1)}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 font-mono tabular-nums text-[#f8f7f4]"
-            />
-          </label>
+          <TextInput
+            label={t('resourceSpeed')}
+            type="number"
+            min={0.5}
+            max={500}
+            step={0.5}
+            value={resourceSpeed}
+            onChange={(e) => setResourceSpeed(Number(e.target.value) || 1)}
+            className="ds-num"
+          />
+          <TextInput
+            label={t('buildSpeed')}
+            type="number"
+            min={0.5}
+            max={500}
+            step={0.5}
+            value={buildSpeed}
+            onChange={(e) => setBuildSpeed(Number(e.target.value) || 1)}
+            className="ds-num"
+          />
+          <TextInput
+            label={t('fleetSpeed')}
+            type="number"
+            min={0.5}
+            max={200}
+            step={0.5}
+            value={fleetSpeed}
+            onChange={(e) => setFleetSpeed(Number(e.target.value) || 1)}
+            className="ds-num"
+          />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[var(--ds-border-hairline)]">
           <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('pveDensity')}</span>
+            <span className="ds-eyebrow text-[var(--ds-ink-muted)] block">
+              {t('pveDensity')}
+            </span>
             <select
               value={pveDensity}
               onChange={(e) => setPveDensity(e.target.value as 'sparse' | 'normal' | 'abundant')}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-[#101216] border border-white/15 text-[#f8f7f4] text-base"
+              className="w-full h-10 px-3.5 rounded-[2px] ds-surface-recessed border border-[var(--ds-border-frame)] text-sm text-[var(--ds-ink)] outline-none focus:border-[var(--ds-border-gilded)]"
             >
               <option value="sparse">{t('pveOptions.sparse')}</option>
               <option value="normal">{t('pveOptions.normal')}</option>
@@ -259,102 +251,83 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
             </select>
           </label>
 
-          <div className="space-y-2">
-            <label className="flex items-center gap-3 min-h-11 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={nightTruceEnabled}
-                onChange={(e) => setNightTruceEnabled(e.target.checked)}
-                className="w-5 h-5 accent-[#d9b664]"
-              />
-              <span className="text-sm font-medium text-[#f8f7f4] inline-flex items-center gap-2">
-                <Shield className="w-4 h-4 text-sky-300" />
-                {t('nightTruce')}
-              </span>
-            </label>
+          <div className="space-y-3">
+            <GameSwitch
+              checked={nightTruceEnabled}
+              onChange={setNightTruceEnabled}
+              label={t('nightTruce')}
+            />
             {nightTruceEnabled && (
-              <div className="flex items-center gap-3 text-sm text-[#c7cdd6]">
+              <div className="flex items-center gap-3 text-xs text-[var(--ds-ink-muted)]">
                 <span>{t('nightTruceHours')}:</span>
-                <input
+                <TextInput
                   type="number"
                   min={0}
                   max={23}
                   value={nightTruceStartHour}
                   onChange={(e) => setNightTruceStartHour(Number(e.target.value))}
                   aria-label="Start hour UTC"
-                  className="w-20 min-h-11 px-2.5 rounded-xl bg-black/50 border border-white/15 font-mono tabular-nums text-[#f8f7f4]"
+                  className="w-20 ds-num"
                 />
                 <span>→</span>
-                <input
+                <TextInput
                   type="number"
                   min={0}
                   max={23}
                   value={nightTruceEndHour}
                   onChange={(e) => setNightTruceEndHour(Number(e.target.value))}
                   aria-label="End hour UTC"
-                  className="w-20 min-h-11 px-2.5 rounded-xl bg-black/50 border border-white/15 font-mono tabular-nums text-[#f8f7f4]"
+                  className="w-20 ds-num"
                 />
               </div>
             )}
           </div>
         </div>
-      </section>
+      </Surface>
 
       {/* Step 3: Founder & Patron God */}
-      <section className="glass-surface rounded-2xl p-5 sm:p-6 space-y-5">
-        <h2 className="text-xl font-bold text-[#f8f7f4]">
+      <Surface tier="frame" elevation="surface" className="p-5 sm:p-6 space-y-5">
+        <h2 className="ds-title text-2xl text-[var(--ds-ink)]">
           {t('stepFounder')}
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('username')}</span>
-            <input
-              type="text"
-              required
-              minLength={3}
-              maxLength={24}
-              value={adminUsername}
-              onChange={(e) => setAdminUsername(e.target.value)}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('email')}</span>
-            <input
-              type="email"
-              required
-              value={adminEmail}
-              onChange={(e) => setAdminEmail(e.target.value)}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('password')}</span>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={adminPassword}
-              onChange={(e) => setAdminPassword(e.target.value)}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className="text-sm font-medium text-[#f8f7f4]">{t('polisName')}</span>
-            <input
-              type="text"
-              maxLength={32}
-              placeholder="Delos"
-              value={polisName}
-              onChange={(e) => setPolisName(e.target.value)}
-              className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
-            />
-          </label>
+          <TextInput
+            label={t('username')}
+            type="text"
+            required
+            minLength={3}
+            maxLength={24}
+            value={adminUsername}
+            onChange={(e) => setAdminUsername(e.target.value)}
+          />
+          <TextInput
+            label={t('email')}
+            type="email"
+            required
+            value={adminEmail}
+            onChange={(e) => setAdminEmail(e.target.value)}
+          />
+          <TextInput
+            label={t('password')}
+            type="password"
+            required
+            minLength={6}
+            value={adminPassword}
+            onChange={(e) => setAdminPassword(e.target.value)}
+          />
+          <TextInput
+            label={t('polisName')}
+            type="text"
+            maxLength={32}
+            placeholder="Delos"
+            value={polisName}
+            onChange={(e) => setPolisName(e.target.value)}
+          />
         </div>
 
         <div className="space-y-2.5">
-          <span className="text-sm font-medium text-[#f8f7f4] block">{t('chooseGod')}</span>
+          <span className="ds-eyebrow text-[var(--ds-gold)] block">{t('chooseGod')}</span>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {ALL_GODS.map((god) => {
               const selected = adminGod === god.id;
@@ -363,26 +336,30 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
                   key={god.id}
                   type="button"
                   onClick={() => setAdminGod(god.id)}
-                  className={`p-4 rounded-xl border text-left transition-colors duration-150 cursor-pointer min-h-24 flex items-start gap-3 ${
+                  className={`group rounded-[3px] border text-left transition-colors cursor-pointer overflow-hidden flex flex-col focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)] ${
                     selected
-                      ? 'bg-white/14 border-[#d9b664]'
-                      : 'bg-black/35 border-white/10 hover:border-white/25'
+                      ? 'border-[var(--ds-border-gilded)] bg-[var(--ds-elevated)] shadow-[0_0_20px_rgba(198,161,86,0.16)]'
+                      : 'border-[var(--ds-border-frame)] bg-[var(--ds-surface)] hover:border-[var(--ds-gold)]/55'
                   }`}
                 >
-                  <ClassicalMedallion id={god.id} className="w-12 h-12 shrink-0" />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-base text-[#f8f7f4]">
+                  <div className="ds-art-fade-bottom h-32 w-full shrink-0">
+                    <img
+                      src={getGodPortraitPath(god.id)}
+                      alt={tGods(`${god.id}.name`)}
+                      className="ds-art-zoom absolute inset-0 w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="px-3.5 pt-1 pb-3.5 space-y-1.5 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="ds-title text-xl text-[var(--ds-ink)] leading-none group-hover:text-[var(--ds-gold-bright)] transition-colors">
                         {tGods(`${god.id}.name`)}
                       </span>
-                      <span className="laurel-badge px-2 py-0.5 rounded text-sm">
-                        {tRealms(god.realm)}
-                      </span>
+                      {selected && <Badge tone="gold" dot>Elegido</Badge>}
                     </div>
-                    <div className="text-sm text-[#f3d98b] mt-0.5">
-                      {tGods(`${god.id}.title`)}
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ds-gold)]/85">
+                      {tRealms(god.realm)}
                     </div>
-                    <div className="text-sm text-[#c7cdd6] mt-1.5">
+                    <div className="text-xs text-[var(--ds-ink-muted)] leading-snug pt-0.5">
                       {tGods(`${god.id}.bonus`)}
                     </div>
                   </div>
@@ -391,26 +368,28 @@ export function SetupWizard({ requiresToken = false }: { requiresToken?: boolean
             })}
           </div>
         </div>
-      </section>
+      </Surface>
 
       {errorMsg && (
         <div
           role="alert"
-          className="p-4 rounded-xl border border-rose-400/50 bg-rose-950/60 text-rose-100 text-sm font-medium"
+          className="p-4 rounded-[2px] border border-[var(--ds-terracotta)]/60 bg-[var(--ds-terracotta)]/12 text-[var(--ds-terracotta-soft)] text-sm font-medium"
         >
           {errorMsg}
         </div>
       )}
 
       <div className="flex justify-end">
-        <button
+        <Button
           type="submit"
-          disabled={submitting}
-          className="alabaster-btn w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-base inline-flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
+          variant="primary"
+          size="lg"
+          loading={submitting}
+          className="w-full sm:w-auto"
         >
-          <Rocket className="w-5 h-5" />
+          <Rocket className="w-4 h-4" />
           <span>{submitting ? t('submitting') : t('submit')}</span>
-        </button>
+        </Button>
       </div>
     </form>
   );

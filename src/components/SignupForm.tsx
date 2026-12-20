@@ -6,8 +6,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import type { GodType } from '@/db/schema';
+import { getGodPortraitPath } from '@/lib/game/art';
 import { ALL_GODS } from '@/lib/game/constants';
-import { ClassicalMedallion } from './ClassicalMedallions';
+import { Badge, Button, Surface, TextInput } from '@/components/ds';
 
 export function SignupForm() {
   const t = useTranslations('auth');
@@ -61,129 +62,126 @@ export function SignupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="glass-surface rounded-2xl p-6 sm:p-7 space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#f8f7f4]">
-          {t('signupTitle')}
-        </h1>
-        <p className="text-sm sm:text-base text-[#c7cdd6]">{t('signupSubtitle')}</p>
-      </div>
+    <Surface tier="gilded" elevation="surface" ornate className="p-6 sm:p-7">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-1">
+          <div className="ds-eyebrow text-[var(--ds-gold)]">Delos · Nueva Polis</div>
+          <h1 className="ds-title text-3xl sm:text-4xl text-[var(--ds-ink)]">
+            {t('signupTitle')}
+          </h1>
+          <p className="ds-body text-sm text-[var(--ds-ink-muted)]">{t('signupSubtitle')}</p>
+        </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium text-[#f8f7f4]">{t('username')}</span>
-          <input
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <TextInput
+            label={t('username')}
             type="text"
             required
             minLength={3}
             maxLength={24}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
           />
-        </label>
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium text-[#f8f7f4]">{t('email')}</span>
-          <input
+          <TextInput
+            label={t('email')}
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
           />
-        </label>
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium text-[#f8f7f4]">{t('password')}</span>
-          <input
+          <TextInput
+            label={t('password')}
             type="password"
             required
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
           />
-        </label>
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium text-[#f8f7f4]">{t('polisName')}</span>
-          <input
+          <TextInput
+            label={t('polisName')}
             type="text"
             maxLength={32}
-            placeholder="New Delos"
+            placeholder="Delos"
             value={polisName}
             onChange={(e) => setPolisName(e.target.value)}
-            className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4]"
           />
-        </label>
-      </div>
+        </div>
 
-      <div className="space-y-2.5">
-        <span className="text-sm font-medium text-[#f8f7f4] block">{t('chooseGod')}</span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {ALL_GODS.map((item) => {
-            const selected = god === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setGod(item.id)}
-                className={`p-4 rounded-xl border text-left transition-colors duration-150 cursor-pointer min-h-24 flex items-start gap-3 ${
-                  selected
-                    ? 'bg-white/14 border-[#d9b664]'
-                    : 'bg-black/35 border-white/10 hover:border-white/25'
-                }`}
-              >
-                <ClassicalMedallion id={item.id} className="w-12 h-12 shrink-0" />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-base text-[#f8f7f4]">
-                      {tGods(`${item.id}.name`)}
-                    </span>
-                    <span className="laurel-badge px-2 py-0.5 rounded text-sm">
+        <div className="space-y-2.5">
+          <span className="ds-eyebrow text-[var(--ds-gold)] block">{t('chooseGod')}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {ALL_GODS.map((item) => {
+              const selected = god === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setGod(item.id)}
+                  className={`group rounded-[3px] border text-left transition-colors cursor-pointer overflow-hidden flex flex-col focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)] ${
+                    selected
+                      ? 'border-[var(--ds-border-gilded)] bg-[var(--ds-elevated)] shadow-[0_0_20px_rgba(198,161,86,0.16)]'
+                      : 'border-[var(--ds-border-frame)] bg-[var(--ds-surface)] hover:border-[var(--ds-gold)]/55'
+                  }`}
+                >
+                  <div className="ds-art-fade-bottom h-32 w-full shrink-0">
+                    <img
+                      src={getGodPortraitPath(item.id)}
+                      alt={tGods(`${item.id}.name`)}
+                      className="ds-art-zoom absolute inset-0 w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="px-3.5 pt-1 pb-3.5 space-y-1.5 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="ds-title text-xl text-[var(--ds-ink)] leading-none group-hover:text-[var(--ds-gold-bright)] transition-colors">
+                        {tGods(`${item.id}.name`)}
+                      </span>
+                      {selected && <Badge tone="gold" dot>Elegido</Badge>}
+                    </div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ds-gold)]/85">
                       {tRealms(item.realm)}
-                    </span>
+                    </div>
+                    <div className="text-xs text-[var(--ds-ink-muted)] leading-snug pt-0.5">
+                      {tGods(`${item.id}.bonus`)}
+                    </div>
                   </div>
-                  <div className="text-sm text-[#f3d98b] mt-0.5">
-                    {tGods(`${item.id}.title`)}
-                  </div>
-                  <div className="text-sm text-[#c7cdd6] mt-1.5">
-                    {tGods(`${item.id}.bonus`)}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
 
-      {errorMsg && (
-        <div
-          role="alert"
-          className="p-3 rounded-xl border border-rose-400/50 bg-rose-950/60 text-rose-100 text-sm"
-        >
-          {errorMsg}
-        </div>
-      )}
-
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-white/10">
-        <div className="text-sm text-[#c7cdd6] flex items-center gap-2">
-          <span>{t('hasAccount')}</span>
-          <Link
-            href="/login"
-            className="min-h-11 inline-flex items-center px-2 text-[#f3d98b] hover:text-white font-semibold"
+        {errorMsg && (
+          <div
+            role="alert"
+            className="p-3 rounded-[2px] border border-[var(--ds-terracotta)]/60 bg-[var(--ds-terracotta)]/12 text-[var(--ds-terracotta-soft)] text-xs sm:text-sm"
           >
-            {t('goToLogin')}
-          </Link>
-        </div>
+            {errorMsg}
+          </div>
+        )}
 
-        <button
-          type="submit"
-          disabled={pending}
-          className="alabaster-btn w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-        >
-          <ShieldCheck className="w-5 h-5" />
-          <span>{pending ? t('signingUp') : t('signupButton')}</span>
-        </button>
-      </div>
-    </form>
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-[var(--ds-border-hairline)]">
+          <div className="text-xs sm:text-sm text-[var(--ds-ink-muted)] flex items-center gap-2">
+            <span>{t('hasAccount')}</span>
+            <Link
+              href="/login"
+              className="text-[var(--ds-gold-bright)] hover:text-[var(--ds-ink)] font-semibold transition-colors"
+            >
+              {t('goToLogin')}
+            </Link>
+          </div>
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            loading={pending}
+            className="w-full sm:w-auto"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>{pending ? t('signingUp') : t('signupButton')}</span>
+          </Button>
+        </div>
+      </form>
+    </Surface>
   );
 }

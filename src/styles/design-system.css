@@ -1,0 +1,518 @@
+/* ==========================================================================
+   DELOS PROJECT — DESIGN SYSTEM TOKENS & ARCHITECTURAL PRIMITIVES
+   Zero monospace. Restrained mineral palette. 3-tier refined borders.
+   All tokens prefixed --ds-* to coexist cleanly with legacy routes until migration.
+   ========================================================================== */
+
+:root {
+  /* 1. Surfaces — 5-step Obsidian / Aegean-slate depth */
+  --ds-canvas: #080a0f;
+  --ds-rail: #0c0f16;
+  --ds-surface: #111620;
+  --ds-elevated: #171d2a;
+  --ds-recessed: #07090d;
+
+  /* 2. Ink — Warm alabaster (never harsh pure #fff) */
+  --ds-ink: #f1ece1;
+  --ds-ink-muted: #a8b0bc;
+  --ds-ink-subtle: #6e7787;
+
+  /* 3. Antique Gold & Bronze — Single focal metallic family */
+  --ds-gold: #c6a156;
+  --ds-gold-bright: #e3c888;
+  --ds-gold-deep: #7a5f2b;
+  --ds-gold-wash: rgba(198, 161, 86, 0.11);
+
+  /* 4. Restrained Mineral Accents (serious, desaturated — no neon Tailwind) */
+  --ds-olive: #68997a;
+  --ds-olive-soft: #9ac4a8;
+  --ds-lapis: #5e8eb0;
+  --ds-lapis-soft: #8fb8d4;
+  --ds-tyrian: #9474ab;
+  --ds-tyrian-soft: #bca1d1;
+  --ds-ochre: #c28e48;
+  --ds-ochre-soft: #deb477;
+  --ds-terracotta: #b55358;
+  --ds-terracotta-soft: #d9868b;
+  --ds-pewter: #8792a3;
+  --ds-pewter-soft: #b2bccb;
+
+  /* 5. Refined 3-Tier Architectural Borders */
+  --ds-border-hairline: rgba(226, 214, 189, 0.08);
+  --ds-border-frame: rgba(226, 214, 189, 0.16);
+  --ds-border-gilded: rgba(198, 161, 86, 0.50);
+
+  /* 6. Motion — Strictly 3 purposeful curves */
+  --ds-motion-fast: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ds-motion-base: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-motion-ceremony: 420ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* 7. Radii — Architectural precision */
+  --ds-radius-xs: 2px;
+  --ds-radius-sm: 4px;
+  --ds-radius-md: 6px;
+}
+
+/* ==========================================================================
+   TYPOGRAPHY ROLES — ZERO MONOSPACE
+   Display & Title: Cormorant Garamond
+   UI, Body, Eyebrow & Numerals: Manrope (with tabular-nums lining-nums)
+   ========================================================================== */
+
+.ds-display {
+  font-family: var(--font-crest), Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.08;
+}
+
+.ds-title {
+  font-family: var(--font-crest), Georgia, serif;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  line-height: 1.2;
+}
+
+.ds-eyebrow {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  line-height: 1.25;
+}
+
+.ds-body {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.ds-caption {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--ds-ink-muted);
+}
+
+.ds-num {
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* ==========================================================================
+   REFINED SURFACES & STATIC GILDED CORNER FILIGREE
+   ========================================================================== */
+
+.ds-surface-rail {
+  background-color: var(--ds-rail);
+}
+
+.ds-surface-base {
+  background: linear-gradient(180deg, rgba(23, 29, 42, 0.28) 0%, rgba(17, 22, 32, 0) 48%), var(--ds-surface);
+}
+
+.ds-surface-elevated {
+  background: linear-gradient(180deg, rgba(226, 214, 189, 0.035) 0%, rgba(17, 22, 32, 0) 56%), var(--ds-elevated);
+}
+
+.ds-surface-recessed {
+  background-color: var(--ds-recessed);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+}
+
+.ds-tier-hairline {
+  border: 1px solid var(--ds-border-hairline);
+}
+
+.ds-tier-frame {
+  border: 1px solid var(--ds-border-frame);
+  box-shadow: inset 0 1px 0 rgba(226, 214, 189, 0.07), 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.ds-tier-gilded {
+  border: 1px solid var(--ds-border-gilded);
+  box-shadow:
+    inset 0 1px 0 rgba(227, 200, 136, 0.16),
+    inset 0 0 0 1px rgba(198, 161, 86, 0.10),
+    0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+/* Subtle static architectural corner filigree (NOT interactive sci-fi reticles) */
+.ds-corner-marks {
+  position: relative;
+}
+
+.ds-corner-marks::before,
+.ds-corner-marks::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ds-corner-marks::before {
+  background:
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) top left / 9px 1px no-repeat,
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) top left / 1px 9px no-repeat,
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) top right / 9px 1px no-repeat,
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) top right / 1px 9px no-repeat;
+  opacity: 0.62;
+}
+
+.ds-corner-marks::after {
+  background:
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) bottom left / 9px 1px no-repeat,
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) bottom left / 1px 9px no-repeat,
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) bottom right / 9px 1px no-repeat,
+    linear-gradient(var(--ds-gold-bright), var(--ds-gold-bright)) bottom right / 1px 9px no-repeat;
+  opacity: 0.62;
+}
+
+/* ==========================================================================
+   FORGED CLASSICAL BUTTONS (No crosshair reticles)
+   ========================================================================== */
+
+.ds-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-radius: var(--ds-radius-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform var(--ds-motion-fast),
+    background-color var(--ds-motion-fast),
+    border-color var(--ds-motion-fast),
+    box-shadow var(--ds-motion-base),
+    filter var(--ds-motion-fast),
+    color var(--ds-motion-fast);
+}
+
+.ds-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ds-btn:focus-visible {
+  outline: 2px solid var(--ds-gold-bright);
+  outline-offset: 2px;
+}
+
+.ds-btn-primary {
+  background:
+    linear-gradient(180deg, rgba(198, 161, 86, 0.24) 0%, rgba(122, 95, 43, 0.13) 100%),
+    #151a25;
+  color: var(--ds-gold-bright);
+  border: 1px solid rgba(198, 161, 86, 0.56);
+  box-shadow:
+    inset 0 1px 0 rgba(227, 200, 136, 0.24),
+    0 4px 14px rgba(0, 0, 0, 0.30);
+}
+
+.ds-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 22%, rgba(227, 200, 136, 0.16) 50%, transparent 78%);
+  transform: translateX(-130%);
+  transition: transform var(--ds-motion-ceremony);
+  pointer-events: none;
+}
+
+.ds-btn-primary:hover:not(:disabled) {
+  background:
+    linear-gradient(180deg, rgba(227, 200, 136, 0.30) 0%, rgba(155, 119, 52, 0.18) 100%),
+    #19202e;
+  border-color: rgba(227, 200, 136, 0.80);
+  box-shadow:
+    inset 0 1px 0 rgba(227, 200, 136, 0.32),
+    0 6px 18px rgba(198, 161, 86, 0.14);
+}
+
+.ds-btn-primary:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.ds-btn-secondary {
+  background: #10151f;
+  color: var(--ds-ink);
+  border: 1px solid var(--ds-border-frame);
+  box-shadow: inset 0 1px 0 rgba(226, 214, 189, 0.06);
+}
+
+.ds-btn-secondary:hover:not(:disabled) {
+  border-color: rgba(198, 161, 86, 0.48);
+  color: var(--ds-gold-bright);
+  background: #151b28;
+}
+
+.ds-btn-ghost {
+  background: transparent;
+  color: var(--ds-ink-muted);
+  border: 1px solid transparent;
+}
+
+.ds-btn-ghost:hover:not(:disabled) {
+  color: var(--ds-ink);
+  background: rgba(226, 214, 189, 0.06);
+  border-color: var(--ds-border-hairline);
+}
+
+.ds-btn-danger {
+  background: linear-gradient(180deg, #3a1f23 0%, #241215 100%);
+  color: var(--ds-terracotta-soft);
+  border: 1px solid rgba(181, 83, 88, 0.48);
+  box-shadow: inset 0 1px 0 rgba(217, 134, 139, 0.12);
+}
+
+.ds-btn-danger:hover:not(:disabled) {
+  border-color: rgba(217, 134, 139, 0.72);
+  background: linear-gradient(180deg, #47252a 0%, #2d161a 100%);
+}
+
+.ds-btn-locked {
+  background: rgba(17, 22, 32, 0.72);
+  color: var(--ds-ink-subtle);
+  border: 1px solid var(--ds-border-hairline);
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   ART FEATHERING (for resource plaques & building cards)
+   ========================================================================== */
+
+.ds-art-plaque {
+  position: relative;
+  overflow: hidden;
+}
+
+.ds-art-plaque::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    96deg,
+    rgba(11, 14, 21, 0.08) 0%,
+    rgba(11, 14, 21, 0.42) 38%,
+    rgba(11, 14, 21, 0.88) 76%,
+    rgba(11, 14, 21, 0.94) 100%
+  );
+}
+
+.ds-art-feather-right {
+  position: relative;
+  overflow: hidden;
+}
+
+.ds-art-feather-right::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(96deg, transparent 24%, rgba(17, 22, 32, 0.64) 72%, var(--ds-surface) 98%),
+    linear-gradient(180deg, rgba(17, 22, 32, 0.08) 0%, transparent 45%, rgba(17, 22, 32, 0.55) 100%);
+}
+
+.ds-art-vignette {
+  position: relative;
+  overflow: hidden;
+}
+
+.ds-art-vignette::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 28%,
+    rgba(11, 15, 22, 0.78) 66%,
+    rgba(17, 22, 32, 0.97) 96%
+  );
+}
+
+.ds-art-fade-bottom {
+  position: relative;
+  overflow: hidden;
+}
+
+.ds-art-fade-bottom::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 54%,
+    rgba(17, 22, 32, 0.58) 80%,
+    var(--ds-surface) 100%
+  );
+}
+
+.ds-art-fade-side {
+  position: relative;
+  overflow: hidden;
+}
+
+.ds-art-fade-side::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 52%,
+    rgba(23, 29, 42, 0.62) 82%,
+    var(--ds-elevated) 100%
+  );
+}
+
+@media (min-width: 640px) {
+  .ds-art-fade-side::after {
+    background: linear-gradient(
+      90deg,
+      transparent 56%,
+      rgba(23, 29, 42, 0.55) 82%,
+      var(--ds-elevated) 100%
+    );
+  }
+}
+
+.ds-art-zoom {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .ds-art-zoom {
+  transform: scale(1.045);
+}
+
+.ds-glide {
+  transition:
+    transform var(--ds-motion-base),
+    width var(--ds-motion-base),
+    height var(--ds-motion-base),
+    opacity var(--ds-motion-fast);
+}
+
+/* ==========================================================================
+   GAUGE NOTCHES & INTERACTIONS
+   ========================================================================== */
+
+.ds-gauge-notches {
+  background-image:
+    linear-gradient(90deg, transparent calc(25% - 0.5px), rgba(7, 9, 13, 0.72) 25%, rgba(226, 214, 189, 0.14) calc(25% + 1px), transparent calc(25% + 1.5px)),
+    linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(7, 9, 13, 0.80) 50%, rgba(226, 214, 189, 0.18) calc(50% + 1px), transparent calc(50% + 1.5px)),
+    linear-gradient(90deg, transparent calc(75% - 0.5px), rgba(7, 9, 13, 0.72) 75%, rgba(226, 214, 189, 0.14) calc(75% + 1px), transparent calc(75% + 1.5px));
+}
+
+/* Radial Astrolabe Transitions */
+.ds-astrolabe-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--ds-motion-base);
+}
+
+.ds-astrolabe-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ds-astrolabe-wheel {
+  opacity: 0;
+  transform: scale(0.88) rotate(-6deg);
+  transition: transform var(--ds-motion-ceremony), opacity var(--ds-motion-base);
+}
+
+.ds-astrolabe-backdrop.is-open .ds-astrolabe-wheel {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.ds-astrolabe-needle {
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), width 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ds-orbital-ring {
+  transition: transform var(--ds-motion-ceremony);
+}
+
+.ds-crest-btn:hover .ds-orbital-ring {
+  transform: rotate(22deg);
+}
+
+/* Floating Spend / Refund Delta */
+@keyframes dsDeltaFloat {
+  0% { opacity: 0; transform: translate(-50%, 6px); }
+  18% { opacity: 1; transform: translate(-50%, -4px); }
+  75% { opacity: 0.96; transform: translate(-50%, -14px); }
+  100% { opacity: 0; transform: translate(-50%, -24px); }
+}
+
+.ds-delta-float {
+  animation: dsDeltaFloat 1350ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle Drawer & Inspector Entrances */
+@keyframes dsRevealUp {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.ds-reveal-up {
+  animation: dsRevealUp var(--ds-motion-base) forwards;
+}
+
+@keyframes dsRevealRight {
+  0% { opacity: 0; transform: translateX(10px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+.ds-reveal-right {
+  animation: dsRevealRight var(--ds-motion-base) forwards;
+}
+
+/* Gentle breathing pulse for urgent status dots only */
+@keyframes dsCalmPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.92); }
+}
+
+.ds-calm-pulse {
+  animation: dsCalmPulse 2.1s ease-in-out infinite;
+}
+
+/* Clean vertical divider */
+.ds-divider-v {
+  width: 1px;
+  background: linear-gradient(180deg, transparent 0%, var(--ds-border-frame) 25%, var(--ds-border-frame) 75%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-btn,
+  .ds-glide,
+  .ds-art-zoom,
+  .ds-astrolabe-backdrop,
+  .ds-astrolabe-wheel,
+  .ds-astrolabe-needle,
+  .ds-orbital-ring,
+  .ds-delta-float,
+  .ds-reveal-up,
+  .ds-reveal-right,
+  .ds-calm-pulse {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

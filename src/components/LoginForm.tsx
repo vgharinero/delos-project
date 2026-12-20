@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { LogIn } from 'lucide-react';
+import { Button, Surface, TextInput } from '@/components/ds';
 
 export function LoginForm() {
   const t = useTranslations('auth');
@@ -42,63 +43,62 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="glass-surface rounded-2xl p-6 sm:p-7 space-y-5">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#f8f7f4]">
-          {t('loginTitle')}
-        </h1>
-        <p className="text-sm sm:text-base text-[#c7cdd6]">{t('loginSubtitle')}</p>
-      </div>
+    <Surface tier="gilded" elevation="surface" ornate className="p-6 sm:p-7">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="space-y-1">
+          <div className="ds-eyebrow text-[var(--ds-gold)]">Delos · Acceso</div>
+          <h1 className="ds-title text-3xl text-[var(--ds-ink)]">
+            {t('loginTitle')}
+          </h1>
+          <p className="ds-body text-sm text-[var(--ds-ink-muted)]">{t('loginSubtitle')}</p>
+        </div>
 
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium text-[#f8f7f4]">{t('identifier')}</span>
-        <input
+        <TextInput
+          label={t('identifier')}
           type="text"
           required
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
-          className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4] text-base"
         />
-      </label>
 
-      <label className="block space-y-1.5">
-        <span className="text-sm font-medium text-[#f8f7f4]">{t('password')}</span>
-        <input
+        <TextInput
+          label={t('password')}
           type="password"
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full min-h-11 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-[#f8f7f4] text-base"
         />
-      </label>
 
-      {errorMsg && (
-        <div
-          role="alert"
-          className="p-3 rounded-xl border border-rose-400/50 bg-rose-950/60 text-rose-100 text-sm"
+        {errorMsg && (
+          <div
+            role="alert"
+            className="p-3 rounded-[2px] border border-[var(--ds-terracotta)]/60 bg-[var(--ds-terracotta)]/12 text-[var(--ds-terracotta-soft)] text-xs sm:text-sm"
+          >
+            {errorMsg}
+          </div>
+        )}
+
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          fullWidth
+          loading={pending}
         >
-          {errorMsg}
+          <LogIn className="w-4 h-4" />
+          <span>{pending ? t('loggingIn') : t('loginButton')}</span>
+        </Button>
+
+        <div className="pt-3 border-t border-[var(--ds-border-hairline)] text-xs sm:text-sm text-[var(--ds-ink-muted)] flex items-center justify-between gap-2">
+          <span>{t('noAccount')}</span>
+          <Link
+            href="/signup"
+            className="text-[var(--ds-gold-bright)] hover:text-[var(--ds-ink)] font-semibold transition-colors"
+          >
+            {t('goToSignup')}
+          </Link>
         </div>
-      )}
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="alabaster-btn w-full py-3 rounded-xl font-bold text-base inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-      >
-        <LogIn className="w-5 h-5" />
-        <span>{pending ? t('loggingIn') : t('loginButton')}</span>
-      </button>
-
-      <div className="pt-2 border-t border-white/10 text-sm text-[#c7cdd6] flex items-center justify-between gap-2">
-        <span>{t('noAccount')}</span>
-        <Link
-          href="/signup"
-          className="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-[#f3d98b] hover:text-white font-semibold"
-        >
-          {t('goToSignup')}
-        </Link>
-      </div>
-    </form>
+      </form>
+    </Surface>
   );
 }

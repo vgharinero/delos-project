@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, JetBrains_Mono, Manrope } from 'next/font/google';
+import { Cormorant_Garamond, Manrope } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import './globals.css';
@@ -10,12 +10,6 @@ const manrope = Manrope({
   weight: ['400', '500', '600', '700', '800'],
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  variable: '--font-jetbrains-mono',
-  weight: ['500', '700'],
-});
-
 const cormorant = Cormorant_Garamond({
   subsets: ['latin'],
   variable: '--font-crest',
@@ -23,7 +17,7 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: 'Delos Project — Mythic Browser Strategy',
+  title: 'Delos Project — Estrategia Mitológica Web',
   description:
     'Open-source Greek mythology browser strategy game inspired by XG Proyect, SpaceInvasion, and Age of Mythology.',
 };
@@ -31,7 +25,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#0f1115',
+  themeColor: '#080a0f',
 };
 
 export default async function RootLayout({
@@ -42,11 +36,8 @@ export default async function RootLayout({
   const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
 
   return (
-    <html
-      lang={locale}
-      className={`${manrope.variable} ${jetbrainsMono.variable} ${cormorant.variable}`}
-    >
-      <body className="min-h-screen bg-[#0f1115] text-[#f8f7f4] font-sans selection:bg-[#d9b664]/30 selection:text-[#f8f7f4]">
+    <html lang={locale} className={`${manrope.variable} ${cormorant.variable}`}>
+      <body className="min-h-screen bg-[var(--ds-canvas)] text-[var(--ds-ink)] font-sans selection:bg-[var(--ds-gold)]/30 selection:text-[var(--ds-ink)]">
         <NextIntlClientProvider locale={locale} messages={messages}>
           {children}
         </NextIntlClientProvider>
