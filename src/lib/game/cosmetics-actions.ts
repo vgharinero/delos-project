@@ -47,7 +47,12 @@ export async function listCosmeticsCatalog(db: DelosDatabase, userId: string) {
       .from(userCosmetics)
       .where(eq(userCosmetics.userId, userId)),
     db
-      .select({ id: polises.id, name: polises.name, skinId: polises.skinId })
+      .select({
+        id: polises.id,
+        name: polises.name,
+        skinId: polises.skinId,
+        notes: polises.notes,
+      })
       .from(polises)
       .where(eq(polises.userId, userId)),
   ]);
