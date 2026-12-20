@@ -19,6 +19,7 @@ import {
   GameSwitch,
   Gauge,
   IconButton,
+  Modal,
   PlayerIdentityBadge,
   PolisCrestButton,
   RadialPolisMenu,
@@ -89,6 +90,7 @@ export function DesignSystemClient() {
 
   const [activePolisId, setActivePolisId] = useState('atenas');
   const [radialOpen, setRadialOpen] = useState(false);
+  const [modalDemoOpen, setModalDemoOpen] = useState(false);
   const [sandboxHoverSpend, setSandboxHoverSpend] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -569,6 +571,13 @@ export function DesignSystemClient() {
                 </div>
               </div>
               <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setModalDemoOpen(true)}
+              >
+                Abrir Modal Clásico
+              </Button>
+              <Button
                 variant={sandboxHoverSpend ? 'primary' : 'secondary'}
                 size="sm"
                 onMouseEnter={() => setSandboxHoverSpend(true)}
@@ -623,6 +632,27 @@ export function DesignSystemClient() {
         }}
         onClose={() => setRadialOpen(false)}
       />
+
+      <Modal
+        open={modalDemoOpen}
+        onClose={() => setModalDemoOpen(false)}
+        eyebrow="Primitivo reutilizable"
+        title="Modal Clásico"
+        subtitle="Portal accesible con cierre por Escape, clic exterior y superficies doradas del Design System."
+        footer={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setModalDemoOpen(false)}
+          >
+            Entendido
+          </Button>
+        }
+      >
+        <p className="ds-body text-sm text-[var(--ds-ink-muted)]">
+          Usado por el Ascenso de Era, invocación de Poderes Divinos y futuros overlays canónicos.
+        </p>
+      </Modal>
 
       {toast && (
         <div

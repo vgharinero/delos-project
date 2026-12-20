@@ -12,6 +12,8 @@ export type PolisNodeData = {
   coords: string;
   godName: string;
   capital?: boolean;
+  eraRoman?: string;
+  eraLabel?: string;
   status: PolisPulseStatus;
   artSrc: string;
 };
@@ -35,6 +37,8 @@ type PolisCrestButtonProps = {
   allPolises: PolisNodeData[];
   onClick: () => void;
   fullWidth?: boolean;
+  ariaLabel?: string;
+  countLabel?: string;
 };
 
 export function PolisCrestButton({
@@ -42,6 +46,8 @@ export function PolisCrestButton({
   allPolises,
   onClick,
   fullWidth = false,
+  ariaLabel,
+  countLabel,
 }: PolisCrestButtonProps) {
   const count = Math.max(1, allPolises.length);
   const ringR = 23;
@@ -52,8 +58,10 @@ export function PolisCrestButton({
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Cambiar polis (${activePolis.name}, ${count} en tu imperio)`}
-      className={`ds-crest-btn group flex items-center gap-2.5 pr-3 pl-1 py-1 rounded-[3px] cursor-pointer transition-colors hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)] focus-visible:outline-offset-2 ${
+      aria-label={
+        ariaLabel ?? `Cambiar polis (${activePolis.name}, ${count} en tu imperio)`
+      }
+      className={`ds-crest-btn group flex items-center gap-2.5 pr-3 pl-1 py-1 min-h-[44px] rounded-[3px] cursor-pointer transition-colors hover:bg-white/[0.03] focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)] focus-visible:outline-offset-2 ${
         fullWidth ? 'w-full' : 'shrink-0'
       }`}
     >
@@ -114,8 +122,18 @@ export function PolisCrestButton({
         </div>
         <div className="ds-num text-[11px] text-[var(--ds-ink-muted)] truncate flex items-center gap-1.5 mt-0.5">
           <span>{activePolis.realm}</span>
+          {(activePolis.eraLabel || activePolis.eraRoman) && (
+            <>
+              <span className="text-[var(--ds-ink-subtle)]">·</span>
+              <span className="text-[var(--ds-gold-bright)] font-semibold">
+                {activePolis.eraLabel ?? `Era ${activePolis.eraRoman}`}
+              </span>
+            </>
+          )}
           <span className="text-[var(--ds-ink-subtle)]">·</span>
-          <span className="text-[var(--ds-ink-subtle)]">{count} polis</span>
+          <span className="text-[var(--ds-ink-subtle)]">
+            {countLabel ?? `${count} polis`}
+          </span>
         </div>
       </div>
     </button>

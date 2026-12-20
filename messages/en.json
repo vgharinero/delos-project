@@ -186,14 +186,15 @@
   },
   "nav": {
     "overview": "Overview",
-    "buildings": "Buildings",
-    "research": "Research",
+    "buildings": "Polis & Build",
+    "research": "Knowledge & Faith",
     "barracks": "Barracks",
     "shipyard": "Shipyard",
     "military": "Army & Fleet",
     "militaryFull": "Army, Defense & Fleet",
     "polis": "Polis",
     "map": "Archipelago",
+    "market": "Market",
     "alliance": "Alliance",
     "forum": "Agora Forum",
     "admin": "Server",
@@ -238,6 +239,33 @@
     "favorRate": "Favor Rate",
     "timeToMax": "Time to Max",
     "maxed": "Maxed",
+    "baseRate": "Base / hour",
+    "netRate": "Net / hour",
+    "godBonus": "{god} Bonus",
+    "civicJoy": "Civic Joy",
+    "laborEfficiency": "Labor Efficiency",
+    "vaultFull": "Vault Full",
+    "serverSpeed": "Universe Speed",
+    "protectedVault": "Raid Protection",
+    "balance": "Balance",
+    "needsAmphitheater": "Needs Amphitheater",
+    "civicStable": "Civic balance",
+    "sourceLabels": {
+      "major_god": "Patron {name}",
+      "minor_god": "Minor God {name}",
+      "realm": "Realm {name}",
+      "era": "Era {name}",
+      "tech": "Science {name}",
+      "devotion": "Devotion {name}",
+      "divine_power": "Power {name}",
+      "shrine": "Shrine",
+      "bastion": "Bastion",
+      "terrain": "Terrain",
+      "doctrine": "Doctrine",
+      "server_config": "Universe Speed",
+      "civic_joy": "Civic Joy",
+      "civic_workers": "Labor Efficiency"
+    },
     "flavors": {
       "wood": "Cedar felled for ships & frames",
       "stone": "Pentelic marble carved for walls",
@@ -444,9 +472,23 @@
     "queueChannelSoon": "Queue channel ready for the next gameplay module.",
     "truceActive": "Truce",
     "truceOpen": "Open",
+    "eraShort": "Era {roman}",
+    "eraReadyBadge": "Ready",
+    "activePowerActive": "Active",
+    "scienceTrack": "Science",
+    "devotionTrack": "Devotion",
+    "activePolisToast": "Active polis: {name}",
+    "switchPolisAria": "Switch polis ({name}, {count} in your empire)",
+    "polisCount": "{count} polis",
+    "queueDock": {
+      "close": "Close",
+      "cancelRefund": "Cancel (80%)",
+      "idle": "Idle",
+      "progressOf": "Progress of"
+    },
     "queues": {
       "build": "Build",
-      "research": "Research",
+      "research": "Knowledge & Faith",
       "troops": "Army",
       "fleets": "Fleet"
     }
@@ -455,5 +497,456 @@
     "queued": "{building} (Lvl {level}) queued",
     "canceled": "Construction canceled · 80% refunded",
     "completed": "{building} reached Lvl {level}!"
+  },
+  "progression": {
+    "eras": {
+      "ARCHAIC": {
+        "roman": "I",
+        "name": "Archaic Era",
+        "tagline": "Foundations on your home island",
+        "unlocks": [
+          "Core resource extraction, Housing & Vaults",
+          "Academy & Temple foundations",
+          "Initial Barracks & island raids"
+        ]
+      },
+      "CLASSICAL": {
+        "roman": "II",
+        "name": "Classical Era",
+        "tagline": "Maritime reach across your realm",
+        "unlocks": [
+          "Shipyard, Market, Amphitheater & City Wall",
+          "Full Academy & Temple devotion trees",
+          "1st Minor God pact (account-wide)"
+        ]
+      },
+      "HEROIC": {
+        "roman": "III",
+        "name": "Heroic Era",
+        "tagline": "Inter-realm voyages & great heroes",
+        "unlocks": [
+          "Realm Crossing preparation & Siege Engineering",
+          "Heroes & Era III Mythic units",
+          "2nd Minor God pact (account-wide)"
+        ]
+      },
+      "MYTHIC": {
+        "roman": "IV",
+        "name": "Mythic Era",
+        "tagline": "Supreme rites & World Titans",
+        "unlocks": [
+          "Supreme Era IV Mythic units",
+          "Titan Slayer Rites & relic hunts",
+          "3rd Minor God pact (account-wide)"
+        ]
+      }
+    },
+    "minorGods": {
+      "ATHENA": {
+        "name": "Athena",
+        "title": "Goddess of Strategy",
+        "passive": "+15% Wall defense & +10% infantry defense",
+        "mythicUnit": "Minotaur",
+        "mythicRole": "Frontline shock breaker"
+      },
+      "HERMES": {
+        "name": "Hermes",
+        "title": "Messenger of Winds",
+        "passive": "+15% Fleet speed & +20% cargo capacity",
+        "mythicUnit": "Centaur",
+        "mythicRole": "Swift skirmisher & scout"
+      },
+      "ARES": {
+        "name": "Ares",
+        "title": "Lord of Battle",
+        "passive": "+12% Infantry attack",
+        "mythicUnit": "Cyclops",
+        "mythicRole": "Heavy anti-structure bruiser"
+      },
+      "PERSEPHONE": {
+        "name": "Persephone",
+        "title": "Queen of Spring",
+        "passive": "+12% Grain output & +5% vault protection",
+        "mythicUnit": "Satyr",
+        "mythicRole": "Agile forest support warrior"
+      },
+      "APOLLO": {
+        "name": "Apollo",
+        "title": "Oracle of Light",
+        "passive": "+15% Ranged attack & +2 Oracle range",
+        "mythicUnit": "Sphinx",
+        "mythicRole": "Mythic scout & control"
+      },
+      "DIONYSUS": {
+        "name": "Dionysus",
+        "title": "Lord of Revelry",
+        "passive": "+5 Civic Joy & +12% cavalry defense",
+        "mythicUnit": "Hydra",
+        "mythicRole": "Heavy regenerating monster"
+      },
+      "APHRODITE": {
+        "name": "Aphrodite",
+        "title": "Muse of Harmony",
+        "passive": "+12 Workers cap & +15% cargo capacity",
+        "mythicUnit": "Siren",
+        "mythicRole": "Naval mythic support"
+      },
+      "ARTEMIS": {
+        "name": "Artemis",
+        "title": "Silver Huntress",
+        "passive": "+20% PvE rewards & +10% ranged attack",
+        "mythicUnit": "Chimera",
+        "mythicRole": "Versatile raid hunter"
+      },
+      "HEPHAESTUS": {
+        "name": "Hephaestus",
+        "title": "Master of the Forge",
+        "passive": "+15% Drachmae output & +15% infantry defense",
+        "mythicUnit": "Bronze Colossus",
+        "mythicRole": "Armored elite juggernaut"
+      },
+      "HECATE": {
+        "name": "Hecate",
+        "title": "Keeper of Crossroads",
+        "passive": "+20% Faith rate & +15% mythic power",
+        "mythicUnit": "Empusa",
+        "mythicRole": "Anti-mortal mythic terror"
+      },
+      "HELIOS": {
+        "name": "Helios",
+        "title": "Charioteer of the Sun",
+        "passive": "+3 Oracle range & +18% siege attack",
+        "mythicUnit": "Phoenix",
+        "mythicRole": "Long-range solar striker"
+      },
+      "NIKE": {
+        "name": "Nike",
+        "title": "Winged Victory",
+        "passive": "+15% Infantry attack & +10% mythic power",
+        "mythicUnit": "Winged Pegasus",
+        "mythicRole": "Supreme shock & intercept"
+      }
+    },
+    "techBranches": {
+      "economy_logistics": {
+        "name": "Economy & Logistics",
+        "desc": "Construction speed, harvests, mining, cargo convoys, and colony cap."
+      },
+      "warfare": {
+        "name": "Warfare",
+        "desc": "Bronze armaments, phalanx shields, bows, cavalry, and siege craft."
+      },
+      "sea_watch": {
+        "name": "Sea & Watch",
+        "desc": "Naval charts, reinforced hulls, espionage networks, and Oracle sight."
+      }
+    },
+    "techs": {
+      "ARCHITECTURE": {
+        "name": "Architecture",
+        "desc": "Refined engineering and scaffolding accelerate all polis construction.",
+        "effect": "−4% build time per level"
+      },
+      "AGRONOMY": {
+        "name": "Agronomy",
+        "desc": "Crop rotation and irrigation expand grain yields and workforce support.",
+        "effect": "+6% Grain & +2 Workers per level"
+      },
+      "MINING": {
+        "name": "Mining",
+        "desc": "Deeper galleries and marble chiseling enrich drachmae and stone output.",
+        "effect": "+6% Drachmae & +5% Marble per level"
+      },
+      "LOGISTICS": {
+        "name": "Logistics & Cargo",
+        "desc": "Standardized amphorae and ox-wagons boost trade and raid carry weight.",
+        "effect": "+10% cargo capacity per level"
+      },
+      "COLONIZATION": {
+        "name": "Colonization",
+        "desc": "Civic charters allow your empire to govern additional polises.",
+        "effect": "+1 max polis per level"
+      },
+      "BRONZE_METALLURGY": {
+        "name": "Bronze Metallurgy",
+        "desc": "Tin-copper alloys harden spears, cuirasses, and shields across armies.",
+        "effect": "+5% infantry attack & +5% armor per level"
+      },
+      "PHALANX_TACTICS": {
+        "name": "Phalanx Tactics",
+        "desc": "Interlocking hoplite formations fortify frontline resilience.",
+        "effect": "+6% infantry defense & +3% attack per level"
+      },
+      "COMPOSITE_ARCHERY": {
+        "name": "Composite Archery",
+        "desc": "Horn-and-sinew bows increase volley power and effective range.",
+        "effect": "+7% ranged attack per level"
+      },
+      "EQUESTRIAN_BREEDING": {
+        "name": "Equestrian Breeding",
+        "desc": "Selective horse lines sharpen cavalry charges and endurance.",
+        "effect": "+6% cavalry attack & +5% defense per level"
+      },
+      "SIEGE_ENGINEERING": {
+        "name": "Siege Engineering",
+        "desc": "Balanced rams and torsion catapults shatter fortified city walls.",
+        "effect": "+8% siege attack per level"
+      },
+      "NAVAL_CARTOGRAPHY": {
+        "name": "Naval Cartography",
+        "desc": "Aegean star charts and current logs hasten every fleet voyage.",
+        "effect": "+6% fleet speed per level"
+      },
+      "NAVAL_HULL": {
+        "name": "Naval Hull",
+        "desc": "Copper-sheathed keels strengthen warships and cargo holds.",
+        "effect": "+7% ship hull & +5% cargo per level"
+      },
+      "ESPIONAGE": {
+        "name": "Espionage",
+        "desc": "Hidden networks reveal enemy intel and thwart rival scouts.",
+        "effect": "+1 espionage & +1 counter-espionage per level"
+      },
+      "WATCHTOWER_ORACLE": {
+        "name": "Watchtower Oracle",
+        "desc": "Beacon watchtowers spot approaching fleets across neighboring hexes.",
+        "effect": "+1 Oracle range per level"
+      }
+    },
+    "devotions": {
+      "TEMPLE_MYSTERIES": {
+        "name": "Temple Mysteries",
+        "desc": "Sacred liturgies heighten Faith generation and maximum devotion capacity.",
+        "effect": "+8% Faith rate & +10% capacity per level"
+      },
+      "SHRINE_ATTUNEMENT": {
+        "name": "Shrine Attunement",
+        "desc": "Consecrates Sacred Shrines for richer Faith output and stronger garrisons.",
+        "effect": "+10% Shrine Faith & +8% defense per level"
+      },
+      "HEROIC_AWAKENING": {
+        "name": "Heroic Awakening",
+        "desc": "Calls demigod champions to your banner and empowers them against beasts.",
+        "effect": "+1 max Hero & +8% Hero power per level"
+      },
+      "REALM_CROSSING_RITE": {
+        "name": "Rite of Realm Crossing",
+        "desc": "Sacred key required to sail fleets and found colonies across the other 5 Realms.",
+        "effect": "Unlocks inter-realm travel & +5% fleet speed"
+      },
+      "TITAN_SLAYER_RITES": {
+        "name": "Titan-Slayer Rites",
+        "desc": "Mythic invocations forged for World Titan raids and relic harvests.",
+        "effect": "+15% Titan damage & +12% relic loot per level"
+      }
+    },
+    "divinePowers": {
+      "AEGIS_SHIELD": {
+        "name": "Aegis Shield",
+        "desc": "Wraps a polis in Athena's protective ward during siege windows.",
+        "effect": "−25% damage taken & +25% Wall defense"
+      },
+      "FAVORABLE_WIND": {
+        "name": "Favorable Wind",
+        "desc": "Calls Zephyr gusts behind a friendly fleet already at sea.",
+        "effect": "+30% fleet speed in transit"
+      },
+      "MARTIAL_FURY": {
+        "name": "Martial Fury",
+        "desc": "Ignites battle fervor in a marching land expedition.",
+        "effect": "+20% expedition attack & +15% infantry attack"
+      },
+      "SPRING_HARVEST": {
+        "name": "Spring Harvest",
+        "desc": "Blesses a polis with Persephone's sudden bounty of grain.",
+        "effect": "+35% Grain production"
+      },
+      "DELPHIC_VISION": {
+        "name": "Delphic Vision",
+        "desc": "Pierces fog over a rival target to expose hidden defensive doctrine.",
+        "effect": "Reveals target doctrine & extra intel"
+      },
+      "DIONYSIAN_FEAST": {
+        "name": "Dionysian Feast",
+        "desc": "Casts sacred revelry over a polis, lifting morale and defense.",
+        "effect": "+12 Civic Joy & +15% defensive morale"
+      },
+      "CIVIC_CONCORD": {
+        "name": "Civic Concord",
+        "desc": "Harmonizes artisans and households to cut upkeep and speed works.",
+        "effect": "−25% upkeep, −15% build time & +10 Workers"
+      },
+      "LUNAR_AMBUSH": {
+        "name": "Lunar Ambush",
+        "desc": "Shrouds woodland defenders and Sacred Shrines beneath Artemis' bow.",
+        "effect": "+25% Shrine defense & +15% ranged attack"
+      },
+      "DIVINE_FORGE": {
+        "name": "Divine Forge",
+        "desc": "Tempers bronze plating and enriches drachmae minting in a polis.",
+        "effect": "+25% unit armor & +20% Drachmae output"
+      },
+      "VEIL_OF_CROSSROADS": {
+        "name": "Veil of Crossroads",
+        "desc": "Obscures polis composition from enemy scouts while stoking devotion.",
+        "effect": "+5 counter-espionage & +20% Faith rate"
+      },
+      "SOLAR_FIRE": {
+        "name": "Solar Fire",
+        "desc": "Calls down Helios' glare to scorch enemy fortifications.",
+        "effect": "+15% fixed defense burn"
+      },
+      "TRIUMPHAL_MARCH": {
+        "name": "Triumphal March",
+        "desc": "Crowns a decisive expedition or Bastion/Titan ACS with victory.",
+        "effect": "+25% expedition attack & +20% Titan damage"
+      }
+    },
+    "powerScopes": {
+      "polis": "Polis Buff",
+      "fleet": "Fleet",
+      "expedition": "Expedition",
+      "target_polis": "Target Polis",
+      "shrine": "Sacred Shrine"
+    },
+    "powerCategories": {
+      "economy": "Economy",
+      "civic": "Civic",
+      "defense": "Defense",
+      "combat": "Combat",
+      "map": "Map & Intel"
+    },
+    "eraBanner": {
+      "eyebrow": "Agora Era Progression",
+      "currentLabel": "Era {roman} · {name}",
+      "nextLabel": "Next: Era {roman} · {name}",
+      "readyBadge": "Ready to ascend",
+      "needsReqs": "Requirements pending",
+      "maxReached": "Mythic pinnacle reached",
+      "openModal": "Ascend Era",
+      "viewEra": "Inspect Era"
+    },
+    "eraModal": {
+      "eyebrow": "Grand Agora Rite",
+      "title": "Era Ascension",
+      "subtitle": "Advance this polis into a new historical age and unlock greater works.",
+      "currentEra": "Current Era",
+      "targetEra": "Next Era",
+      "unlocksTitle": "Unlocks in this Era",
+      "requirementsTitle": "Required Structures & Resources",
+      "buildingReq": "{building} Lvl {required} (have {current})",
+      "minorGodTitle": "Choose Your Minor God Pact",
+      "minorGodSubtitle": "Select 1 of 2 deities paired with {majorGod} for Era {roman}.",
+      "permanentWarning": "Permanent account decision: this Minor God pact applies to every polis in your empire and cannot be changed once confirmed.",
+      "alreadyChosenNote": "Account pact already sealed for Era {roman}: {minorGod}. This polis will inherit it automatically.",
+      "passiveLabel": "Passive",
+      "powerLabel": "Divine Power",
+      "mythicLabel": "Mythic Unit",
+      "faithCost": "{amount} Faith",
+      "cooldownLabel": "Cooldown {duration}",
+      "confirmCta": "Ascend to Era {roman}",
+      "ascending": "Ascending...",
+      "maxEraNotice": "This polis already stands at Era IV — Mythic Era."
+    },
+    "researchPage": {
+      "eyebrow": "Academy & Temple",
+      "title": "Knowledge & Faith",
+      "subtitle": "Research empire-wide Sciences with physical resources, pursue faith-only Devotion rites, and invoke your Pantheon's Divine Powers.",
+      "tabs": {
+        "academy": "Academy · Science",
+        "temple": "Temple · Devotion & Powers"
+      },
+      "bridgeTitle": "Knowledge & Faith moved to its own sanctuary",
+      "bridgeDesc": "Manage all 3 Science branches, your Pantheon of Minor Gods, faith-only Devotions, and Divine Powers from the dedicated hall.",
+      "bridgeCta": "Open Knowledge & Faith",
+      "accountWideBadge": "Account-wide",
+      "faithOnlyBadge": "Faith only",
+      "academyLevel": "Academy Lvl {level}",
+      "templeLevel": "Temple Lvl {level}",
+      "activeScience": "Active Science Research",
+      "activeDevotion": "Active Devotion Rite",
+      "branchFilterLabel": "Filter Science branch",
+      "allBranches": "All Branches",
+      "levelLabel": "Lvl {current} / {max}",
+      "requiresEra": "Era {era}",
+      "requiresAcademy": "Academy Lvl {level}",
+      "requiresTemple": "Temple Lvl {level}",
+      "requiresPrereq": "{name} Lvl {level}",
+      "researchCta": "Research",
+      "performRiteCta": "Perform Rite",
+      "queuedBadge": "In Progress",
+      "maxedBadge": "Maxed",
+      "lockedBadge": "Locked",
+      "pantheonTitle": "Your Divine Pantheon",
+      "pantheonSubtitle": "1 permanent Major God and up to 3 account-wide Minor Gods unlocked at Eras II, III, and IV.",
+      "majorPatronLabel": "Major Patron",
+      "minorSlotLabel": "Era {roman} Slot",
+      "minorSlotLocked": "Locked until Era {roman}",
+      "minorSlotChoices": "Choices: {a} / {b}",
+      "ascendShortcut": "Ascend Era",
+      "devotionTitle": "Devotion Rites",
+      "devotionSubtitle": "Spiritual empire progress fueled solely by Faith — never purchasable with Ambrosia.",
+      "realmCrossingKey": "Inter-Realm Key",
+      "divinePowersTitle": "Divine Powers",
+      "divinePowersSubtitle": "Invoke active blessings from your sworn Minor Gods using Faith. Cooldowns are shared across your account.",
+      "ownedFilter": "All ({count})",
+      "ownedOnly": "Sworn ({count})",
+      "ownedBadge": "Sworn",
+      "unownedBadge": "Not Sworn",
+      "phase2Badge": "Phase 2 Target",
+      "activeBuffBadge": "Active · {time}",
+      "cooldownBadge": "Cooldown · {time}",
+      "invokeCta": "Invoke",
+      "inspectCta": "Inspect",
+      "durationLabel": "Duration {time}",
+      "cooldownLabel": "CD {time}",
+      "instantLabel": "Instant"
+    },
+    "divinePowerModal": {
+      "eyebrow": "Sacred Invocation",
+      "title": "Invoke Divine Power",
+      "targetPolis": "Target Polis",
+      "costLabel": "Faith Cost",
+      "durationLabel": "Duration",
+      "cooldownLabel": "Account Cooldown",
+      "effectLabel": "Effect",
+      "scopeLabel": "Scope",
+      "faithAvailable": "Available: {current} Faith",
+      "contractNotice": "This power targets fleets, expeditions, shrines, or rival polises and will unlock for live casting with the Phase 2 map & combat engine.",
+      "confirmCta": "Invoke {name}",
+      "invoking": "Invoking...",
+      "closeCta": "Close"
+    },
+    "errors": {
+      "MAX_ERA_REACHED": "This polis is already at the highest Era.",
+      "BUILDING_REQUIREMENT_NOT_MET": "Required building levels are not met yet.",
+      "INSUFFICIENT_RESOURCES": "Insufficient resources.",
+      "MINOR_GOD_CHOICE_REQUIRED": "Select one of the two Minor Gods to ascend this Era.",
+      "INVALID_MINOR_GOD_CHOICE": "That Minor God is not paired with your Major God for this Era.",
+      "MINOR_GOD_ALREADY_CHOSEN": "A Minor God has already been permanently chosen for this Era.",
+      "QUEUE_FULL": "This research track already has an active item.",
+      "MAX_LEVEL_REACHED": "Already at maximum level.",
+      "ERA_REQUIREMENT_NOT_MET": "This polis must ascend to a higher Era first.",
+      "ACADEMY_REQUIREMENT_NOT_MET": "Upgrade your Academy first.",
+      "TEMPLE_REQUIREMENT_NOT_MET": "Upgrade your Temple first.",
+      "PREREQUISITE_NOT_MET": "Prerequisite research is not completed yet.",
+      "INSUFFICIENT_FAITH": "Not enough Faith in this polis.",
+      "MINOR_GOD_NOT_OWNED": "Your account has not sworn a pact with this Minor God.",
+      "TARGET_SYSTEM_NOT_AVAILABLE": "This power requires the Phase 2 combat/map target system.",
+      "ON_COOLDOWN": "This Divine Power is currently on cooldown.",
+      "ALREADY_ACTIVE": "This Divine Power is already active on this polis.",
+      "GENERIC": "Action could not be completed."
+    },
+    "toasts": {
+      "eraAscended": "{polis} ascended to {era}!",
+      "scienceQueued": "{name} (Lvl {level}) research started",
+      "scienceCanceled": "Science canceled · 80% refunded",
+      "scienceCompleted": "Science {name} reached Lvl {level}!",
+      "devotionQueued": "{name} (Lvl {level}) rite begun",
+      "devotionCanceled": "Devotion canceled · 80% Faith refunded",
+      "devotionCompleted": "Devotion {name} reached Lvl {level}!",
+      "powerCast": "{name} invoked on {polis}!",
+      "powerExpired": "{name} has faded."
+    }
   }
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { Sparkles } from 'lucide-react';
 import { RESOURCE_ART } from '@/lib/game/art';
 import { Gauge } from './Gauge';
 import { ResourceIcon, type GameResourceIconKind } from './GameIcons';
@@ -108,6 +109,61 @@ export type EconomyTelemetryMeta = {
   joySummary?: string;
 };
 
+export type EconomyBreakdownRow = {
+  label: string;
+  value: string;
+  tone?: MineralTone;
+};
+
+export type EconomyEraBadge = {
+  roman: string;
+  label: string;
+  canAscend?: boolean;
+  ascendHint?: string;
+  onClick?: () => void;
+};
+
+export type TopEconomyActivePower = {
+  id: string;
+  label: string;
+  remainingText: string;
+  summary?: string;
+};
+
+export type TopEconomyBarLabels = {
+  resources?: Partial<Record<DsResourceKey, string>>;
+  flavors?: Partial<Record<DsResourceKey | 'workers' | 'joy' | 'faith', string>>;
+  workers?: string;
+  joy?: string;
+  faith?: string;
+  stored?: string;
+  basePerHour?: string;
+  netPerHour?: string;
+  fullRate?: string;
+  fullShort?: string;
+  fillIn?: string;
+  vaultFull?: string;
+  halted?: string;
+  godBonus?: (godName: string) => string;
+  civicJoy?: string;
+  assigned?: string;
+  workforceCap?: string;
+  available?: string;
+  utilization?: string;
+  status?: string;
+  prosperous?: string;
+  unrest?: string;
+  outputMod?: string;
+  balance?: string;
+  needsAmphitheater?: string;
+  civicStable?: string;
+  patronDeity?: string;
+  currentPool?: string;
+  generationPerHour?: string;
+  maxed?: string;
+  maxIn?: string;
+};
+
 type TopEconomyBarProps = {
   amounts: Record<DsResourceKey, number>;
   capacities: Record<DsResourceKey, number>;
@@ -116,6 +172,12 @@ type TopEconomyBarProps = {
   preview?: EconomyPreview | null;
   popups?: EconomyDeltaPopup[];
   telemetryMeta?: EconomyTelemetryMeta;
+  eraBadge?: EconomyEraBadge;
+  activePowers?: TopEconomyActivePower[];
+  breakdowns?: Partial<
+    Record<DsResourceKey | 'faith' | 'workers' | 'joy', EconomyBreakdownRow[]>
+  >;
+  labels?: TopEconomyBarLabels;
 };
 
 type TooltipRow = {
@@ -160,9 +222,15 @@ function fmtExact(n: number): string {
   return Math.round(n).toLocaleString('es-ES');
 }
 
-function fmtTimeToTarget(current: number, max: number, ratePerHour: number): string {
-  if (current >= max) return 'Bóveda llena';
-  if (ratePerHour <= 0) return 'Detenido';
+function fmtTimeToTarget(
+  current: number,
+  max: number,
+  ratePerHour: number,
+  fullText = 'Bóveda llena',
+  haltedText = 'Detenido'
+): string {
+  if (current >= max) return fullText;
+  if (ratePerHour <= 0) return haltedText;
   const hours = (max - current) / ratePerHour;
   if (hours < 1) {
     return `~${Math.max(1, Math.round(hours * 60))}m`;
@@ -348,10 +416,16 @@ export function TopEconomyBar({
   preview,
   popups = [],
   telemetryMeta,
+  eraBadge,
+  activePowers = [],
+  breakdowns,
+  labels,
 }: TopEconomyBarProps) {
   const keys: DsResourceKey[] = ['wood', 'stone', 'grain', 'gold'];
   const godName = telemetryMeta?.godName ?? 'Zeus';
   const joyPctText = `${constraints.joyBonusPct >= 0 ? '+' : ''}${constraints.joyBonusPct}%`;
+  const vaultFullText = labels?.vaultFull ?? 'Bóveda llena';
+  const haltedText = labels?.halted ?? 'Detenido';
 
   const materialPlaques: UnifiedPlaque[] = keys.map((key) => {
     const val = amounts[key];
@@ -389,45 +463,61 @@ export function TopEconomyBar({
 
     const tooltipRows: TooltipRow[] = [
       {
-        label: 'Almacenado',
+        label: labels?.stored ?? 'Almacenado',
         value: `${fmtExact(val)} / ${fmtExact(cap)} · ${roundedPct}%`,
       },
-      { label: 'Base / hora', value: `${fmtExact(baseRate)}/h` },
+      { label: labels?.basePerHour ?? 'Base / hora', value: `${fmtExact(baseRate)}/h` },
     ];
 
-    if (godBonusPct !== 0) {
+    const serverRows = breakdowns?.[key];
+    if (serverRows && serverRows.length > 0) {
+      for (const row of serverRows) {
+        tooltipRows.push({
+          label: row.label,
+          value: row.value,
+          highlight: row.tone ? ACCENT_SOFT[row.tone] : undefined,
+        });
+      }
+    } else {
+      if (godBonusPct !== 0) {
+        tooltipRows.push({
+          label: labels?.godBonus ? labels.godBonus(godName) : `Bono ${godName}`,
+          value: `${godBonusPct > 0 ? '+' : ''}${godBonusPct}%`,
+          highlight: ACCENT_SOFT.lapis,
+        });
+      }
+
       tooltipRows.push({
-        label: `Bono ${godName}`,
-        value: `${godBonusPct > 0 ? '+' : ''}${godBonusPct}%`,
-        highlight: ACCENT_SOFT.lapis,
+        label: labels?.civicJoy ?? 'Júbilo cívico',
+        value: joyPctText,
+        highlight: constraints.joyBonusPct < 0 ? ACCENT_SOFT.terracotta : ACCENT_SOFT.olive,
       });
     }
 
     tooltipRows.push(
       {
-        label: 'Júbilo cívico',
-        value: joyPctText,
-        highlight: constraints.joyBonusPct < 0 ? ACCENT_SOFT.terracotta : ACCENT_SOFT.olive,
-      },
-      {
-        label: 'Neto / hora',
-        value: isFull ? '0/h (Detenido)' : `+${fmtExact(rate)}/h`,
+        label: labels?.netPerHour ?? 'Neto / hora',
+        value: isFull ? (labels?.fullRate ?? '0/h (Detenido)') : `+${fmtExact(rate)}/h`,
         highlight: isFull ? ACCENT_SOFT.terracotta : ACCENT_SOFT.gold,
       },
       {
-        label: 'Llenado en',
-        value: fmtTimeToTarget(val, cap, isFull ? 0 : rate),
+        label: labels?.fillIn ?? 'Llenado en',
+        value: fmtTimeToTarget(val, cap, isFull ? 0 : rate, vaultFullText, haltedText),
       }
     );
 
     return {
       id: key,
-      label: RES_LABEL[key],
-      flavor: RES_FLAVOR[key],
+      label: labels?.resources?.[key] ?? RES_LABEL[key],
+      flavor: labels?.flavors?.[key] ?? RES_FLAVOR[key],
       artSrc: RESOURCE_ART[key].src,
       artPos: RESOURCE_ART[key].objectPosition,
       value: fmtNum(val),
-      subText: hasCost ? `−${fmtNum(cost)}` : isFull ? 'Lleno' : `+${fmtNum(rate)}`,
+      subText: hasCost
+        ? `−${fmtNum(cost)}`
+        : isFull
+        ? (labels?.fullShort ?? 'Lleno')
+        : `+${fmtNum(rate)}`,
       subColor: hasCost
         ? lacks
           ? ACCENT_SOFT.terracotta
@@ -473,11 +563,101 @@ export function TopEconomyBar({
     : 'pewter';
   const joyFrameTone: MineralTone = joyNegative ? 'terracotta' : 'olive';
 
+  const faithTooltipRows: TooltipRow[] = [
+    { label: labels?.patronDeity ?? 'Deidad patrona', value: godName, highlight: ACCENT_SOFT.gold },
+    {
+      label: labels?.currentPool ?? 'Reserva actual',
+      value: `${fmtExact(constraints.faithCurrent)} / ${fmtExact(constraints.faithMax)}`,
+    },
+  ];
+  const faithServerRows = breakdowns?.faith;
+  if (faithServerRows && faithServerRows.length > 0) {
+    for (const row of faithServerRows) {
+      faithTooltipRows.push({
+        label: row.label,
+        value: row.value,
+        highlight: row.tone ? ACCENT_SOFT[row.tone] : undefined,
+      });
+    }
+  }
+  faithTooltipRows.push(
+    {
+      label: labels?.generationPerHour ?? 'Generación / hora',
+      value:
+        constraints.faithCurrent >= constraints.faithMax
+          ? (labels?.maxed ?? 'Máximo')
+          : `+${fmtExact(faithRate)}/h`,
+      highlight: ACCENT_SOFT.lapis,
+    },
+    {
+      label: labels?.maxIn ?? 'Máximo en',
+      value: fmtTimeToTarget(
+        constraints.faithCurrent,
+        constraints.faithMax,
+        faithRate,
+        labels?.maxed ?? 'Máximo',
+        haltedText
+      ),
+    }
+  );
+
+  const workersTooltipRows: TooltipRow[] = [
+    { label: labels?.assigned ?? 'Asignados', value: fmtExact(constraints.workersUsed) },
+    { label: labels?.workforceCap ?? 'Capacidad laboral', value: fmtExact(constraints.workersMax) },
+    {
+      label: labels?.available ?? 'Disponibles',
+      value: fmtExact(workersIdle),
+      highlight: workersIdle === 0 ? ACCENT_SOFT.ochre : ACCENT_SOFT.olive,
+    },
+    { label: labels?.utilization ?? 'Ocupación', value: `${workersPct}%` },
+  ];
+  if (breakdowns?.workers) {
+    for (const row of breakdowns.workers) {
+      workersTooltipRows.push({
+        label: row.label,
+        value: row.value,
+        highlight: row.tone ? ACCENT_SOFT[row.tone] : undefined,
+      });
+    }
+  }
+
+  const joyTooltipRows: TooltipRow[] = [
+    {
+      label: labels?.status ?? 'Estado',
+      value: joyNegative ? (labels?.unrest ?? 'Descontento') : (labels?.prosperous ?? 'Próspera'),
+      highlight: joyNegative ? ACCENT_SOFT.terracotta : ACCENT_SOFT.olive,
+    },
+    {
+      label: labels?.outputMod ?? 'Modificador prod.',
+      value: joyPctText,
+      highlight: joyNegative ? ACCENT_SOFT.terracotta : ACCENT_SOFT.olive,
+    },
+    {
+      label: labels?.balance ?? 'Balance',
+      value:
+        telemetryMeta?.joySummary ??
+        (joyNegative
+          ? (labels?.needsAmphitheater ?? 'Requiere anfiteatro')
+          : (labels?.civicStable ?? 'Cívico estable')),
+    },
+  ];
+  if (breakdowns?.joy) {
+    for (const row of breakdowns.joy) {
+      joyTooltipRows.push({
+        label: row.label,
+        value: row.value,
+        highlight: row.tone ? ACCENT_SOFT[row.tone] : undefined,
+      });
+    }
+  }
+
   const constraintPlaques: UnifiedPlaque[] = [
     {
       id: 'workers',
-      label: 'Trabajadores',
-      flavor: 'Mano de obra asignada en minas, bosques y templos.',
+      label: labels?.workers ?? 'Trabajadores',
+      flavor:
+        labels?.flavors?.workers ??
+        'Mano de obra asignada en minas, bosques y templos.',
       artSrc: RESOURCE_ART.workers.src,
       artPos: '50% 50%',
       value: (
@@ -501,21 +681,14 @@ export function TopEconomyBar({
       topBevelColor: ACCENT_TOP_BEVEL[workersFrameTone],
       previewSpendPercent: workersOver ? 0 : workersDeltaPct,
       previewInsufficient: workersOver,
-      tooltipRows: [
-        { label: 'Asignados', value: fmtExact(constraints.workersUsed) },
-        { label: 'Capacidad laboral', value: fmtExact(constraints.workersMax) },
-        {
-          label: 'Disponibles',
-          value: fmtExact(workersIdle),
-          highlight: workersIdle === 0 ? ACCENT_SOFT.ochre : ACCENT_SOFT.olive,
-        },
-        { label: 'Ocupación', value: `${workersPct}%` },
-      ],
+      tooltipRows: workersTooltipRows,
     },
     {
       id: 'joy',
-      label: 'Júbilo',
-      flavor: 'Moral cívica que multiplica o penaliza la producción.',
+      label: labels?.joy ?? 'Júbilo',
+      flavor:
+        labels?.flavors?.joy ??
+        'Moral cívica que multiplica o penaliza la producción.',
       artSrc: RESOURCE_ART.joy.src,
       artPos: '50% 50%',
       value: joyPctText,
@@ -530,27 +703,14 @@ export function TopEconomyBar({
       borderColor: ACCENT_BORDER[joyFrameTone],
       hoverBorderColor: ACCENT_BORDER_HOVER[joyFrameTone],
       topBevelColor: ACCENT_TOP_BEVEL[joyFrameTone],
-      tooltipRows: [
-        {
-          label: 'Estado',
-          value: joyNegative ? 'Descontento' : 'Próspera',
-          highlight: joyNegative ? ACCENT_SOFT.terracotta : ACCENT_SOFT.olive,
-        },
-        {
-          label: 'Modificador prod.',
-          value: joyPctText,
-          highlight: joyNegative ? ACCENT_SOFT.terracotta : ACCENT_SOFT.olive,
-        },
-        {
-          label: 'Balance',
-          value: telemetryMeta?.joySummary ?? (joyNegative ? 'Requiere anfiteatro' : 'Cívico estable'),
-        },
-      ],
+      tooltipRows: joyTooltipRows,
     },
     {
       id: 'faith',
-      label: 'Devoción',
-      flavor: 'Fervor acumulado para poderes divinos y unidades míticas.',
+      label: labels?.faith ?? 'Devoción',
+      flavor:
+        labels?.flavors?.faith ??
+        'Fervor acumulado para poderes divinos y unidades míticas.',
       artSrc: RESOURCE_ART.faith.src,
       artPos: '50% 22%',
       value: (
@@ -569,75 +729,105 @@ export function TopEconomyBar({
       borderColor: ACCENT_BORDER.lapis,
       hoverBorderColor: ACCENT_BORDER_HOVER.lapis,
       topBevelColor: ACCENT_TOP_BEVEL.lapis,
-      tooltipRows: [
-        { label: 'Deidad patrona', value: godName, highlight: ACCENT_SOFT.gold },
-        {
-          label: 'Reserva actual',
-          value: `${fmtExact(constraints.faithCurrent)} / ${fmtExact(constraints.faithMax)}`,
-        },
-        {
-          label: 'Generación / hora',
-          value:
-            constraints.faithCurrent >= constraints.faithMax
-              ? 'Máximo'
-              : `+${fmtExact(faithRate)}/h`,
-          highlight: ACCENT_SOFT.lapis,
-        },
-        {
-          label: 'Máximo en',
-          value: fmtTimeToTarget(
-            constraints.faithCurrent,
-            constraints.faithMax,
-            faithRate
-          ),
-        },
-      ],
+      tooltipRows: faithTooltipRows,
     },
   ];
 
+  const hasMetaStrip = Boolean(eraBadge) || activePowers.length > 0;
+
   return (
-    <div className="w-full grid grid-cols-1 xl:grid-cols-[minmax(0,4fr)_20px_minmax(0,3fr)] items-stretch gap-2 xl:gap-0">
-      {/* 4 Production Resources */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 min-w-0">
-        {materialPlaques.map((p) => (
-          <PlaqueCard key={p.id} plaque={p} />
-        ))}
-      </div>
+    <div className="w-full space-y-1.5">
+      {hasMetaStrip && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            {eraBadge &&
+              (eraBadge.onClick ? (
+                <button
+                  type="button"
+                  onClick={eraBadge.onClick}
+                  className="ds-num inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border border-[var(--ds-border-gilded)] bg-[var(--ds-surface)] hover:bg-[var(--ds-elevated)] text-[var(--ds-gold-bright)] font-semibold transition-colors cursor-pointer min-h-[28px]"
+                >
+                  <span>{eraBadge.label}</span>
+                  {eraBadge.canAscend && (
+                    <span className="inline-flex items-center gap-1 text-[var(--ds-olive-soft)] font-semibold">
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 h-1.5 rounded-full bg-[var(--ds-olive)] ds-calm-pulse"
+                      />
+                      {eraBadge.ascendHint}
+                    </span>
+                  )}
+                </button>
+              ) : (
+                <span className="ds-num inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border border-[var(--ds-border-gilded)] bg-[var(--ds-surface)] text-[var(--ds-gold-bright)] font-semibold">
+                  {eraBadge.label}
+                </span>
+              ))}
+          </div>
 
-      {/* Architectural Separator: Hairline + Gold Diamond Pip */}
-      <div
-        aria-hidden="true"
-        className="hidden xl:flex flex-col items-center justify-center px-1.5"
-      >
-        <span
-          className="w-px flex-1"
-          style={{
-            background:
-              'linear-gradient(180deg, transparent 0%, var(--ds-border-frame) 100%)',
-          }}
-        />
-        <span
-          className="w-[5px] h-[5px] rotate-45 my-1.5 shrink-0 border"
-          style={{
-            backgroundColor: 'var(--ds-gold)',
-            borderColor: 'var(--ds-gold-bright)',
-            opacity: 0.8,
-          }}
-        />
-        <span
-          className="w-px flex-1"
-          style={{
-            background:
-              'linear-gradient(180deg, var(--ds-border-frame) 0%, transparent 100%)',
-          }}
-        />
-      </div>
+          {activePowers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activePowers.map((power) => (
+                <span
+                  key={power.id}
+                  title={power.summary}
+                  className="ds-num inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] border border-[var(--ds-lapis)]/55 bg-[var(--ds-lapis)]/12 text-[var(--ds-lapis-soft)] font-semibold"
+                >
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  <span className="truncate max-w-[140px]">{power.label}</span>
+                  <span className="text-[var(--ds-gold-bright)]">
+                    {power.remainingText}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* 3 Constraints */}
-      <div className="grid grid-cols-3 gap-2 min-w-0">
-        {constraintPlaques.map((p) => (
-          <PlaqueCard key={p.id} plaque={p} />
-        ))}
+      <div className="w-full grid grid-cols-1 xl:grid-cols-[minmax(0,4fr)_20px_minmax(0,3fr)] items-stretch gap-2 xl:gap-0">
+        {/* 4 Production Resources */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 min-w-0">
+          {materialPlaques.map((p) => (
+            <PlaqueCard key={p.id} plaque={p} />
+          ))}
+        </div>
+
+        {/* Architectural Separator: Hairline + Gold Diamond Pip */}
+        <div
+          aria-hidden="true"
+          className="hidden xl:flex flex-col items-center justify-center px-1.5"
+        >
+          <span
+            className="w-px flex-1"
+            style={{
+              background:
+                'linear-gradient(180deg, transparent 0%, var(--ds-border-frame) 100%)',
+            }}
+          />
+          <span
+            className="w-[5px] h-[5px] rotate-45 my-1.5 shrink-0 border"
+            style={{
+              backgroundColor: 'var(--ds-gold)',
+              borderColor: 'var(--ds-gold-bright)',
+              opacity: 0.8,
+            }}
+          />
+          <span
+            className="w-px flex-1"
+            style={{
+              background:
+                'linear-gradient(180deg, var(--ds-border-frame) 0%, transparent 100%)',
+            }}
+          />
+        </div>
+
+        {/* 3 Constraints */}
+        <div className="grid grid-cols-3 gap-2 min-w-0">
+          {constraintPlaques.map((p) => (
+            <PlaqueCard key={p.id} plaque={p} />
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -11,8 +11,18 @@ import React, {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { BuildingType, RealmType, UserRole } from '@/db/schema';
+import type {
+  BuildingType,
+  DevotionId,
+  DivinePowerId,
+  EraNumber,
+  MinorGodId,
+  RealmType,
+  TechId,
+  UserRole,
+} from '@/db/schema';
 import type { CoreResourceKey, ResourceKey } from '@/lib/game/constants';
+import type { ProgressionStateSnapshot } from '@/lib/game/progression-actions';
 import type { PolisSnapshot } from '@/lib/game/sync';
 import type { PlayerRankingSummary } from '@/lib/game/server-state';
 import type { EconomyDeltaPopup, EconomyPreview } from '@/components/ds';
@@ -28,14 +38,24 @@ export type PolisSummary = {
   name: string;
   isCapital: boolean;
   realm: RealmType;
+  era?: EraNumber;
   q: number;
   r: number;
 };
 
 const CORE_KEYS: CoreResourceKey[] = ['wood', 'stone', 'grain', 'gold'];
 
+const ERA_ID_BY_NUM: Record<EraNumber, 'ARCHAIC' | 'CLASSICAL' | 'HEROIC' | 'MYTHIC'> = {
+  1: 'ARCHAIC',
+  2: 'CLASSICAL',
+  3: 'HEROIC',
+  4: 'MYTHIC',
+};
+
 type PolisContextValue = {
   snapshot: PolisSnapshot;
+  progression: ProgressionStateSnapshot | null;
+  progressionLoading: boolean;
   allPolises: PolisSummary[];
   liveResources: Record<ResourceKey, number>;
   resourcePopups: EconomyDeltaPopup[];
@@ -53,9 +73,16 @@ type PolisContextValue = {
   pushToast: (text: string, tone?: FeedbackToast['tone']) => void;
   clearError: () => void;
   refreshSnapshot: (polisId?: string) => Promise<void>;
+  refreshProgression: (polisId?: string) => Promise<void>;
   selectPolis: (polisId: string) => Promise<void>;
   upgradeBuilding: (buildingType: BuildingType) => Promise<void>;
   cancelQueueItem: (queueId: string) => Promise<void>;
+  ascendEra: (minorGodId?: MinorGodId | null) => Promise<boolean>;
+  startScience: (techId: TechId) => Promise<boolean>;
+  cancelScience: (queueId: string) => Promise<boolean>;
+  startDevotion: (devotionId: DevotionId) => Promise<boolean>;
+  cancelDevotion: (queueId: string) => Promise<boolean>;
+  castPower: (powerId: DivinePowerId) => Promise<boolean>;
 };
 
 const PolisContext = createContext<PolisContextValue | null>(null);
@@ -80,9 +107,16 @@ export function PolisProvider({
   const router = useRouter();
   const tToasts = useTranslations('toasts');
   const tBld = useTranslations('buildings');
+  const tShell = useTranslations('shell');
+  const tProg = useTranslations('progression');
 
   const [localSnapshot, setLocalSnapshot] = useState<PolisSnapshot | null>(null);
   const snapshot = localSnapshot ?? initialSnapshot;
+
+  const [progression, setProgression] = useState<ProgressionStateSnapshot | null>(
+    null
+  );
+  const [progressionLoading, setProgressionLoading] = useState(false);
 
   const [nowMs, setNowMs] = useState<number>(() =>
     new Date(initialSnapshot.lastSyncedAt).getTime()
@@ -93,7 +127,7 @@ export function PolisProvider({
   const [feedbackToast, setFeedbackToast] = useState<FeedbackToast | null>(null);
   const [resourcePopups, setResourcePopups] = useState<EconomyDeltaPopup[]>([]);
   const [hoverPreview, setHoverPreview] = useState<EconomyPreview | null>(null);
-  const syncedCompletionRef = useRef<string | null>(null);
+  const syncedEventsRef = useRef<Set<string>>(new Set());
   const popupSeqRef = useRef(1);
 
   const playerStats = initialPlayerStats;
@@ -103,6 +137,16 @@ export function PolisProvider({
       setFeedbackToast({ id: Date.now(), text, tone });
     },
     []
+  );
+
+  const resolveErrorText = useCallback(
+    (payload: { code?: string; error?: string } | null | undefined) => {
+      if (payload?.code && tProg.has(`errors.${payload.code}`)) {
+        return tProg(`errors.${payload.code}`);
+      }
+      return payload?.error || tProg('errors.GENERIC');
+    },
+    [tProg]
   );
 
   const emitPopups = useCallback((events: Omit<EconomyDeltaPopup, 'id'>[]) => {
@@ -144,6 +188,47 @@ export function PolisProvider({
     [snapshot.id]
   );
 
+  const refreshProgression = useCallback(
+    async (polisId?: string) => {
+      const targetId = polisId ?? snapshot.id;
+      setProgressionLoading(true);
+      try {
+        const res = await fetch(
+          `/api/progression?polisId=${encodeURIComponent(targetId)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as ProgressionStateSnapshot;
+        setProgression(data);
+      } catch {
+        // Ignore transient refresh errors
+      } finally {
+        setProgressionLoading(false);
+      }
+    },
+    [snapshot.id]
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/progression?polisId=${encodeURIComponent(snapshot.id)}`, {
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as ProgressionStateSnapshot;
+        if (active) {
+          setProgression(data);
+        }
+      })
+      .catch(() => {
+        // Ignore transient refresh errors
+      });
+    return () => {
+      active = false;
+    };
+  }, [snapshot.id]);
+
   const selectPolis = useCallback(
     async (polisId: string) => {
       if (polisId === snapshot.id || switchingPolis) return;
@@ -151,16 +236,24 @@ export function PolisProvider({
       setErrorMsg(null);
       setHoverPreview(null);
       try {
-        await refreshSnapshot(polisId);
+        await Promise.all([refreshSnapshot(polisId), refreshProgression(polisId)]);
         const target = initialPolises.find((p) => p.id === polisId);
         if (target) {
-          pushToast(`Polis activa: ${target.name}`, 'info');
+          pushToast(tShell('activePolisToast', { name: target.name }), 'info');
         }
       } finally {
         setSwitchingPolis(false);
       }
     },
-    [initialPolises, pushToast, refreshSnapshot, snapshot.id, switchingPolis]
+    [
+      initialPolises,
+      pushToast,
+      refreshProgression,
+      refreshSnapshot,
+      snapshot.id,
+      switchingPolis,
+      tShell,
+    ]
   );
 
   // Tick every second for smooth tabular counters and countdown timers
@@ -172,11 +265,9 @@ export function PolisProvider({
       const firstQueue = snapshot.queue[0];
       if (firstQueue) {
         const completeAtMs = new Date(firstQueue.completesAt).getTime();
-        if (
-          t >= completeAtMs &&
-          syncedCompletionRef.current !== firstQueue.id
-        ) {
-          syncedCompletionRef.current = firstQueue.id;
+        const key = `build:${firstQueue.id}`;
+        if (t >= completeAtMs && !syncedEventsRef.current.has(key)) {
+          syncedEventsRef.current.add(key);
           pushToast(
             tToasts('completed', {
               building: tBld(`items.${firstQueue.buildingType}.name`),
@@ -184,7 +275,49 @@ export function PolisProvider({
             }),
             'success'
           );
-          void refreshSnapshot().then(() => {
+          void Promise.all([refreshSnapshot(), refreshProgression()]).then(() => {
+            router.refresh();
+          });
+        }
+      }
+
+      for (const rItem of snapshot.researchQueue) {
+        const completeAtMs = new Date(rItem.completesAt).getTime();
+        const key = `research:${rItem.id}`;
+        if (t >= completeAtMs && !syncedEventsRef.current.has(key)) {
+          syncedEventsRef.current.add(key);
+          const nameKey =
+            rItem.track === 'science'
+              ? `techs.${rItem.targetId}.name`
+              : `devotions.${rItem.targetId}.name`;
+          const name = tProg.has(nameKey) ? tProg(nameKey) : rItem.targetId;
+          pushToast(
+            tProg(
+              rItem.track === 'science'
+                ? 'toasts.scienceCompleted'
+                : 'toasts.devotionCompleted',
+              { name, level: rItem.targetLevel }
+            ),
+            'success'
+          );
+          void Promise.all([refreshSnapshot(), refreshProgression()]).then(() => {
+            router.refresh();
+          });
+        }
+      }
+
+      for (const power of snapshot.activeDivinePowers) {
+        const expiresAtMs = new Date(power.expiresAt).getTime();
+        const key = `power:${power.id}`;
+        if (t >= expiresAtMs && !syncedEventsRef.current.has(key)) {
+          syncedEventsRef.current.add(key);
+          pushToast(
+            tProg('toasts.powerExpired', {
+              name: tProg(`divinePowers.${power.powerId}.name`),
+            }),
+            'info'
+          );
+          void Promise.all([refreshSnapshot(), refreshProgression()]).then(() => {
             router.refresh();
           });
         }
@@ -192,7 +325,18 @@ export function PolisProvider({
     }, 1000);
 
     return () => window.clearInterval(id);
-  }, [pushToast, refreshSnapshot, router, snapshot.queue, tBld, tToasts]);
+  }, [
+    pushToast,
+    refreshProgression,
+    refreshSnapshot,
+    router,
+    snapshot.activeDivinePowers,
+    snapshot.queue,
+    snapshot.researchQueue,
+    tBld,
+    tProg,
+    tToasts,
+  ]);
 
   const liveResources = useMemo<Record<ResourceKey, number>>(() => {
     const syncedAtMs = new Date(snapshot.lastSyncedAt).getTime();
@@ -212,6 +356,42 @@ export function PolisProvider({
       faith: calc('faith'),
     };
   }, [nowMs, snapshot]);
+
+  const emitSpendDelta = useCallback(
+    (prev: Record<ResourceKey, number>, next: PolisSnapshot) => {
+      const popups: Omit<EconomyDeltaPopup, 'id'>[] = [];
+      for (const key of CORE_KEYS) {
+        const delta = Math.round(prev[key] - next.resources[key]);
+        if (delta >= 1) {
+          popups.push({
+            key,
+            text: `−${delta.toLocaleString()}`,
+            isSpend: true,
+          });
+        }
+      }
+      emitPopups(popups);
+    },
+    [emitPopups]
+  );
+
+  const emitRefundDelta = useCallback(
+    (prev: Record<ResourceKey, number>, next: PolisSnapshot) => {
+      const popups: Omit<EconomyDeltaPopup, 'id'>[] = [];
+      for (const key of CORE_KEYS) {
+        const delta = Math.round(next.resources[key] - prev[key]);
+        if (delta >= 1) {
+          popups.push({
+            key,
+            text: `+${delta.toLocaleString()}`,
+            isSpend: false,
+          });
+        }
+      }
+      emitPopups(popups);
+    },
+    [emitPopups]
+  );
 
   const upgradeBuilding = useCallback(
     async (buildingType: BuildingType) => {
@@ -234,19 +414,7 @@ export function PolisProvider({
         setLocalSnapshot(updated);
         setNowMs(Date.now());
         setHoverPreview(null);
-
-        const spendPopups: Omit<EconomyDeltaPopup, 'id'>[] = [];
-        for (const key of CORE_KEYS) {
-          const delta = Math.round(prevResources[key] - updated.resources[key]);
-          if (delta >= 1) {
-            spendPopups.push({
-              key,
-              text: `−${delta.toLocaleString('es-ES')}`,
-              isSpend: true,
-            });
-          }
-        }
-        emitPopups(spendPopups);
+        emitSpendDelta(prevResources, updated);
 
         const newest = updated.queue[updated.queue.length - 1];
         if (newest) {
@@ -258,13 +426,24 @@ export function PolisProvider({
             'success'
           );
         }
+        void refreshProgression(updated.id);
       } catch {
-        setErrorMsg('Network error');
+        setErrorMsg(tProg('errors.GENERIC'));
       } finally {
         setBusyAction(false);
       }
     },
-    [busyAction, emitPopups, liveResources, pushToast, snapshot.id, tBld, tToasts]
+    [
+      busyAction,
+      emitSpendDelta,
+      liveResources,
+      pushToast,
+      refreshProgression,
+      snapshot.id,
+      tBld,
+      tProg,
+      tToasts,
+    ]
   );
 
   const cancelQueueItem = useCallback(
@@ -286,32 +465,288 @@ export function PolisProvider({
         const updated = payload as PolisSnapshot;
         setLocalSnapshot(updated);
         setNowMs(Date.now());
-
-        const refundPopups: Omit<EconomyDeltaPopup, 'id'>[] = [];
-        for (const key of CORE_KEYS) {
-          const delta = Math.round(updated.resources[key] - prevResources[key]);
-          if (delta >= 1) {
-            refundPopups.push({
-              key,
-              text: `+${delta.toLocaleString('es-ES')}`,
-              isSpend: false,
-            });
-          }
-        }
-        emitPopups(refundPopups);
+        emitRefundDelta(prevResources, updated);
         pushToast(tToasts('canceled'), 'warning');
+        void refreshProgression(updated.id);
       } catch {
-        setErrorMsg('Network error');
+        setErrorMsg(tProg('errors.GENERIC'));
       } finally {
         setBusyAction(false);
       }
     },
-    [busyAction, emitPopups, liveResources, pushToast, snapshot.id, tToasts]
+    [
+      busyAction,
+      emitRefundDelta,
+      liveResources,
+      pushToast,
+      refreshProgression,
+      snapshot.id,
+      tProg,
+      tToasts,
+    ]
+  );
+
+  const ascendEra = useCallback(
+    async (minorGodId?: MinorGodId | null): Promise<boolean> => {
+      if (busyAction) return false;
+      const prevResources = { ...liveResources };
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch(`/api/polis/${snapshot.id}/era/ascend`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(minorGodId ? { minorGodId } : {}),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveErrorText(payload));
+          return false;
+        }
+        const updated = payload.polis as PolisSnapshot;
+        setLocalSnapshot(updated);
+        setNowMs(Date.now());
+        setHoverPreview(null);
+        emitSpendDelta(prevResources, updated);
+        const eraId = ERA_ID_BY_NUM[updated.era];
+        pushToast(
+          tProg('toasts.eraAscended', {
+            polis: updated.name,
+            era: tProg(`eras.${eraId}.name`),
+          }),
+          'success'
+        );
+        await refreshProgression(updated.id);
+        router.refresh();
+        return true;
+      } catch {
+        setErrorMsg(tProg('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      emitSpendDelta,
+      liveResources,
+      pushToast,
+      refreshProgression,
+      resolveErrorText,
+      router,
+      snapshot.id,
+      tProg,
+    ]
+  );
+
+  const startScience = useCallback(
+    async (techId: TechId): Promise<boolean> => {
+      if (busyAction) return false;
+      const prevResources = { ...liveResources };
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch('/api/research/science/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ polisId: snapshot.id, techId }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveErrorText(payload));
+          return false;
+        }
+        const updated = payload.polis as PolisSnapshot;
+        setLocalSnapshot(updated);
+        setNowMs(Date.now());
+        setHoverPreview(null);
+        emitSpendDelta(prevResources, updated);
+        pushToast(
+          tProg('toasts.scienceQueued', {
+            name: tProg(`techs.${techId}.name`),
+            level: payload.queueItem.targetLevel,
+          }),
+          'success'
+        );
+        await refreshProgression(updated.id);
+        return true;
+      } catch {
+        setErrorMsg(tProg('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      emitSpendDelta,
+      liveResources,
+      pushToast,
+      refreshProgression,
+      resolveErrorText,
+      snapshot.id,
+      tProg,
+    ]
+  );
+
+  const cancelScience = useCallback(
+    async (queueId: string): Promise<boolean> => {
+      if (busyAction) return false;
+      const prevResources = { ...liveResources };
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch(`/api/research/science/${queueId}`, {
+          method: 'DELETE',
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveErrorText(payload));
+          return false;
+        }
+        const updated = payload.polis as PolisSnapshot;
+        setLocalSnapshot(updated);
+        setNowMs(Date.now());
+        emitRefundDelta(prevResources, updated);
+        pushToast(tProg('toasts.scienceCanceled'), 'warning');
+        await refreshProgression(updated.id);
+        return true;
+      } catch {
+        setErrorMsg(tProg('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      emitRefundDelta,
+      liveResources,
+      pushToast,
+      refreshProgression,
+      resolveErrorText,
+      tProg,
+    ]
+  );
+
+  const startDevotion = useCallback(
+    async (devotionId: DevotionId): Promise<boolean> => {
+      if (busyAction) return false;
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch('/api/research/devotion/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ polisId: snapshot.id, devotionId }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveErrorText(payload));
+          return false;
+        }
+        const updated = payload.polis as PolisSnapshot;
+        setLocalSnapshot(updated);
+        setNowMs(Date.now());
+        pushToast(
+          tProg('toasts.devotionQueued', {
+            name: tProg(`devotions.${devotionId}.name`),
+            level: payload.queueItem.targetLevel,
+          }),
+          'success'
+        );
+        await refreshProgression(updated.id);
+        return true;
+      } catch {
+        setErrorMsg(tProg('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [
+      busyAction,
+      pushToast,
+      refreshProgression,
+      resolveErrorText,
+      snapshot.id,
+      tProg,
+    ]
+  );
+
+  const cancelDevotion = useCallback(
+    async (queueId: string): Promise<boolean> => {
+      if (busyAction) return false;
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch(`/api/research/devotion/${queueId}`, {
+          method: 'DELETE',
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveErrorText(payload));
+          return false;
+        }
+        const updated = payload.polis as PolisSnapshot;
+        setLocalSnapshot(updated);
+        setNowMs(Date.now());
+        pushToast(tProg('toasts.devotionCanceled'), 'warning');
+        await refreshProgression(updated.id);
+        return true;
+      } catch {
+        setErrorMsg(tProg('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [busyAction, pushToast, refreshProgression, resolveErrorText, tProg]
+  );
+
+  const castPower = useCallback(
+    async (powerId: DivinePowerId): Promise<boolean> => {
+      if (busyAction) return false;
+      setBusyAction(true);
+      setErrorMsg(null);
+      try {
+        const res = await fetch('/api/divine-powers/cast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ polisId: snapshot.id, powerId }),
+        });
+        const payload = await res.json();
+        if (!res.ok) {
+          setErrorMsg(resolveErrorText(payload));
+          return false;
+        }
+        const updated = payload.polis as PolisSnapshot;
+        setLocalSnapshot(updated);
+        setNowMs(Date.now());
+        pushToast(
+          tProg('toasts.powerCast', {
+            name: tProg(`divinePowers.${powerId}.name`),
+            polis: updated.name,
+          }),
+          'success'
+        );
+        await refreshProgression(updated.id);
+        return true;
+      } catch {
+        setErrorMsg(tProg('errors.GENERIC'));
+        return false;
+      } finally {
+        setBusyAction(false);
+      }
+    },
+    [busyAction, pushToast, refreshProgression, resolveErrorText, snapshot.id, tProg]
   );
 
   const value = useMemo<PolisContextValue>(
     () => ({
       snapshot,
+      progression,
+      progressionLoading,
       allPolises: initialPolises,
       liveResources,
       resourcePopups,
@@ -329,13 +764,24 @@ export function PolisProvider({
       pushToast,
       clearError: () => setErrorMsg(null),
       refreshSnapshot,
+      refreshProgression,
       selectPolis,
       upgradeBuilding,
       cancelQueueItem,
+      ascendEra,
+      startScience,
+      cancelScience,
+      startDevotion,
+      cancelDevotion,
+      castPower,
     }),
     [
+      ascendEra,
       busyAction,
+      cancelDevotion,
       cancelQueueItem,
+      cancelScience,
+      castPower,
       errorMsg,
       feedbackToast,
       hoverPreview,
@@ -344,11 +790,16 @@ export function PolisProvider({
       nightTruceEnabled,
       nowMs,
       playerStats,
+      progression,
+      progressionLoading,
       pushToast,
+      refreshProgression,
       refreshSnapshot,
       resourcePopups,
       selectPolis,
       snapshot,
+      startDevotion,
+      startScience,
       switchingPolis,
       upgradeBuilding,
       userRole,

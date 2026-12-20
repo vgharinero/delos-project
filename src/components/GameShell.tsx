@@ -2,12 +2,12 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { LogOut, ServerCog } from 'lucide-react';
+import type { EraNumber } from '@/db/schema';
 import { getBuildingArtPath, getPlayerAvatarPath } from '@/lib/game/art';
-import { GODS, type CoreResourceKey } from '@/lib/game/constants';
-import { computePolisEconomy } from '@/lib/game/engine';
+import type { ModifierBreakdownItem } from '@/lib/game/modifiers';
 import {
   NavRail,
   PlayerIdentityBadge,
@@ -16,6 +16,8 @@ import {
   RadialPolisMenu,
   Surface,
   TopEconomyBar,
+  type EconomyBreakdownRow,
+  type MineralTone,
   type NavRailItem,
   type PolisNodeData,
   type PolisPulseStatus,
@@ -24,16 +26,71 @@ import {
 import { LanguageToggle } from './LanguageToggle';
 import { usePolis } from './PolisProvider';
 
-type NavSectionId = 'polis' | 'build' | 'military' | 'map' | 'alliance' | 'forum';
+type NavSectionId =
+  | 'build'
+  | 'research'
+  | 'military'
+  | 'map'
+  | 'market'
+  | 'alliance'
+  | 'forum';
+
+const ERA_ROMAN: Record<EraNumber, 'I' | 'II' | 'III' | 'IV'> = {
+  1: 'I',
+  2: 'II',
+  3: 'III',
+  4: 'IV',
+};
+
+const ERA_ID: Record<EraNumber, 'ARCHAIC' | 'CLASSICAL' | 'HEROIC' | 'MYTHIC'> = {
+  1: 'ARCHAIC',
+  2: 'CLASSICAL',
+  3: 'HEROIC',
+  4: 'MYTHIC',
+};
+
+function fmtRemaining(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (m < 60) return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${String(m % 60).padStart(2, '0')}m`;
+}
+
+function toneForSource(source: ModifierBreakdownItem['source'], isNegative: boolean): MineralTone {
+  if (isNegative) return 'terracotta';
+  switch (source) {
+    case 'major_god':
+    case 'minor_god':
+      return 'gold';
+    case 'divine_power':
+    case 'devotion':
+      return 'lapis';
+    case 'tech':
+    case 'realm':
+      return 'olive';
+    case 'era':
+      return 'ochre';
+    default:
+      return 'pewter';
+  }
+}
 
 export function GameShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const tNav = useTranslations('nav');
   const tRealms = useTranslations('realms');
   const tGods = useTranslations('gods');
   const tBld = useTranslations('buildings');
+  const tRes = useTranslations('resources');
+  const tConstraints = useTranslations('constraints');
+  const tTel = useTranslations('telemetry');
   const tCommon = useTranslations('common');
   const tShell = useTranslations('shell');
+  const tProg = useTranslations('progression');
 
   const {
     snapshot,
@@ -51,10 +108,16 @@ export function GameShell({ children }: { children: React.ReactNode }) {
     pushToast,
     selectPolis,
     cancelQueueItem,
+    cancelScience,
+    cancelDevotion,
   } = usePolis();
 
   const [radialOpen, setRadialOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const activeNavId: NavSectionId = pathname.startsWith('/game/research')
+    ? 'research'
+    : 'build';
 
   // Tab shortcut opens Astrolabe polis switcher
   useEffect(() => {
@@ -81,48 +144,185 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   }
 
   const clockText = new Date(nowMs).toISOString().slice(11, 16);
-  const godDef = GODS[snapshot.god];
   const godName = tGods(`${snapshot.god}.name`);
   const godBonus = tGods(`${snapshot.god}.bonus`);
+  const eraRoman = ERA_ROMAN[snapshot.era];
+  const eraName = tProg(`eras.${ERA_ID[snapshot.era]}.name`);
 
-  // Compute exact base rates and bonuses for tooltips
-  const economyTelemetry = useMemo(() => {
-    const levelMap: Partial<Record<(typeof snapshot.buildings)[number]['type'], number>> = {};
-    for (const b of snapshot.buildings) {
-      levelMap[b.type] = b.level;
-    }
-    const econ = computePolisEconomy(
-      levelMap,
-      snapshot.god,
-      { resourceSpeed: snapshot.serverSpeed.resourceSpeed },
-      liveResources.faith,
-      { realm: snapshot.realm }
-    );
-    const speed = Math.max(0.1, snapshot.serverSpeed.resourceSpeed);
-    const keys: CoreResourceKey[] = ['wood', 'stone', 'grain', 'gold'];
-    const baseRates: Partial<Record<CoreResourceKey, number>> = {};
-    const godBonuses: Partial<Record<CoreResourceKey, number>> = {};
-    for (const k of keys) {
-      baseRates[k] = Math.round(econ.baseRatesPerHour[k] * speed);
-      const bonusPct = Math.round((godDef.resourceBonuses[k] - 1) * 100);
-      if (bonusPct !== 0) godBonuses[k] = bonusPct;
-    }
-    const amphLevel = levelMap.AMPHITHEATER ?? 0;
-    const joyBonusPct = Math.round((snapshot.constraints.joy.multiplier - 1) * 100);
+  // Format server-authoritative modifier pipeline breakdowns (ZERO client economy math)
+  const formatModifierRows = useMemo(() => {
+    const formatItem = (item: ModifierBreakdownItem): EconomyBreakdownRow => {
+      let label = item.sourceId;
+      if (item.sourceId === 'civic_joy') {
+        label = tTel('sourceLabels.civic_joy');
+      } else if (item.sourceId === 'civic_workers') {
+        label = tTel('sourceLabels.civic_workers');
+      } else if (item.source === 'server_config') {
+        label = tTel('sourceLabels.server_config');
+      } else if (item.source === 'major_god') {
+        const name = tGods.has(`${item.sourceId}.name`)
+          ? tGods(`${item.sourceId}.name`)
+          : item.sourceId;
+        label = tTel('sourceLabels.major_god', { name });
+      } else if (item.source === 'minor_god') {
+        const name = tProg.has(`minorGods.${item.sourceId}.name`)
+          ? tProg(`minorGods.${item.sourceId}.name`)
+          : item.sourceId;
+        label = tTel('sourceLabels.minor_god', { name });
+      } else if (item.source === 'realm') {
+        const name = tRealms.has(item.sourceId) ? tRealms(item.sourceId) : item.sourceId;
+        label = tTel('sourceLabels.realm', { name });
+      } else if (item.source === 'era') {
+        const name = tProg.has(`eras.${item.sourceId}.name`)
+          ? tProg(`eras.${item.sourceId}.name`)
+          : item.sourceId;
+        label = tTel('sourceLabels.era', { name });
+      } else if (item.source === 'tech') {
+        const name = tProg.has(`techs.${item.sourceId}.name`)
+          ? tProg(`techs.${item.sourceId}.name`)
+          : item.sourceId;
+        label = tTel('sourceLabels.tech', { name });
+      } else if (item.source === 'devotion') {
+        const name = tProg.has(`devotions.${item.sourceId}.name`)
+          ? tProg(`devotions.${item.sourceId}.name`)
+          : item.sourceId;
+        label = tTel('sourceLabels.devotion', { name });
+      } else if (item.source === 'divine_power') {
+        const name = tProg.has(`divinePowers.${item.sourceId}.name`)
+          ? tProg(`divinePowers.${item.sourceId}.name`)
+          : item.sourceId;
+        label = tTel('sourceLabels.divine_power', { name });
+      }
+
+      if (item.operation === 'mul') {
+        const pct = Math.round((item.value - 1) * 100);
+        const isNeg = pct < 0;
+        return {
+          label,
+          value: item.source === 'server_config' ? `${item.value}×` : `${pct >= 0 ? '+' : ''}${pct}%`,
+          tone: toneForSource(item.source, isNeg),
+        };
+      }
+
+      const rounded = Math.round(item.value * 100) / 100;
+      const isNeg = rounded < 0;
+      return {
+        label,
+        value: `${rounded >= 0 ? '+' : ''}${rounded}`,
+        tone: toneForSource(item.source, isNeg),
+      };
+    };
+
+    const bd = snapshot.economyBreakdowns;
     return {
+      wood: bd.ratesPerHour.wood.breakdown.map(formatItem),
+      stone: bd.ratesPerHour.stone.breakdown.map(formatItem),
+      grain: bd.ratesPerHour.grain.breakdown.map(formatItem),
+      gold: bd.ratesPerHour.gold.breakdown.map(formatItem),
+      faith: bd.ratesPerHour.faith.breakdown.map(formatItem),
+      workers: bd.maxWorkers.breakdown.map(formatItem),
+      joy: bd.joy.breakdown.map(formatItem),
+      baseRates: {
+        wood: Math.round(bd.ratesPerHour.wood.base),
+        stone: Math.round(bd.ratesPerHour.stone.base),
+        grain: Math.round(bd.ratesPerHour.grain.base),
+        gold: Math.round(bd.ratesPerHour.gold.base),
+      },
+    };
+  }, [snapshot.economyBreakdowns, tGods, tProg, tRealms, tTel]);
+
+  const amphLevel =
+    snapshot.buildings.find((b) => b.type === 'AMPHITHEATER')?.level ?? 0;
+  const joyBonusPct = Math.round((snapshot.constraints.joy.multiplier - 1) * 100);
+
+  const economyTelemetry = useMemo(
+    () => ({
       godName,
-      godBonuses,
-      baseRates,
+      baseRates: formatModifierRows.baseRates,
       faithRatePerHour: Math.round(snapshot.constraints.faith.ratePerHour),
-      joyBonusPct,
       joySummary:
         amphLevel > 0
           ? tShell('joyAmphitheater', { level: amphLevel })
           : joyBonusPct < 0
           ? tShell('joyNeedsAmphitheater')
           : tShell('joyStable'),
-    };
-  }, [godDef, godName, liveResources.faith, snapshot, tShell]);
+    }),
+    [
+      amphLevel,
+      formatModifierRows.baseRates,
+      godName,
+      joyBonusPct,
+      snapshot.constraints.faith.ratePerHour,
+      tShell,
+    ]
+  );
+
+  const activePowerBadges = useMemo(
+    () =>
+      snapshot.activeDivinePowers.map((power) => {
+        const remSec = Math.max(
+          0,
+          Math.round((new Date(power.expiresAt).getTime() - nowMs) / 1000)
+        );
+        return {
+          id: power.id,
+          label: tProg(`divinePowers.${power.powerId}.name`),
+          remainingText: fmtRemaining(remSec),
+          summary: tProg(`divinePowers.${power.powerId}.effect`),
+        };
+      }),
+    [nowMs, snapshot.activeDivinePowers, tProg]
+  );
+
+  const topBarLabels = useMemo(
+    () => ({
+      resources: {
+        wood: tRes('wood'),
+        stone: tRes('stone'),
+        grain: tRes('grain'),
+        gold: tRes('gold'),
+      },
+      flavors: {
+        wood: tTel('flavors.wood'),
+        stone: tTel('flavors.stone'),
+        grain: tTel('flavors.grain'),
+        gold: tTel('flavors.gold'),
+        workers: tTel('flavors.workers'),
+        joy: tTel('flavors.joy'),
+        faith: tTel('flavors.faith'),
+      },
+      workers: tConstraints('workers'),
+      joy: tConstraints('joy'),
+      faith: tConstraints('faith'),
+      stored: tTel('stored'),
+      basePerHour: tTel('baseRate'),
+      netPerHour: tTel('netRate'),
+      fullRate: tTel('fullHalted'),
+      fullShort: tTel('full'),
+      fillIn: tTel('timeToFull'),
+      vaultFull: tTel('vaultFull'),
+      halted: tTel('halted'),
+      godBonus: (name: string) => tTel('godBonus', { god: name }),
+      civicJoy: tTel('civicJoy'),
+      assigned: tTel('assigned'),
+      workforceCap: tTel('workforceCap'),
+      available: tTel('availableIdle'),
+      utilization: tTel('utilization'),
+      status: tTel('status'),
+      prosperous: tTel('prosperous'),
+      unrest: tTel('unrest'),
+      outputMod: tTel('outputModifier'),
+      balance: tTel('balance'),
+      needsAmphitheater: tTel('needsAmphitheater'),
+      civicStable: tTel('civicStable'),
+      patronDeity: tTel('patron'),
+      currentPool: tTel('stored'),
+      generationPerHour: tTel('favorRate'),
+      maxed: tTel('maxed'),
+      maxIn: tTel('timeToMax'),
+    }),
+    [tConstraints, tRes, tTel]
+  );
 
   // Build PolisNodeData list for Astrolabe & Crest
   const polisNodes = useMemo<PolisNodeData[]>(() => {
@@ -137,39 +337,67 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       ? 'idle'
       : 'stable';
 
-    return allPolises.map((p) => ({
-      id: p.id,
-      name: p.name,
-      realm: tRealms(p.realm),
-      coords: `(${p.q}, ${p.r})`,
-      godName,
-      capital: p.isCapital,
-      status: p.id === snapshot.id ? activeStatus : 'stable',
-      artSrc: getBuildingArtPath('AGORA'),
-    }));
-  }, [allPolises, godName, liveResources, snapshot.id, snapshot.queue.length, snapshot.storageCapacity, tRealms]);
+    return allPolises.map((p) => {
+      const pEra = p.id === snapshot.id ? snapshot.era : (p.era ?? 1);
+      const roman = ERA_ROMAN[pEra];
+      return {
+        id: p.id,
+        name: p.name,
+        realm: tRealms(p.realm),
+        coords: `(${p.q}, ${p.r})`,
+        godName,
+        capital: p.isCapital,
+        eraRoman: roman,
+        eraLabel: tShell('eraShort', { roman }),
+        status: p.id === snapshot.id ? activeStatus : 'stable',
+        artSrc: getBuildingArtPath('AGORA'),
+      };
+    });
+  }, [
+    allPolises,
+    godName,
+    liveResources,
+    snapshot.era,
+    snapshot.id,
+    snapshot.queue.length,
+    snapshot.storageCapacity,
+    tRealms,
+    tShell,
+  ]);
 
   const activePolisNode =
     polisNodes.find((p) => p.id === snapshot.id) ?? polisNodes[0];
 
   const navItems: NavRailItem<NavSectionId>[] = [
     { id: 'build', label: tNav('buildings'), icon: 'build', count: snapshot.queue.length },
+    {
+      id: 'research',
+      label: tNav('research'),
+      icon: 'research',
+      count: snapshot.researchQueue.length,
+    },
     { id: 'military', label: tNav('military'), icon: 'military' },
     { id: 'map', label: tNav('map'), icon: 'map' },
+    { id: 'market', label: tNav('market'), icon: 'market' },
     { id: 'alliance', label: tNav('alliance'), icon: 'alliance' },
     { id: 'forum', label: tNav('forum'), icon: 'forum' },
   ];
 
   const handleNavChange = (id: NavSectionId) => {
-    if (id === 'build' || id === 'polis') {
+    if (id === 'build') {
       router.push('/game/buildings');
       return;
     }
+    if (id === 'research') {
+      router.push('/game/research');
+      return;
+    }
     const labels: Record<NavSectionId, string> = {
-      polis: tNav('polis'),
       build: tNav('buildings'),
+      research: tNav('research'),
       military: tNav('militaryFull'),
       map: tNav('map'),
+      market: tNav('market'),
       alliance: tNav('alliance'),
       forum: tNav('forum'),
     };
@@ -191,20 +419,45 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       };
     });
 
+    const researchItems = snapshot.researchQueue.map((item) => {
+      const startMs = new Date(item.startedAt).getTime();
+      const endMs = new Date(item.completesAt).getTime();
+      const isScience = item.track === 'science';
+      const nameKey = isScience
+        ? `techs.${item.targetId}.name`
+        : `devotions.${item.targetId}.name`;
+      const name = tProg.has(nameKey) ? tProg(nameKey) : item.targetId;
+      return {
+        id: item.id,
+        label: `${name} · ${tBld('lvlShort')} ${item.targetLevel}`,
+        meta: isScience ? tShell('scienceTrack') : tShell('devotionTrack'),
+        badge: isScience ? tShell('scienceTrack') : tShell('devotionTrack'),
+        totalSec: Math.max(1, Math.round((endMs - startMs) / 1000)),
+        remainingSec: Math.max(0, Math.round((endMs - nowMs) / 1000)),
+        artSrc: getBuildingArtPath(isScience ? 'ACADEMY' : 'TEMPLE'),
+        cancelable: !busyAction,
+      };
+    });
+
     return [
       { kind: 'build', title: tShell('queues.build'), tone: 'gold', items: buildItems },
-      { kind: 'research', title: tShell('queues.research'), tone: 'lapis', items: [] },
+      {
+        kind: 'research',
+        title: tShell('queues.research'),
+        tone: 'lapis',
+        items: researchItems,
+      },
       { kind: 'troops', title: tShell('queues.troops'), tone: 'ochre', items: [] },
       { kind: 'fleets', title: tShell('queues.fleets'), tone: 'pewter', items: [] },
     ];
-  }, [busyAction, nowMs, snapshot.name, snapshot.queue, tBld, tShell]);
+  }, [busyAction, nowMs, snapshot.name, snapshot.queue, snapshot.researchQueue, tBld, tProg, tShell]);
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:grid lg:grid-cols-[228px_minmax(0,1fr)] bg-[var(--ds-canvas)] text-[var(--ds-ink)]">
-      {/* Left Command Column: Player Portrait + Ambrosía + Polis Crest + Nav + World Clock & Utility */}
+      {/* Left Command Column */}
       <NavRail
         items={navItems}
-        activeId="build"
+        activeId={activeNavId}
         onChange={handleNavChange}
         clockText={clockText}
         truceLabel={nightTruceEnabled ? tShell('truceActive') : tShell('truceOpen')}
@@ -229,6 +482,11 @@ export function GameShell({ children }: { children: React.ReactNode }) {
               fullWidth
               activePolis={activePolisNode}
               allPolises={polisNodes}
+              ariaLabel={tShell('switchPolisAria', {
+                name: activePolisNode.name,
+                count: polisNodes.length,
+              })}
+              countLabel={tShell('polisCount', { count: polisNodes.length })}
               onClick={() => setRadialOpen(true)}
             />
           ) : null
@@ -260,9 +518,8 @@ export function GameShell({ children }: { children: React.ReactNode }) {
         }
       />
 
-      {/* Right Workspace Column: Sticky Economy Bar + Scrollable Stage + Persistent Queue Dock */}
+      {/* Right Workspace Column */}
       <div className="flex flex-col flex-1 min-w-0 lg:min-h-0">
-        {/* Top Economy Header */}
         <header className="ds-surface-rail border-b border-[var(--ds-border-hairline)] px-3 py-2 shrink-0">
           <TopEconomyBar
             amounts={{
@@ -286,33 +543,64 @@ export function GameShell({ children }: { children: React.ReactNode }) {
             constraints={{
               workersUsed: snapshot.constraints.workers.used,
               workersMax: snapshot.constraints.workers.max,
-              joyBonusPct: economyTelemetry.joyBonusPct,
+              joyBonusPct,
               faithCurrent: liveResources.faith,
               faithMax: snapshot.storageCapacity.faith,
             }}
             preview={hoverPreview}
             popups={resourcePopups}
             telemetryMeta={economyTelemetry}
+            eraBadge={{
+              roman: eraRoman,
+              label: `${tShell('eraShort', { roman: eraRoman })} · ${eraName}`,
+              canAscend: snapshot.canAscendEra,
+              ascendHint: tShell('eraReadyBadge'),
+              onClick: () => router.push('/game/buildings?ascend=1'),
+            }}
+            activePowers={activePowerBadges}
+            breakdowns={{
+              wood: formatModifierRows.wood,
+              stone: formatModifierRows.stone,
+              grain: formatModifierRows.grain,
+              gold: formatModifierRows.gold,
+              faith: formatModifierRows.faith,
+              workers: formatModifierRows.workers,
+              joy: formatModifierRows.joy,
+            }}
+            labels={topBarLabels}
           />
         </header>
 
-        {/* Scrollable Stage */}
         <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 flex flex-col">
           {children}
         </main>
 
-        {/* Living 4-Channel Queue Dock */}
         <footer className="shrink-0">
           <QueueDock
             channels={queueChannels}
+            labels={{
+              close: tShell('queueDock.close'),
+              cancelRefund: tShell('queueDock.cancelRefund'),
+              idleSuffix: tShell('queueDock.idle'),
+              progressAriaPrefix: tShell('queueDock.progressOf'),
+            }}
             onCancel={(kind, entryId) => {
               if (kind === 'build') {
                 void cancelQueueItem(entryId);
+              } else if (kind === 'research') {
+                const entry = snapshot.researchQueue.find((r) => r.id === entryId);
+                if (entry?.track === 'science') {
+                  void cancelScience(entryId);
+                } else if (entry?.track === 'devotion') {
+                  void cancelDevotion(entryId);
+                }
               }
             }}
             onJumpIdle={(kind) => {
               if (kind === 'build') {
                 router.push('/game/buildings');
+              } else if (kind === 'research') {
+                router.push('/game/research');
               } else {
                 pushToast(tShell('queueChannelSoon'), 'info');
               }
@@ -321,7 +609,6 @@ export function GameShell({ children }: { children: React.ReactNode }) {
         </footer>
       </div>
 
-      {/* Animated Astrolabe Polis Switcher */}
       <RadialPolisMenu
         open={radialOpen}
         polises={polisNodes}
@@ -332,7 +619,6 @@ export function GameShell({ children }: { children: React.ReactNode }) {
         onClose={() => setRadialOpen(false)}
       />
 
-      {/* Calm Gilded Toast */}
       {feedbackToast && (
         <div
           key={feedbackToast.id}

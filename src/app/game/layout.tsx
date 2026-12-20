@@ -69,6 +69,7 @@ export default async function GameLayout({
         name: p.name,
         isCapital: p.isCapital,
         realm: p.realm,
+        era: p.era,
         q: p.q,
         r: p.r,
       }))}
