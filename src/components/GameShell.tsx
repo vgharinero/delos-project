@@ -91,9 +91,12 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   const tCommon = useTranslations('common');
   const tShell = useTranslations('shell');
   const tProg = useTranslations('progression');
+  const tMil = useTranslations('military');
 
   const {
     snapshot,
+    military,
+    expeditions,
     allPolises,
     liveResources,
     resourcePopups,
@@ -110,6 +113,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
     cancelQueueItem,
     cancelScience,
     cancelDevotion,
+    cancelMilitaryQueue,
   } = usePolis();
 
   const [radialOpen, setRadialOpen] = useState(false);
@@ -117,6 +121,10 @@ export function GameShell({ children }: { children: React.ReactNode }) {
 
   const activeNavId: NavSectionId = pathname.startsWith('/game/research')
     ? 'research'
+    : pathname.startsWith('/game/military')
+    ? 'military'
+    : pathname.startsWith('/game/map')
+    ? 'map'
     : 'build';
 
   // Tab shortcut opens Astrolabe polis switcher
@@ -368,6 +376,21 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   const activePolisNode =
     polisNodes.find((p) => p.id === snapshot.id) ?? polisNodes[0];
 
+  const activeExpeditionsCount = useMemo(
+    () =>
+      expeditions.filter(
+        (e) =>
+          e.status === 'OUTBOUND' ||
+          e.status === 'RETURNING' ||
+          e.status === 'RECALLED'
+      ).length,
+    [expeditions]
+  );
+
+  const militaryNavCount =
+    (military?.queue.length ?? snapshot.unitQueueSummary.activeCount) +
+    activeExpeditionsCount;
+
   const navItems: NavRailItem<NavSectionId>[] = [
     { id: 'build', label: tNav('buildings'), icon: 'build', count: snapshot.queue.length },
     {
@@ -376,7 +399,12 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       icon: 'research',
       count: snapshot.researchQueue.length,
     },
-    { id: 'military', label: tNav('military'), icon: 'military' },
+    {
+      id: 'military',
+      label: tNav('military'),
+      icon: 'military',
+      count: militaryNavCount,
+    },
     { id: 'map', label: tNav('map'), icon: 'map' },
     { id: 'market', label: tNav('market'), icon: 'market' },
     { id: 'alliance', label: tNav('alliance'), icon: 'alliance' },
@@ -390,6 +418,14 @@ export function GameShell({ children }: { children: React.ReactNode }) {
     }
     if (id === 'research') {
       router.push('/game/research');
+      return;
+    }
+    if (id === 'military') {
+      router.push('/game/military');
+      return;
+    }
+    if (id === 'map') {
+      router.push('/game/map');
       return;
     }
     const labels: Record<NavSectionId, string> = {
@@ -439,6 +475,78 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       };
     });
 
+    const armyItems = [];
+    const fleetQueueItems = [];
+    if (military?.queue) {
+      for (const qItem of military.queue) {
+        const startMs = new Date(qItem.startedAt).getTime();
+        const endMs = new Date(qItem.completesAt).getTime();
+        const isDefense = qItem.queueKind === 'defense';
+        const nameKey = isDefense
+          ? `defenses.${qItem.entityId}.name`
+          : `units.${qItem.entityId}.name`;
+        const name = tMil.has(nameKey) ? tMil(nameKey) : qItem.entityId;
+        const isShip = qItem.buildingId === 'SHIPYARD';
+        const entry = {
+          id: qItem.id,
+          label: `${qItem.remainingCount}× ${name}`,
+          meta: `${qItem.completedCount}/${qItem.quantity} · ${snapshot.name}`,
+          badge: isDefense
+            ? tMil('tabs.defenses')
+            : isShip
+            ? tMil('tabs.shipyard')
+            : tShell('armyQueueUnit'),
+          totalSec: Math.max(1, Math.round((endMs - startMs) / 1000)),
+          remainingSec: Math.max(0, Math.round((endMs - nowMs) / 1000)),
+          artSrc: getBuildingArtPath(
+            (qItem.buildingId as Parameters<typeof getBuildingArtPath>[0]) ||
+              'BARRACKS'
+          ),
+          cancelable: !busyAction,
+        };
+        if (isShip) {
+          fleetQueueItems.push(entry);
+        } else {
+          armyItems.push(entry);
+        }
+      }
+    }
+
+    const activeExpEntries = expeditions
+      .filter(
+        (e) =>
+          e.status === 'OUTBOUND' ||
+          e.status === 'RETURNING' ||
+          e.status === 'RECALLED'
+      )
+      .map((e) => {
+        const startMs = new Date(e.departedAt).getTime();
+        const targetTimeIso =
+          e.status === 'OUTBOUND' ? e.arrivesAt : e.returnAt ?? e.arrivesAt;
+        const endMs = new Date(targetTimeIso).getTime();
+        const statusLabel =
+          e.status === 'OUTBOUND'
+            ? tShell('expeditionOutbound')
+            : e.status === 'RETURNING'
+            ? tShell('expeditionReturning')
+            : tShell('expeditionRecalled');
+        const missionLabel =
+          e.missionType === 'EXPLORE_RUINS'
+            ? tMil('movements.missionExplore')
+            : tMil('movements.missionAttack');
+        return {
+          id: `exp:${e.id}`,
+          label: `${missionLabel} · ${statusLabel}`,
+          meta: `${tRealms(e.targetRealm)} (${e.targetQ}, ${e.targetR})`,
+          badge: e.isNaval ? tMil('movements.navalTag') : tMil('movements.landTag'),
+          totalSec: Math.max(1, Math.round((endMs - startMs) / 1000)),
+          remainingSec: Math.max(0, Math.round((endMs - nowMs) / 1000)),
+          artSrc: getBuildingArtPath(e.isNaval ? 'SHIPYARD' : 'BARRACKS'),
+          cancelable: false,
+        };
+      })
+      .sort((a, b) => a.remainingSec - b.remainingSec);
+
     return [
       { kind: 'build', title: tShell('queues.build'), tone: 'gold', items: buildItems },
       {
@@ -447,10 +555,28 @@ export function GameShell({ children }: { children: React.ReactNode }) {
         tone: 'lapis',
         items: researchItems,
       },
-      { kind: 'troops', title: tShell('queues.troops'), tone: 'ochre', items: [] },
-      { kind: 'fleets', title: tShell('queues.fleets'), tone: 'pewter', items: [] },
+      { kind: 'troops', title: tShell('queues.troops'), tone: 'ochre', items: armyItems },
+      {
+        kind: 'fleets',
+        title: tShell('queues.fleets'),
+        tone: 'pewter',
+        items: [...activeExpEntries, ...fleetQueueItems],
+      },
     ];
-  }, [busyAction, nowMs, snapshot.name, snapshot.queue, snapshot.researchQueue, tBld, tProg, tShell]);
+  }, [
+    busyAction,
+    expeditions,
+    military,
+    nowMs,
+    snapshot.name,
+    snapshot.queue,
+    snapshot.researchQueue,
+    tBld,
+    tMil,
+    tProg,
+    tRealms,
+    tShell,
+  ]);
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:grid lg:grid-cols-[228px_minmax(0,1fr)] bg-[var(--ds-canvas)] text-[var(--ds-ink)]">
@@ -557,6 +683,12 @@ export function GameShell({ children }: { children: React.ReactNode }) {
               ascendHint: tShell('eraReadyBadge'),
               onClick: () => router.push('/game/buildings?ascend=1'),
             }}
+            relicsBadge={{
+              label: tShell('relicsLabel'),
+              count: military?.relics ?? snapshot.relics,
+              tooltip: tShell('relicsTooltip'),
+              onClick: () => router.push('/game/military?tab=barracks'),
+            }}
             activePowers={activePowerBadges}
             breakdowns={{
               wood: formatModifierRows.wood,
@@ -594,6 +726,10 @@ export function GameShell({ children }: { children: React.ReactNode }) {
                 } else if (entry?.track === 'devotion') {
                   void cancelDevotion(entryId);
                 }
+              } else if (kind === 'troops' || kind === 'fleets') {
+                if (!entryId.startsWith('exp:')) {
+                  void cancelMilitaryQueue(entryId);
+                }
               }
             }}
             onJumpIdle={(kind) => {
@@ -601,8 +737,10 @@ export function GameShell({ children }: { children: React.ReactNode }) {
                 router.push('/game/buildings');
               } else if (kind === 'research') {
                 router.push('/game/research');
-              } else {
-                pushToast(tShell('queueChannelSoon'), 'info');
+              } else if (kind === 'troops') {
+                router.push('/game/military?tab=barracks');
+              } else if (kind === 'fleets') {
+                router.push('/game/military?tab=shipyard');
               }
             }}
           />

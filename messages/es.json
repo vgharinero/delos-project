@@ -449,6 +449,67 @@
       "mycenaean_vault": "Cámara Micénica",
       "minoan_palace": "Palacio Minoico en Ruinas",
       "bronze_citadel": "Ciudadela de Bronce"
+    },
+    "realmSwitcherAria": "Cambiar reino",
+    "refresh": "Actualizar",
+    "filters": {
+      "label": "Capas del Mapa",
+      "islands": "Islas",
+      "pois": "POIs",
+      "polises": "Polis",
+      "expeditions": "Expediciones"
+    },
+    "coordLabel": "Coordenada Canónica",
+    "islandLabel": "Isla {id}",
+    "islandSize": "{count} hexes",
+    "openSea": "Mar Abierto (00)",
+    "hoverPrompt": "Pasa el cursor o pulsa cualquier hex para ver coordenadas",
+    "actions": {
+      "attackPve": "Atacar PvE",
+      "exploreRuins": "Explorar Ruinas",
+      "centerHere": "Centrar Vista",
+      "closeDrawer": "Cerrar Inspector",
+      "viewMilitary": "Abrir Ejército y Flota"
+    },
+    "respawningLabel": "Regenerando",
+    "respawningIn": "Se regenera en {time}",
+    "availableNow": "Encuentro Activo",
+    "expeditionsLegend": {
+      "land": "Marcha Terrestre",
+      "naval": "Travesía Naval"
+    },
+    "expeditionDrawer": {
+      "title": "Movimientos Activos Cercanos",
+      "landMarch": "Marcha Terrestre",
+      "navalVoyage": "Travesía Naval",
+      "outbound": "Ida",
+      "returning": "Regreso",
+      "recalled": "Retirada",
+      "eta": "Llegada en {time}"
+    },
+    "combatModifiers": {
+      "title": "Modificadores de Bioma",
+      "PLAINS": "Ataque caballería +15% · Terreno abierto de flanqueo",
+      "FOREST": "Defensa distancia +22%, ataque +10% · Caballería −18% · Defensor +8%",
+      "MOUNTAIN": "Paso Termópilas: Defensa infantería +35% · Defensor +15%, Atacante −10% · Caballería −18%, Asedio −15%",
+      "BEACH": "Desembarco anfibio: Atacante −15% · Defensor +5% · Defensas costeras +15%",
+      "SACRED_GROVE": "Aura mítica: Ataque y defensa míticos +22% · Defensor +5%",
+      "COASTAL_SEA": "Ataque birremes +20% · Defensas costeras +20%",
+      "DEEP_SEA": "Ataque trirremes +25% · Defensas costeras −10%"
+    },
+    "drawer": {
+      "eyebrow": "Inspector de Hex",
+      "buildableShort": "Colonizable",
+      "unbuildableShort": "Intransitable",
+      "distanceShort": "{count} hexes",
+      "ownerYou": "Tu Polis",
+      "ownerRival": "Polis Rival",
+      "capitalBadge": "Capital",
+      "colonyBadge": "Colonia",
+      "noEntity": "Hex sin ocupar. Selecciona un encuentro PvE para enviar una expedición.",
+      "shrineHint": "Los Santuarios Sagrados se disputan en campañas de Alianza.",
+      "bastionHint": "Los Bastiones de Reino son fortalezas centrales disputadas por alianzas.",
+      "pveReady": "Despacha tropas directamente desde tu polis activa ({polis})."
     }
   },
   "admin": {
@@ -491,7 +552,17 @@
       "research": "Saber y Fe",
       "troops": "Ejército",
       "fleets": "Flota"
-    }
+    },
+    "relicsLabel": "Reliquias",
+    "relicsTooltip": "Reliquias míticas obtenidas 100% jugando (PvE, santuarios y titanes). Usadas para Héroes y ritos sagrados — jamás comprables.",
+    "expeditionOutbound": "En marcha",
+    "expeditionReturning": "Regresando",
+    "expeditionRecalled": "Retirada",
+    "armyQueueUnit": "Reclutamiento",
+    "doctrineUpdated": "Doctrina defensiva actualizada: {doctrine}",
+    "unitQueueCompleted": "Reclutamiento completado: {name}",
+    "expeditionCompleted": "Expedición regresó a {polis}",
+    "dispatchAction": "Expedición"
   },
   "toasts": {
     "queued": "{building} (Niv. {level}) en cola",
@@ -947,6 +1018,468 @@
       "devotionCompleted": "¡Devoción {name} alcanzó el Niv. {level}!",
       "powerCast": "¡{name} invocado en {polis}!",
       "powerExpired": "{name} ha expirado."
+    }
+  },
+  "military": {
+    "eyebrow": "Consejo de Guerra",
+    "title": "Ejército, Defensa y Flota",
+    "subtitle": "Recluta falanges mortales, bestias míticas y trirremes. Sigue marchas vivas e inspecciona reportes deterministas.",
+    "openMapCta": "Abrir Mapa",
+    "summary": {
+      "workersUsed": "Trabajadores Ejército",
+      "grainUpkeep": "Consumo Grano",
+      "cargoCap": "Carga de Flota",
+      "activeMovements": "Movimientos Activos",
+      "perHour": "{value}/h"
+    },
+    "tabs": {
+      "barracks": "Cuartel",
+      "mythic": "Templo Mítico",
+      "shipyard": "Astillero",
+      "defenses": "Muralla y Defensas",
+      "movements": "Movimientos Activos",
+      "simulator": "Simulador"
+    },
+    "sections": {
+      "humanUnits": "Tropas Mortales y Asedio",
+      "heroes": "Héroes (Anti-Míticos)",
+      "majorMythic": "Bestias de Dios Mayor",
+      "minorMythic": "Bestias de Dioses Menores",
+      "navalFleet": "Naves de Guerra, Transporte y Exploración",
+      "fixedDefenses": "Fortificaciones Fijas de la Polis",
+      "activeQueue": "Cola de Reclutamiento Activa",
+      "recentReports": "Reportes de Batalla Recientes"
+    },
+    "families": {
+      "human": "Humano",
+      "hero": "Héroe",
+      "mythic": "Mítico",
+      "naval": "Naval"
+    },
+    "roles": {
+      "infantry": "Infantería",
+      "ranged": "Distancia",
+      "cavalry": "Caballería",
+      "siege": "Asedio",
+      "hero": "Héroe",
+      "mythic": "Mítico",
+      "scout": "Explorador",
+      "transport": "Transporte",
+      "warship": "Guerra",
+      "colony": "Colono"
+    },
+    "stats": {
+      "attack": "ATQ",
+      "defense": "DEF",
+      "hp": "PV",
+      "speed": "VEL",
+      "cargo": "Carga",
+      "slots": "Plazas",
+      "weight": "Peso",
+      "upkeep": "Mant.",
+      "workers": "Trab.",
+      "owned": "En polis",
+      "rebuildRatio": "{pct}% Reconstruible",
+      "coastal": "Costera",
+      "inland": "Tierra",
+      "antiNaval": "vs Flota {mult}×",
+      "antiLand": "vs Tierra {mult}×",
+      "unitTime": "{time} / unidad",
+      "totalTime": "Total {time}"
+    },
+    "actions": {
+      "recruit": "Reclutar",
+      "buildDefense": "Fortificar",
+      "quantityLabel": "Cant.",
+      "cancelRefund": "Cancelar (80% reembolso)",
+      "recall": "Retirar",
+      "viewReport": "Ver Reporte",
+      "openReports": "Reportes de Batalla",
+      "simulate": "Ejecutar Simulación",
+      "simulating": "Simulando...",
+      "resetSim": "Reiniciar",
+      "copyShareLink": "Copiar Enlace",
+      "copiedShareLink": "¡Enlace copiado!",
+      "copyEmbed": "Copiar Embed",
+      "copiedEmbed": "¡Embed copiado!",
+      "close": "Cerrar",
+      "dispatch": "Despachar Expedición",
+      "dispatching": "Despachando...",
+      "max": "Máx",
+      "clear": "Limpiar"
+    },
+    "prereqs": {
+      "era": "Era {era}",
+      "building": "{name} Niv. {level}",
+      "tech": "Ciencia: {name} Niv. {level}",
+      "devotion": "Devoción: {name} Niv. {level}",
+      "majorGod": "Dios Mayor: {name}",
+      "minorGod": "Dios Menor: {name}",
+      "locked": "Bloqueado",
+      "unlocked": "Listo"
+    },
+    "queue": {
+      "empty": "No hay unidades ni fortificaciones en entrenamiento.",
+      "progress": "{done} / {total} completadas",
+      "remaining": "{count} restantes",
+      "refundHint": "Cancelar reembolsa el 80% de las unidades restantes."
+    },
+    "toasts": {
+      "recruited": "En cola: {qty}× {name}",
+      "canceled": "Canceladas {count} restantes (80% reembolsado)",
+      "recalled": "Expedición retirada — regresando a casa.",
+      "dispatched": "¡Expedición despachada!"
+    },
+    "doctrineSelector": {
+      "eyebrow": "Postura de la Polis",
+      "title": "Doctrina Táctica Defensiva",
+      "subtitle": "Postura secreta aplicada cuando atacan esta polis. Oculta a enemigos sin alto espionaje.",
+      "activeBadge": "Activa",
+      "saving": "Guardando...",
+      "strongVs": "Fuerte vs",
+      "weakVs": "Débil vs"
+    },
+    "doctrines": {
+      "PHALANX": {
+        "name": "Falange",
+        "short": "Falange",
+        "desc": "Escudos de bronce entrelazados refuerzan la infantería frontal y sostienen pasos estrechos.",
+        "strongAgainst": "Flanqueo, Incursión Rápida",
+        "weakAgainst": "Lluvia de Flechas, Asalto Mítico"
+      },
+      "FLANK_CHARGE": {
+        "name": "Flanqueo",
+        "short": "Flanqueo",
+        "desc": "Cargas veloces de caballería rompen arqueros y máquinas de asedio en retaguardia.",
+        "strongAgainst": "Lluvia de Flechas",
+        "weakAgainst": "Falange"
+      },
+      "ARROW_VOLLEY": {
+        "name": "Lluvia de Flechas",
+        "short": "Flechas",
+        "desc": "Descargas masivas a distancia desgastan formaciones densas en las rondas iniciales.",
+        "strongAgainst": "Falange",
+        "weakAgainst": "Flanqueo, Incursión Rápida"
+      },
+      "MYTHIC_ASSAULT": {
+        "name": "Asalto Mítico",
+        "short": "Mítico",
+        "desc": "Canaliza aura sagrada y bestias temibles para quebrar líneas mortales.",
+        "strongAgainst": "Falange, Incursión Rápida",
+        "weakAgainst": "Falange con Héroes"
+      },
+      "SWIFT_RAID": {
+        "name": "Incursión Rápida",
+        "short": "Incursión",
+        "desc": "Golpe y retirada para maximizar saqueo (+28% botín) reduciendo bajas.",
+        "strongAgainst": "Lluvia de Flechas",
+        "weakAgainst": "Falange"
+      }
+    },
+    "units": {
+      "MILITIA": {
+        "name": "Milicia",
+        "desc": "Ciudadanos lanceros aptos para las primeras escaramuzas de la isla."
+      },
+      "HOPLITE": {
+        "name": "Hoplita",
+        "desc": "Infantería pesada de escudo. Frena la caballería y sostiene la falange."
+      },
+      "ARCHER": {
+        "name": "Arquero",
+        "desc": "Tiradores disciplinados que hostigan a la infantería pesada a distancia."
+      },
+      "HIPPEIS": {
+        "name": "Hippeis",
+        "desc": "Caballería aristocrática experta en flanquear tropas a distancia."
+      },
+      "BATTERING_RAM": {
+        "name": "Ariete",
+        "desc": "Máquina de asedio de madera diseñada para derribar murallas y defensas."
+      },
+      "CATAPULT": {
+        "name": "Catapulta",
+        "desc": "Artillería pesada de torsión que castiga fortificaciones desde lejos."
+      },
+      "CHAMPION": {
+        "name": "Campeón",
+        "desc": "Héroe mortal armado con reliquias. Contrarresta bestias míticas."
+      },
+      "ORACLE_CAPTAIN": {
+        "name": "Capitán del Oráculo",
+        "desc": "Comandante visionario con gran capacidad de carga y aura heroica."
+      },
+      "DEMIGOD": {
+        "name": "Semidiós",
+        "desc": "Avatar semidivino capaz de abatir monstruos y campeones enemigos."
+      },
+      "THUNDER_LION": {
+        "name": "León del Trueno",
+        "desc": "Bestia coronada de relámpagos sagrada de Zeus."
+      },
+      "KRAKEN_SPAWN": {
+        "name": "Engendro del Kraken",
+        "desc": "Horror abisal que sirve a Poseidón en mar abierto."
+      },
+      "CERBERUS": {
+        "name": "Cerbero",
+        "desc": "Sabueso tricéfalo de Hades de formidable resistencia."
+      },
+      "GOLDEN_GRIFFIN": {
+        "name": "Grifo Dorado",
+        "desc": "Veloz guardián alado consagrado a Hera."
+      },
+      "SACRED_BOAR": {
+        "name": "Jabalí Sagrado",
+        "desc": "Coloso incansable favorecido por Deméter."
+      },
+      "HEARTH_GUARDIAN": {
+        "name": "Guardián del Hogar",
+        "desc": "Centinela pétreo inquebrantable bendecido por Hestia."
+      },
+      "MINOTAUR": {
+        "name": "Minotauro",
+        "desc": "Feroz bestia astada invocada al servicio de Atenea."
+      },
+      "CENTAUR": {
+        "name": "Centauro",
+        "desc": "Arquero-jinete veloz devoto de Hermes."
+      },
+      "CYCLOPS": {
+        "name": "Cíclope",
+        "desc": "Gigante tuerto que arroja peñascos al servicio de Ares."
+      },
+      "SATYR": {
+        "name": "Sátiro",
+        "desc": "Acechador ágil de los bosques alineado con Perséfone."
+      },
+      "SPHINX": {
+        "name": "Esfinge",
+        "desc": "Guardiana solar de los enigmas de Apolo."
+      },
+      "HYDRA": {
+        "name": "Hidra",
+        "desc": "Bestia pantanosa de múltiples cabezas consagrada a Dioniso."
+      },
+      "SIREN": {
+        "name": "Sirena",
+        "desc": "Depredadora naval encantadora al servicio de Afrodita."
+      },
+      "CHIMERA": {
+        "name": "Quimera",
+        "desc": "Horror ígneo que responde a la caza de Artemisa."
+      },
+      "BRONZE_COLOSSUS": {
+        "name": "Coloso de Bronce",
+        "desc": "Autómata colosal forjado en las fraguas de Hefesto."
+      },
+      "EMPUSA": {
+        "name": "Empusa",
+        "desc": "Espíritu espectral invocado bajo Hécate."
+      },
+      "PHOENIX": {
+        "name": "Fénix",
+        "desc": "Ave solar del renacer que surca los cielos para Helios."
+      },
+      "WINGED_PEGASUS": {
+        "name": "Pegaso Alado",
+        "desc": "Corcel divino veloz heraldo de la victoria de Niké."
+      },
+      "SCOUT_SHIP": {
+        "name": "Barco Explorador",
+        "desc": "Galera ágil concebida para velocidad y reconocimiento naval."
+      },
+      "TRANSPORT_GALLEY": {
+        "name": "Galera de Transporte",
+        "desc": "Transporta 10 de peso terrestre y gran botín entre islas."
+      },
+      "BIREME": {
+        "name": "Birreme",
+        "desc": "Nave ligera de doble remo sobresaliente en aguas costeras."
+      },
+      "TRIREME": {
+        "name": "Trirreme",
+        "desc": "Formidable nave de línea que domina el mar abierto."
+      },
+      "FIRE_SHIP": {
+        "name": "Barco de Fuego",
+        "desc": "Nave pesada armada con fuego griego contra escuadras enemigas."
+      },
+      "COLONY_SHIP": {
+        "name": "Barco Colono",
+        "desc": "Gran navío equipado para fundar nuevas polis costeras."
+      }
+    },
+    "defenses": {
+      "WATCHTOWER": {
+        "name": "Torre de Vigía",
+        "desc": "Torre elevada de piedra que hostiga a los asaltantes."
+      },
+      "BALLISTA": {
+        "name": "Balista",
+        "desc": "Lanzavirotes montado eficaz contra infantería y caballería."
+      },
+      "COASTAL_BATTERY": {
+        "name": "Batería Costera",
+        "desc": "Catapulta de costa contra desembarcos y flotas."
+      },
+      "GREEK_FIRE_SIPHON": {
+        "name": "Sifón de Fuego Griego",
+        "desc": "Proyector de bronce devastador contra flotas y asedio."
+      }
+    },
+    "movements": {
+      "empty": "No hay expediciones activas en marcha ni en el mar.",
+      "emptyHint": "Abre el mapa del Archipiélago para lanzar expediciones contra encuentros PvE.",
+      "noReports": "Aún no hay reportes de batalla registrados.",
+      "missionAttack": "Asalto PvE",
+      "missionExplore": "Explorar Ruinas",
+      "navalTag": "Naval",
+      "landTag": "Tierra",
+      "status": {
+        "OUTBOUND": "En marcha",
+        "RETURNING": "Regresando",
+        "RECALLED": "Retirada",
+        "COMPLETED": "Completada"
+      },
+      "etaLabel": "Llega en",
+      "returnLabel": "Regresa en",
+      "targetLabel": "Destino",
+      "doctrineLabel": "Doctrina",
+      "unitsSent": "Fuerzas",
+      "cargoLabel": "Botín",
+      "grainSpent": "Grano usado: {amount}",
+      "winner": {
+        "attacker": "Victoria",
+        "defender": "Derrota",
+        "draw": "Empate"
+      }
+    },
+    "simulator": {
+      "disclaimerTitle": "Proyección Solo Aproximada",
+      "disclaimerBody": "Las doctrinas enemigas, poderes divinos ocultos y la semilla PRNG del servidor pueden alterar el resultado real. El combate final siempre se resuelve en el servidor.",
+      "attackerTitle": "Fuerza Atacante",
+      "defenderTitle": "Fuerza Defensora",
+      "terrainLabel": "Bioma del Terreno",
+      "doctrineLabel": "Doctrina Táctica",
+      "wallLabel": "Nivel de Muralla",
+      "navalToggle": "Batalla Naval entre Islas",
+      "navalDesc": "Ejecuta la Fase 1 naval antes del desembarco anfibio.",
+      "unitsLabel": "Unidades",
+      "defensesLabel": "Defensas Fijas",
+      "resultTitle": "Resultado Proyectado",
+      "navalRounds": "Rondas Navales",
+      "landRounds": "Rondas Terrestres",
+      "attackerLosses": "Bajas Atacante",
+      "defenderLosses": "Bajas Defensor",
+      "rebuiltLabel": "Defensas Reconstruidas Est.",
+      "gloryLabel": "Gloria Est.",
+      "sunkWarning": "Galeras de transporte hundidas en Fase 1 — ninguna tropa desembarcó.",
+      "noResultYet": "Configura las fuerzas y pulsa Ejecutar Simulación para previsualizar el choque."
+    },
+    "dispatchModal": {
+      "eyebrow": "Órdenes de Expedición",
+      "title": "Despachar Expedición",
+      "missionLabel": "Tipo de Misión",
+      "attackPve": "Atacar PvE",
+      "exploreRuins": "Explorar Ruinas",
+      "destinationLabel": "Destino",
+      "routeLand": "Misma Isla · Marcha Terrestre",
+      "routeNaval": "Otra Isla · Travesía Naval (Requiere Transportes)",
+      "routeCrossRealm": "Otro Reino · Travesía Naval (Requiere Rito)",
+      "doctrineLabel": "Doctrina Táctica Secreta",
+      "doctrineHint": "Oculta en el mapa. Solo se revela tras la batalla o con alto espionaje.",
+      "unitsTitle": "Seleccionar Guarnición Propia",
+      "noOwnedUnits": "No hay unidades estacionadas en esta polis. Recluta tropas en el Cuartel o Astillero primero.",
+      "transportPreview": "Capacidad de Transporte",
+      "slotsUsed": "{used} / {total} plazas",
+      "cargoCap": "Carga: {cap}",
+      "slowestSpeed": "Velocidad mín.: {speed}",
+      "selectedCount": "{count} unidades seleccionadas",
+      "transportMissingWarning": "Las travesías entre islas requieren Galeras de Transporte para todas las tropas terrestres.",
+      "emptyWarning": "Selecciona al menos una unidad para despachar.",
+      "landShipWarning": "Los barcos solos no pueden marchar por tierra sin tropas terrestres.",
+      "confirmCta": "Lanzar Expedición",
+      "originLabel": "Polis de Origen"
+    },
+    "reportModal": {
+      "eyebrow": "Crónica Determinista de Batalla",
+      "title": "Reporte de Combate",
+      "victory": "Victoria del Atacante",
+      "defeat": "Victoria del Defensor",
+      "draw": "Empate",
+      "terrainLabel": "Bioma",
+      "coordLabel": "Ubicación",
+      "gloryLabel": "Gloria",
+      "dateLabel": "Resuelto",
+      "doctrinesTitle": "Doctrinas Tácticas Reveladas",
+      "attackerDoctrine": "Doctrina Atacante",
+      "defenderDoctrine": "Doctrina Defensora",
+      "phaseNaval": "Fase 1 · Choque Naval",
+      "phaseLand": "Fase 2 · Batalla Terrestre",
+      "phaseLoot": "Fase 3 · Saqueo y Despojos",
+      "phaseSkipped": "Omitida",
+      "noNavalCombat": "Marcha terrestre en la misma isla — sin choque naval.",
+      "sunkenTransportsTitle": "Transportes Hundidos Antes de Desembarcar",
+      "sunkenTransportsBody": "Los escoltas atacantes fueron destruidos en el mar. Todas las galeras se hundieron y ninguna tropa llegó a la costa.",
+      "wallBonus": "Bono de Muralla: +{pct}%",
+      "roundHeader": "Ronda",
+      "atkPower": "Poder Atq.",
+      "defPower": "Poder Def.",
+      "atkLoss": "Bajas Atq.",
+      "defLoss": "Bajas Def.",
+      "remaining": "Rest.",
+      "rebuiltTitle": "Defensas Fijas Reconstruidas",
+      "rebuiltEmpty": "No se destruyeron ni reconstruyeron fortificaciones.",
+      "lossesLabel": "Bajas",
+      "survivorsLabel": "Supervivientes",
+      "cargoUsed": "Botín cargado: {used} / {cap}",
+      "shareLabel": "Enlace Compartible y Embed de Foro",
+      "ruinsTitle": "Resultado en Ruinas Antiguas",
+      "ruinsOutcomes": {
+        "treasure": "Tesoro Oculto Descubierto",
+        "relic": "Reliquia Mítica Recuperada",
+        "mercenaries": "Mercenarios Unidos a tus Filas",
+        "clue": "Pista Ancestral del Oráculo",
+        "ambush": "Emboscada de Guardianes"
+      },
+      "loading": "Cargando crónica de batalla...",
+      "notFound": "Reporte no disponible o acceso denegado."
+    },
+    "errors": {
+      "INVALID_ENTITY": "Unidad o defensa desconocida.",
+      "INVALID_QUANTITY": "La cantidad debe estar entre 1 y 500.",
+      "ERA_REQUIREMENT_NOT_MET": "Tu polis aún no ha alcanzado la Era requerida.",
+      "BUILDING_REQUIREMENT_NOT_MET": "Nivel de edificio requerido aún sin construir.",
+      "TECH_REQUIREMENT_NOT_MET": "Tecnología de Academia requerida sin investigar.",
+      "DEVOTION_REQUIREMENT_NOT_MET": "Devoción del Templo requerida sin alcanzar.",
+      "MAJOR_GOD_MISMATCH": "Esta unidad mítica sirve a otro Dios Mayor.",
+      "MINOR_GOD_NOT_OWNED": "Debes elegir al Dios Menor requerido primero.",
+      "INSUFFICIENT_RESOURCES": "Madera, mármol, grano o dracmas insuficientes.",
+      "INSUFFICIENT_FAITH": "Fe insuficiente en esta polis.",
+      "INSUFFICIENT_RELICS": "Reliquias insuficientes.",
+      "INSUFFICIENT_GRAIN": "Grano insuficiente para combustible de viaje.",
+      "EMPTY_ARMY": "Selecciona al menos una unidad para despachar.",
+      "INSUFFICIENT_UNITS": "No hay suficientes unidades estacionadas en esta polis.",
+      "NAVAL_TRANSPORT_REQUIRED": "Las travesías entre islas requieren barcos.",
+      "INSUFFICIENT_TRANSPORT_CAPACITY": "No hay suficientes plazas de Galera de Transporte para tus tropas terrestres.",
+      "REALM_CROSSING_LOCKED": "Viajar entre reinos requiere la devoción Rito de Cruce de Reinos.",
+      "INVALID_MISSION_COMPOSITION": "Los barcos no pueden marchar por tierra sin tropas terrestres.",
+      "POI_RESPAWNING": "Este encuentro está regenerándose actualmente.",
+      "POI_NOT_FOUND": "Encuentro destino no encontrado.",
+      "INVALID_TARGET": "Objetivo inválido para este tipo de misión.",
+      "TARGET_REQUIRED": "Se requiere un encuentro destino válido.",
+      "CANNOT_RECALL": "Solo se pueden retirar expediciones en marcha (ida).",
+      "EXPEDITION_NOT_FOUND": "Expedición no encontrada.",
+      "QUEUE_ITEM_NOT_FOUND": "Orden ya completada o eliminada.",
+      "NO_PATH_FOUND": "No existe una ruta válida hasta ese destino.",
+      "ORIGIN_NOT_FOUND": "Coordenadas de origen inválidas.",
+      "TARGET_NOT_FOUND": "Coordenadas de destino inválidas.",
+      "INVALID_DOCTRINE": "Doctrina táctica inválida.",
+      "POLIS_NOT_FOUND": "Polis no encontrada.",
+      "REPORT_NOT_FOUND": "Reporte no encontrado.",
+      "FORBIDDEN": "Acceso denegado a este reporte.",
+      "GENERIC": "No se pudo completar la acción militar."
     }
   }
 }

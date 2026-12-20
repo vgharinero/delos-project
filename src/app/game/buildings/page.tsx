@@ -3,10 +3,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowRight, ArrowUp, Clock, Crown, Lock, X } from 'lucide-react';
-import type { BuildingType, EraNumber } from '@/db/schema';
+import { ArrowRight, ArrowUp, Clock, Crown, Lock, Shield, X } from 'lucide-react';
+import type { BuildingType, DoctrineId, EraNumber } from '@/db/schema';
 import { EraAscensionModal } from '@/components/EraAscensionModal';
 import { getBuildingArtPath, RESOURCE_ART } from '@/lib/game/art';
+import { DOCTRINE_IDS } from '@/lib/game/registries';
 import {
   BUILDINGS,
   GODS,
@@ -121,6 +122,7 @@ export default function BuildingsPage() {
   const tCommon = useTranslations('common');
   const tGods = useTranslations('gods');
   const tProg = useTranslations('progression');
+  const tMil = useTranslations('military');
 
   const {
     snapshot,
@@ -133,6 +135,7 @@ export default function BuildingsPage() {
     setHoverPreview,
     upgradeBuilding,
     cancelQueueItem,
+    setDefensiveDoctrine,
   } = usePolis();
 
   const [stageTab, setStageTab] = useState<StageTab>('edificios');
@@ -322,6 +325,77 @@ export default function BuildingsPage() {
                   : tProg('eraBanner.viewEra')}
               </span>
             </Button>
+          </Surface>
+
+          {/* Defensive Doctrine Selector */}
+          <Surface
+            tier="frame"
+            elevation="surface"
+            className="p-3.5 sm:p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-[2px] border border-[var(--ds-border-frame)] bg-[var(--ds-recessed)] flex items-center justify-center shrink-0">
+                  <Shield className="w-4 h-4 text-[var(--ds-gold-bright)]" />
+                </div>
+                <div className="min-w-0">
+                  <div className="ds-eyebrow text-[var(--ds-gold)]">
+                    {tMil('doctrineSelector.eyebrow')}
+                  </div>
+                  <div className="ds-title text-lg text-[var(--ds-ink)] leading-tight">
+                    {tMil('doctrineSelector.title')}
+                  </div>
+                  <p className="text-[11px] text-[var(--ds-ink-subtle)] leading-snug mt-0.5">
+                    {tMil('doctrineSelector.subtitle')}
+                  </p>
+                </div>
+              </div>
+              <Badge tone="gold">
+                {tMil(`doctrines.${snapshot.defensiveDoctrine}.name`)}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {DOCTRINE_IDS.map((docId: DoctrineId) => {
+                const isActive = snapshot.defensiveDoctrine === docId;
+                return (
+                  <button
+                    key={docId}
+                    type="button"
+                    disabled={busyAction || isActive}
+                    onClick={() => void setDefensiveDoctrine(docId)}
+                    className={`min-h-[44px] text-left p-2.5 rounded-[2px] border transition-colors flex flex-col justify-between gap-1.5 ${
+                      isActive
+                        ? 'border-[var(--ds-border-gilded)] bg-[var(--ds-elevated)] cursor-default'
+                        : 'border-[var(--ds-border-hairline)] bg-[var(--ds-recessed)] hover:border-[var(--ds-border-gilded)]/70 hover:bg-[var(--ds-surface)] cursor-pointer'
+                    } disabled:opacity-80`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span
+                        className={`text-xs font-semibold truncate ${
+                          isActive
+                            ? 'text-[var(--ds-gold-bright)]'
+                            : 'text-[var(--ds-ink)]'
+                        }`}
+                      >
+                        {tMil(`doctrines.${docId}.name`)}
+                      </span>
+                      {isActive && (
+                        <Badge tone="olive" dot>
+                          {tMil('doctrineSelector.activeBadge')}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-[var(--ds-ink-subtle)] leading-snug">
+                      <span className="text-[var(--ds-olive-soft)]">
+                        {tMil('doctrineSelector.strongVs')}:
+                      </span>{' '}
+                      {tMil(`doctrines.${docId}.strongAgainst`)}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
           </Surface>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch">

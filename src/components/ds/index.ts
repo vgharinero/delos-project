@@ -32,6 +32,7 @@ export {
   type EconomyDeltaPopup,
   type EconomyEraBadge,
   type EconomyPreview,
+  type EconomyRelicsBadge,
   type EconomyTelemetryMeta,
   type TopEconomyActivePower,
   type TopEconomyBarLabels,

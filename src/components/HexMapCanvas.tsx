@@ -12,6 +12,7 @@ import {
   type HexTile,
   type TerrainType,
 } from '@/lib/game/map-generator';
+import type { MapExpeditionView, MapIslandView } from './military-types';
 
 export type MapPolisItem = {
   id: string;
@@ -38,6 +39,14 @@ export type MapPoiItem = {
   rewardGrain: number;
   rewardGold: number;
   rewardAmbrosia: number;
+  respawnsAt?: string | null;
+};
+
+export type MapLayerFilters = {
+  islands: boolean;
+  pois: boolean;
+  polises: boolean;
+  expeditions: boolean;
 };
 
 type HexMapCanvasProps = {
@@ -45,17 +54,41 @@ type HexMapCanvasProps = {
   realm: RealmType;
   polises?: MapPolisItem[];
   pois?: MapPoiItem[];
+  islands?: MapIslandView[];
+  expeditions?: MapExpeditionView[];
+  filters?: MapLayerFilters;
   selectedCoord?: { q: number; r: number } | null;
   focusCoord?: { q: number; r: number } | null;
   zoom?: number;
   onZoomChange?: (zoom: number) => void;
   onSelectTile?: (tile: HexTile) => void;
+  onHoverTile?: (tile: HexTile | null) => void;
   previewOnly?: boolean;
   className?: string;
 };
 
 const BASE_HEX_RADIUS = 30;
 const SQRT3 = Math.sqrt(3);
+
+// Restrained Classical Mineral Palette (Zero Neon)
+const MINERAL_COLORS = {
+  gold: '#C6A156',
+  goldBright: '#E3C888',
+  alabaster: '#E6DFCE',
+  ochre: '#C28E48',
+  terracotta: '#B55358',
+  lapis: '#5E8EB0',
+  lapisSoft: '#8FB8D4',
+  pewter: '#9AA5B6',
+  obsidian: '#111620',
+};
+
+const DEFAULT_FILTERS: MapLayerFilters = {
+  islands: true,
+  pois: true,
+  polises: true,
+  expeditions: true,
+};
 
 function getTerrainColor(terrain: TerrainType, realm: RealmType): string {
   const p = REALMS[realm].palette;
@@ -101,23 +134,67 @@ function drawHexPath(
   ctx.closePath();
 }
 
+function interpolateExpeditionPoint(
+  exp: MapExpeditionView,
+  nowMs: number,
+  radius: number
+): { x: number; y: number; pathPts: Array<{ x: number; y: number }> } | null {
+  if (!exp.path || exp.path.length === 0) return null;
+
+  const pathPts = exp.path.map((pt) => {
+    const { col, row } = axialToOffset(pt.q, pt.r);
+    return tileCenter(col, row, radius);
+  });
+
+  if (pathPts.length === 1) {
+    return { x: pathPts[0].x, y: pathPts[0].y, pathPts };
+  }
+
+  const startMs = new Date(exp.departedAt).getTime();
+  const endMs =
+    exp.status === 'OUTBOUND'
+      ? new Date(exp.arrivesAt).getTime()
+      : new Date(exp.returnAt ?? exp.arrivesAt).getTime();
+
+  const spanMs = Math.max(1000, endMs - startMs);
+  const progress = Math.min(1, Math.max(0, (nowMs - startMs) / spanMs));
+
+  const scaled = progress * (pathPts.length - 1);
+  const idx = Math.min(pathPts.length - 2, Math.floor(scaled));
+  const frac = scaled - idx;
+  const a = pathPts[idx];
+  const b = pathPts[idx + 1];
+
+  return {
+    x: a.x + (b.x - a.x) * frac,
+    y: a.y + (b.y - a.y) * frac,
+    pathPts,
+  };
+}
+
 export function HexMapCanvas({
   seed,
   realm,
   polises = [],
   pois = [],
+  islands = [],
+  expeditions = [],
+  filters = DEFAULT_FILTERS,
   selectedCoord = null,
   focusCoord = null,
   zoom = 1,
   onZoomChange,
   onSelectTile,
+  onHoverTile,
   previewOnly = false,
   className = '',
 }: HexMapCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const [size, setSize] = useState({ width: 800, height: 520 });
+  const [animNowMs, setAnimNowMs] = useState<number>(() => Date.now());
   const [panOverride, setPanOverride] = useState<{
     key: string;
     x: number;
@@ -163,17 +240,31 @@ export function HexMapCanvas({
 
   const grid = useMemo(() => generateRealmGrid(seed, realm), [seed, realm]);
 
-  const polisByKey = useMemo(() => {
-    const map = new Map<string, MapPolisItem>();
-    for (const p of polises) map.set(hexKey(p.q, p.r), p);
-    return map;
-  }, [polises]);
+  const hasActiveExpeditions = !previewOnly && filters.expeditions && expeditions.length > 0;
 
-  const poiByKey = useMemo(() => {
-    const map = new Map<string, MapPoiItem>();
-    for (const p of pois) map.set(hexKey(p.q, p.r), p);
-    return map;
-  }, [pois]);
+  // Smooth animation loop only when live expeditions are visible
+  useEffect(() => {
+    if (!hasActiveExpeditions) return;
+    let mounted = true;
+    let lastTick = 0;
+
+    const tick = (ts: number) => {
+      if (!mounted) return;
+      if (ts - lastTick >= 80) {
+        lastTick = ts;
+        setAnimNowMs(Date.now());
+      }
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+    rafRef.current = window.requestAnimationFrame(tick);
+
+    return () => {
+      mounted = false;
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, [hasActiveExpeditions]);
 
   // Measure container cleanly
   useEffect(() => {
@@ -190,8 +281,6 @@ export function HexMapCanvas({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-
-
 
   // Render Canvas
   useEffect(() => {
@@ -212,7 +301,10 @@ export function HexMapCanvas({
     ctx.fillRect(0, 0, size.width, size.height);
 
     const effectiveZoom = previewOnly
-      ? Math.min(size.width / (MAP_COLS * SQRT3 * BASE_HEX_RADIUS * 1.06), size.height / (MAP_ROWS * BASE_HEX_RADIUS * 1.56))
+      ? Math.min(
+          size.width / (MAP_COLS * SQRT3 * BASE_HEX_RADIUS * 1.06),
+          size.height / (MAP_ROWS * BASE_HEX_RADIUS * 1.56)
+        )
       : zoom;
     const radius = BASE_HEX_RADIUS * effectiveZoom;
 
@@ -234,7 +326,7 @@ export function HexMapCanvas({
 
       // Subtle terrain landmarks
       if (tile.terrain === 'MOUNTAIN' && radius > 14) {
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillStyle = 'rgba(230, 223, 206, 0.22)';
         ctx.beginPath();
         ctx.moveTo(x, y - radius * 0.42);
         ctx.lineTo(x + radius * 0.34, y + radius * 0.25);
@@ -248,7 +340,7 @@ export function HexMapCanvas({
         ctx.arc(x + radius * 0.16, y + radius * 0.1, radius * 0.14, 0, Math.PI * 2);
         ctx.fill();
       } else if (tile.terrain === 'SACRED_GROVE' && radius > 14) {
-        ctx.strokeStyle = 'rgba(255, 250, 220, 0.6)';
+        ctx.strokeStyle = 'rgba(227, 200, 136, 0.55)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(x, y, radius * 0.28, 0, Math.PI * 2);
@@ -256,113 +348,229 @@ export function HexMapCanvas({
       }
     }
 
-    // Draw PvE POIs
     if (!previewOnly) {
-      for (const poi of pois) {
-        const { col, row } = axialToOffset(poi.q, poi.r);
-        const { x, y } = tileCenter(col, row, radius);
-
+      // Subtle classical Island Name + ID Labels
+      if (filters.islands && islands.length > 0 && radius >= 18) {
         ctx.save();
-        if (poi.type === 'MONSTER_LAIR') {
-          // Red/orange danger triangle
-          ctx.fillStyle = '#ef4444';
-          ctx.strokeStyle = '#0d1117';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(x, y - radius * 0.42);
-          ctx.lineTo(x + radius * 0.38, y + radius * 0.32);
-          ctx.lineTo(x - radius * 0.38, y + radius * 0.32);
-          ctx.closePath();
-          ctx.fill();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const island of islands) {
+          const { col, row } = axialToOffset(island.centroid.q, island.centroid.r);
+          const { x, y } = tileCenter(col, row, radius);
+          const label = `${island.name}`;
+          const sub = `#${island.id}`;
+          const fontSize = Math.max(11, Math.min(15, Math.round(radius * 0.44)));
+
+          ctx.font = `600 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+          ctx.fillStyle = 'rgba(17, 22, 32, 0.78)';
+          ctx.fillText(label, x + 1, y + 1);
+          ctx.fillStyle = 'rgba(230, 223, 206, 0.78)';
+          ctx.fillText(label, x, y);
+
+          if (radius >= 24) {
+            ctx.font = `600 9px "Manrope", sans-serif`;
+            ctx.fillStyle = 'rgba(17, 22, 32, 0.78)';
+            ctx.fillText(sub, x + 1, y + fontSize * 0.85 + 1);
+            ctx.fillStyle = 'rgba(227, 200, 136, 0.72)';
+            ctx.fillText(sub, x, y + fontSize * 0.85);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Draw PvE POIs (classic restrained mineral markers)
+      if (filters.pois) {
+        for (const poi of pois) {
+          const { col, row } = axialToOffset(poi.q, poi.r);
+          const { x, y } = tileCenter(col, row, radius);
+          const isRespawning = Boolean(
+            poi.respawnsAt && new Date(poi.respawnsAt).getTime() > animNowMs
+          );
+
+          ctx.save();
+          ctx.globalAlpha = isRespawning ? 0.38 : 1;
+          if (poi.type === 'MONSTER_LAIR') {
+            // Terracotta triangle
+            ctx.fillStyle = MINERAL_COLORS.terracotta;
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, y - radius * 0.4);
+            ctx.lineTo(x + radius * 0.36, y + radius * 0.3);
+            ctx.lineTo(x - radius * 0.36, y + radius * 0.3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else if (poi.type === 'BARBARIAN_CAMP') {
+            // Ochre square shield
+            const s = radius * 0.52;
+            ctx.fillStyle = MINERAL_COLORS.ochre;
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 2;
+            ctx.fillRect(x - s / 2, y - s / 2, s, s);
+            ctx.strokeRect(x - s / 2, y - s / 2, s, s);
+          } else if (poi.type === 'SACRED_SHRINE') {
+            // Lapis diamond
+            ctx.fillStyle = MINERAL_COLORS.lapis;
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x, y - radius * 0.4);
+            ctx.lineTo(x + radius * 0.34, y);
+            ctx.lineTo(x, y + radius * 0.4);
+            ctx.lineTo(x - radius * 0.34, y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else if (poi.type === 'REALM_BASTION') {
+            // Antique gold bastion hex
+            drawHexPath(ctx, x, y, radius * 0.42);
+            ctx.fillStyle = MINERAL_COLORS.gold;
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            // Ancient Ruins warm alabaster-gold disc
+            ctx.fillStyle = MINERAL_COLORS.goldBright;
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 0.31, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      // Draw Polises
+      if (filters.polises) {
+        for (const polis of polises) {
+          const { col, row } = axialToOffset(polis.q, polis.r);
+          const { x, y } = tileCenter(col, row, radius);
+
+          ctx.save();
+          drawHexPath(ctx, x, y, radius - 1.8);
+          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = polis.isOwn
+            ? MINERAL_COLORS.goldBright
+            : MINERAL_COLORS.terracotta;
           ctx.stroke();
-        } else if (poi.type === 'BARBARIAN_CAMP') {
-          // Amber square shield
-          const s = radius * 0.56;
-          ctx.fillStyle = '#f97316';
-          ctx.strokeStyle = '#0d1117';
-          ctx.lineWidth = 2;
-          ctx.fillRect(x - s / 2, y - s / 2, s, s);
-          ctx.strokeRect(x - s / 2, y - s / 2, s, s);
-        } else if (poi.type === 'SACRED_SHRINE') {
-          // Sky diamond
-          ctx.fillStyle = '#38bdf8';
-          ctx.strokeStyle = '#0d1117';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(x, y - radius * 0.42);
-          ctx.lineTo(x + radius * 0.36, y);
-          ctx.lineTo(x, y + radius * 0.42);
-          ctx.lineTo(x - radius * 0.36, y);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        } else if (poi.type === 'REALM_BASTION') {
-          // Gilded bastion hexagon emblem
-          drawHexPath(ctx, x, y, radius * 0.44);
-          ctx.fillStyle = '#d4a843';
-          ctx.strokeStyle = '#0d1117';
-          ctx.lineWidth = 2;
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          // Ancient Ruins gold circle
-          ctx.fillStyle = '#eab308';
-          ctx.strokeStyle = '#0d1117';
+
+          // City emblem
+          ctx.fillStyle = polis.isOwn
+            ? MINERAL_COLORS.gold
+            : MINERAL_COLORS.terracotta;
+          ctx.strokeStyle = MINERAL_COLORS.obsidian;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(x, y, radius * 0.34, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
+
+          if (radius >= 20) {
+            ctx.font = '600 11px "Manrope", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = MINERAL_COLORS.obsidian;
+            ctx.fillText(polis.name, x + 1, y + radius * 0.45 + 1);
+            ctx.fillStyle = polis.isOwn
+              ? MINERAL_COLORS.alabaster
+              : '#D9868B';
+            ctx.fillText(polis.name, x, y + radius * 0.45);
+          }
+          ctx.restore();
         }
-        ctx.restore();
       }
 
-      // Draw Polises
-      for (const polis of polises) {
-        const { col, row } = axialToOffset(polis.q, polis.r);
-        const { x, y } = tileCenter(col, row, radius);
+      // Draw Live Interpolated Expeditions (land march vs naval voyage)
+      if (filters.expeditions && expeditions.length > 0) {
+        for (const exp of expeditions) {
+          const pos = interpolateExpeditionPoint(exp, animNowMs, radius);
+          if (!pos) continue;
 
-        ctx.save();
-        drawHexPath(ctx, x, y, radius - 1.8);
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = polis.isOwn ? '#facc15' : '#fb7185';
-        ctx.stroke();
+          ctx.save();
+          // Subtle dashed route line
+          if (pos.pathPts.length >= 2) {
+            ctx.beginPath();
+            ctx.setLineDash([4, 4]);
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = exp.isNaval
+              ? 'rgba(143, 184, 212, 0.7)'
+              : 'rgba(227, 200, 136, 0.75)';
+            ctx.moveTo(pos.pathPts[0].x, pos.pathPts[0].y);
+            for (let i = 1; i < pos.pathPts.length; i++) {
+              ctx.lineTo(pos.pathPts[i].x, pos.pathPts[i].y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
 
-        // City emblem
-        ctx.fillStyle = polis.isOwn ? '#facc15' : '#fb7185';
-        ctx.strokeStyle = '#0d1117';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(x, y, radius * 0.36, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+          const { x, y } = pos;
+          if (exp.isNaval) {
+            // Naval ship sail & hull silhouette (alabaster / lapis)
+            const s = Math.max(6, radius * 0.28);
+            ctx.fillStyle = MINERAL_COLORS.alabaster;
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(x, y - s * 1.15);
+            ctx.lineTo(x + s * 0.9, y + s * 0.2);
+            ctx.lineTo(x - s * 0.15, y + s * 0.2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
 
-        if (radius >= 20) {
-          ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.fillStyle = '#0d1117';
-          ctx.fillText(polis.name, x + 1, y + radius * 0.45 + 1);
-          ctx.fillStyle = polis.isOwn ? '#fef08a' : '#fecdd3';
-          ctx.fillText(polis.name, x, y + radius * 0.45);
+            ctx.fillStyle = MINERAL_COLORS.lapisSoft;
+            ctx.beginPath();
+            ctx.moveTo(x - s, y + s * 0.3);
+            ctx.lineTo(x + s, y + s * 0.3);
+            ctx.lineTo(x + s * 0.65, y + s * 0.85);
+            ctx.lineTo(x - s * 0.65, y + s * 0.85);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            // Land march diamond shield (antique gold)
+            const s = Math.max(6, radius * 0.27);
+            ctx.fillStyle = MINERAL_COLORS.goldBright;
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(x, y - s);
+            ctx.lineTo(x + s * 0.85, y);
+            ctx.lineTo(x, y + s);
+            ctx.lineTo(x - s * 0.85, y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
         }
-        ctx.restore();
       }
 
-      // Selected Hex Highlight
+      // Selected Hex Highlight (warm alabaster ring)
       if (selectedCoord) {
         const { col, row } = axialToOffset(selectedCoord.q, selectedCoord.r);
         const { x, y } = tileCenter(col, row, radius);
         drawHexPath(ctx, x, y, radius - 1);
-        ctx.lineWidth = 3.2;
-        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.8;
+        ctx.strokeStyle = MINERAL_COLORS.alabaster;
         ctx.stroke();
       }
     }
 
     ctx.restore();
   }, [
+    animNowMs,
+    expeditions,
+    filters.expeditions,
+    filters.islands,
+    filters.pois,
+    filters.polises,
     grid,
+    islands,
     pan,
     pois,
     polises,
@@ -374,9 +582,9 @@ export function HexMapCanvas({
     zoom,
   ]);
 
-  const pickTileAtClientPos = useCallback(
-    (clientX: number, clientY: number) => {
-      if (previewOnly || !onSelectTile || !canvasRef.current) return;
+  const findTileAtClientPos = useCallback(
+    (clientX: number, clientY: number): HexTile | null => {
+      if (previewOnly || !canvasRef.current) return null;
       const rect = canvasRef.current.getBoundingClientRect();
       const px = clientX - rect.left - pan.x;
       const py = clientY - rect.top - pan.y;
@@ -394,11 +602,9 @@ export function HexMapCanvas({
         }
       }
 
-      if (closest) {
-        onSelectTile(closest);
-      }
+      return closest;
     },
-    [grid, onSelectTile, pan.x, pan.y, previewOnly, zoom]
+    [grid, pan.x, pan.y, previewOnly, zoom]
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -415,7 +621,13 @@ export function HexMapCanvas({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!dragRef.current.active || previewOnly) return;
+    if (previewOnly) return;
+    if (!dragRef.current.active) {
+      if (onHoverTile) {
+        onHoverTile(findTileAtClientPos(e.clientX, e.clientY));
+      }
+      return;
+    }
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
     if (Math.hypot(dx, dy) > 5) {
@@ -432,8 +644,9 @@ export function HexMapCanvas({
     if (!dragRef.current.active || previewOnly) return;
     const wasTap = !dragRef.current.moved;
     dragRef.current.active = false;
-    if (wasTap) {
-      pickTileAtClientPos(e.clientX, e.clientY);
+    if (wasTap && onSelectTile) {
+      const tile = findTileAtClientPos(e.clientX, e.clientY);
+      if (tile) onSelectTile(tile);
     }
   };
 
@@ -445,9 +658,8 @@ export function HexMapCanvas({
     onZoomChange(next);
   };
 
-  // Expose unused lookup helpers cleanly by attaching title tooltip data attributes if needed
-  void polisByKey;
-  void poiByKey;
+  // Prevent unused import lint warnings when hexKey is used in future lookups
+  void hexKey;
 
   return (
     <div
@@ -459,6 +671,7 @@ export function HexMapCanvas({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onPointerLeave={() => onHoverTile?.(null)}
         onPointerCancel={() => {
           dragRef.current.active = false;
         }}
