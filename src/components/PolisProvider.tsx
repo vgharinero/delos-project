@@ -29,6 +29,7 @@ import type { PlayerRankingSummary } from '@/lib/game/server-state';
 import type { EconomyDeltaPopup, EconomyPreview } from '@/components/ds';
 import type {
   CombatReportView,
+  ExpeditionCargoInput,
   ExpeditionMissionType,
   ExpeditionView,
   MilitaryStateView,
@@ -109,7 +110,13 @@ type PolisContextValue = {
     missionType: ExpeditionMissionType;
     doctrine: DoctrineId;
     units: Record<string, number>;
-    targetPoiId: string;
+    targetPoiId?: string;
+    targetPolisId?: string;
+    targetExpeditionId?: string;
+    targetRealm?: RealmType;
+    targetQ?: number;
+    targetR?: number;
+    cargo?: ExpeditionCargoInput;
   }) => Promise<{ ok: boolean; errorCode?: string; errorMessage?: string }>;
   recallExpedition: (expeditionId: string) => Promise<boolean>;
 };
@@ -1063,7 +1070,13 @@ export function PolisProvider({
       missionType: ExpeditionMissionType;
       doctrine: DoctrineId;
       units: Record<string, number>;
-      targetPoiId: string;
+      targetPoiId?: string;
+      targetPolisId?: string;
+      targetExpeditionId?: string;
+      targetRealm?: RealmType;
+      targetQ?: number;
+      targetR?: number;
+      cargo?: ExpeditionCargoInput;
     }): Promise<{ ok: boolean; errorCode?: string; errorMessage?: string }> => {
       if (busyAction) return { ok: false };
       setBusyAction(true);

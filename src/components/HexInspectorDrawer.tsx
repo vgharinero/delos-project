@@ -6,11 +6,17 @@ import {
   Anchor,
   Compass,
   Crosshair,
+  Eye,
+  Flag,
   Footprints,
+  Lock,
   MapPin,
+  Package,
+  Radar,
   Shield,
   Sparkles,
   Swords,
+  Truck,
   X,
 } from 'lucide-react';
 import type { RealmType } from '@/db/schema';
@@ -22,11 +28,14 @@ import {
 } from '@/lib/game/map-generator';
 import { Badge, Button, ResourceIcon, Surface } from '@/components/ds';
 import type {
+  ColonizationSummaryView,
+  ColonizationTier,
   ExpeditionMissionType,
   MapExpeditionView,
   MapIslandView,
   MapPoiView,
   MapPolisView,
+  OracleMovementView,
 } from './military-types';
 
 function fmtDuration(sec: number): string {
@@ -48,22 +57,34 @@ export function HexInspectorDrawer({
   polis,
   poi,
   nearbyExpeditions,
+  oracleMovements = [],
+  colonizationSummary = null,
+  colonizationTier = 'same_island',
   nowMs,
   onCenterHere,
   onDispatch,
+  onDispatchPolis,
+  onDispatchColonize,
+  onDispatchIntercept,
 }: {
   open: boolean;
   onClose: () => void;
   tile: HexTile | null;
   realm: RealmType;
-  originPolis: { name: string; realm: RealmType; q: number; r: number };
+  originPolis: { id: string; name: string; realm: RealmType; q: number; r: number };
   island: MapIslandView | null;
   polis: MapPolisView | null;
   poi: MapPoiView | null;
   nearbyExpeditions: MapExpeditionView[];
+  oracleMovements?: OracleMovementView[];
+  colonizationSummary?: ColonizationSummaryView | null;
+  colonizationTier?: ColonizationTier;
   nowMs: number;
   onCenterHere: (coord: { q: number; r: number }) => void;
   onDispatch: (mission: ExpeditionMissionType, poi: MapPoiView) => void;
+  onDispatchPolis?: (mission: ExpeditionMissionType, targetPolis: MapPolisView) => void;
+  onDispatchColonize?: (targetTile: HexTile, tier: ColonizationTier) => void;
+  onDispatchIntercept?: (movement: OracleMovementView) => void;
 }) {
   const tMap = useTranslations('map');
   const tMil = useTranslations('military');
@@ -113,6 +134,18 @@ export function HexInspectorDrawer({
         poi.type === 'ANCIENT_RUINS')
   );
   const canExploreRuins = poi?.type === 'ANCIENT_RUINS';
+
+  const isActiveOwnPolis = Boolean(polis && polis.id === originPolis.id);
+  const isOtherOwnPolis = Boolean(polis && polis.isOwn && polis.id !== originPolis.id);
+  const isEnemyPolis = Boolean(polis && !polis.isOwn);
+
+  const isEmptyBuildable = !polis && !poi && tile.buildable;
+  const capReached = Boolean(
+    colonizationSummary && !colonizationSummary.canColonizeMore
+  );
+  const realmCrossingLocked =
+    colonizationTier === 'cross_realm' &&
+    Boolean(colonizationSummary && !colonizationSummary.hasRealmCrossingRite);
 
   return (
     <div className="fixed inset-y-0 right-0 z-[100] w-full sm:w-[380px] max-w-full flex flex-col ds-reveal-up pointer-events-auto">
@@ -196,28 +229,41 @@ export function HexInspectorDrawer({
             </div>
           </Surface>
 
-          {/* POLIS Entity Details */}
+          {/* POLIS Entity Details & PvP / Fleet-Save Actions */}
           {polis && (
-            <Surface tier="frame" elevation="surface" className="p-3.5 space-y-2.5">
+            <Surface tier="frame" elevation="surface" className="p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Badge tone={polis.isOwn ? 'gold' : 'terracotta'} dot>
-                  {polis.isOwn
-                    ? tMap('drawer.ownerYou')
-                    : tMap('drawer.ownerRival')}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone={polis.isOwn ? 'gold' : 'terracotta'} dot>
+                    {polis.isOwn
+                      ? tMap('drawer.ownerYou')
+                      : tMap('drawer.ownerRival')}
+                  </Badge>
+                  {polis.era !== undefined && (
+                    <Badge tone="lapis">
+                      {tMap('drawer.eraBadge', { era: polis.era })}
+                    </Badge>
+                  )}
+                  {polis.newbieProtected && (
+                    <Badge tone="olive">
+                      {tMap('drawer.newbieProtectedBadge')}
+                    </Badge>
+                  )}
+                </div>
                 <Badge tone="pewter">
                   {polis.isCapital
                     ? tMap('drawer.capitalBadge')
                     : tMap('drawer.colonyBadge')}
                 </Badge>
               </div>
+
               <div className="space-y-1 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--ds-ink-subtle)]">
                     {tMap('inspector.polisOwner')}
                   </span>
                   <span className="font-semibold text-[var(--ds-ink)]">
-                    {polis.username}
+                    {polis.ownerUsername ?? polis.username}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -229,6 +275,84 @@ export function HexInspectorDrawer({
                   </span>
                 </div>
               </div>
+
+              {isEnemyPolis && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)] space-y-2">
+                  <p className="text-[11px] text-[var(--ds-ink-subtle)] flex items-start gap-1.5 leading-snug">
+                    <Shield className="w-3.5 h-3.5 text-[var(--ds-gold)] shrink-0 mt-0.5" />
+                    <span>{tMap('drawer.unconquerableNote')}</span>
+                  </p>
+
+                  {polis.newbieProtected && (
+                    <p className="text-[11px] text-[var(--ds-olive-soft)] flex items-start gap-1.5 leading-snug">
+                      <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{tMap('drawer.newbieProtectedNote')}</span>
+                    </p>
+                  )}
+
+                  {onDispatchPolis && (
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        variant={polis.newbieProtected ? 'locked' : 'primary'}
+                        size="md"
+                        disabled={Boolean(polis.newbieProtected)}
+                        onClick={() => onDispatchPolis('ATTACK_PVP', polis)}
+                        className="w-full min-h-[44px]"
+                      >
+                        <Swords className="w-4 h-4" />
+                        <span>{tMap('actions.attackPvp')}</span>
+                      </Button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant={polis.newbieProtected ? 'locked' : 'secondary'}
+                          size="md"
+                          disabled={Boolean(polis.newbieProtected)}
+                          onClick={() => onDispatchPolis('RAID_PVP', polis)}
+                          className="w-full min-h-[44px]"
+                        >
+                          <Package className="w-4 h-4" />
+                          <span>{tMap('actions.raidPvp')}</span>
+                        </Button>
+                        <Button
+                          variant={polis.newbieProtected ? 'locked' : 'secondary'}
+                          size="md"
+                          disabled={Boolean(polis.newbieProtected)}
+                          onClick={() => onDispatchPolis('SPY', polis)}
+                          className="w-full min-h-[44px]"
+                        >
+                          <Eye className="w-4 h-4" />
+                          <span>{tMap('actions.spy')}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {isOtherOwnPolis && onDispatchPolis && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)] space-y-2">
+                  <p className="text-[11px] text-[var(--ds-ink-subtle)] leading-snug">
+                    {tMap('drawer.deployHint')}
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => onDispatchPolis('DEPLOY', polis)}
+                    className="w-full min-h-[44px]"
+                  >
+                    <Truck className="w-4 h-4" />
+                    <span>{tMap('actions.deploy')}</span>
+                  </Button>
+                </div>
+              )}
+
+              {isActiveOwnPolis && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)]">
+                  <Badge tone="gold" dot>
+                    {tMap('drawer.activeOriginBadge')}
+                  </Badge>
+                </div>
+              )}
             </Surface>
           )}
 
@@ -346,10 +470,127 @@ export function HexInspectorDrawer({
             </Surface>
           )}
 
-          {!polis && !poi && (
+          {/* Empty Buildable Hex — 3-Tier Colonization */}
+          {isEmptyBuildable && (
+            <Surface tier="frame" elevation="surface" className="p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge
+                  tone={
+                    colonizationTier === 'cross_realm'
+                      ? 'gold'
+                      : colonizationTier === 'cross_island'
+                      ? 'lapis'
+                      : 'olive'
+                  }
+                >
+                  {tMap(`colonization.tiers.${colonizationTier}`)}
+                </Badge>
+                {colonizationSummary && (
+                  <Badge tone={capReached ? 'terracotta' : 'pewter'}>
+                    {tMap('colonization.capLabel', {
+                      owned: colonizationSummary.ownedPolisCount,
+                      cap: colonizationSummary.polisCap,
+                    })}
+                  </Badge>
+                )}
+              </div>
+
+              <p className="text-[11px] text-[var(--ds-ink-muted)] leading-snug">
+                {tMap(`colonization.hints.${colonizationTier}`)}
+              </p>
+
+              {capReached && (
+                <p className="text-[11px] text-[var(--ds-terracotta-soft)] flex items-start gap-1.5">
+                  <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{tMap('colonization.capReached')}</span>
+                </p>
+              )}
+              {realmCrossingLocked && (
+                <p className="text-[11px] text-[var(--ds-ochre-soft)] flex items-start gap-1.5">
+                  <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{tMap('colonization.riteRequired')}</span>
+                </p>
+              )}
+
+              {onDispatchColonize && (
+                <Button
+                  variant={capReached || realmCrossingLocked ? 'locked' : 'primary'}
+                  size="md"
+                  disabled={capReached || realmCrossingLocked}
+                  onClick={() => onDispatchColonize(tile, colonizationTier)}
+                  className="w-full min-h-[44px]"
+                >
+                  <Flag className="w-4 h-4" />
+                  <span>{tMap('actions.colonize')}</span>
+                </Button>
+              )}
+            </Surface>
+          )}
+
+          {!polis && !poi && !tile.buildable && (
             <p className="text-xs text-[var(--ds-ink-subtle)] leading-relaxed">
               {tMap('drawer.noEntity')}
             </p>
+          )}
+
+          {/* Oracle-Detected Moving Enemy Expeditions Near This Hex */}
+          {oracleMovements.length > 0 && (
+            <Surface tier="gilded" elevation="recessed" className="p-3 space-y-2">
+              <div className="flex items-center gap-1.5 ds-eyebrow text-[var(--ds-gold-bright)]">
+                <Radar className="w-3.5 h-3.5" />
+                <span>
+                  {tMap('oracle.drawerTitle')} ({oracleMovements.length})
+                </span>
+              </div>
+              <div className="space-y-2">
+                {oracleMovements.map((mov) => {
+                  const etaIso =
+                    mov.status === 'OUTBOUND'
+                      ? mov.arrivesAt
+                      : mov.returnAt ?? mov.arrivesAt;
+                  const etaSec = Math.max(
+                    0,
+                    Math.round((new Date(etaIso).getTime() - nowMs) / 1000)
+                  );
+                  return (
+                    <div
+                      key={mov.expeditionId}
+                      className="p-2.5 rounded-[2px] bg-[var(--ds-surface)] border border-[var(--ds-border-frame)] space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--ds-ink)] truncate">
+                          {mov.ownerUsername ?? tMap('oracle.unknownFleet')}
+                        </span>
+                        <Badge tone={mov.isNaval ? 'lapis' : 'ochre'}>
+                          {tMil(`movements.status.${mov.status}`)}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] ds-num text-[var(--ds-ink-subtle)]">
+                        <span>
+                          {tMil.has(`movements.missions.${mov.missionType}`)
+                            ? tMil(`movements.missions.${mov.missionType}`)
+                            : mov.missionType}
+                        </span>
+                        <span>
+                          {tMap('oracle.etaShort', { time: fmtDuration(etaSec) })}
+                        </span>
+                      </div>
+                      {onDispatchIntercept && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onDispatchIntercept(mov)}
+                          className="w-full min-h-[44px] sm:min-h-[36px]"
+                        >
+                          <Crosshair className="w-3.5 h-3.5" />
+                          <span>{tMap('actions.intercept')}</span>
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </Surface>
           )}
 
           {/* Active Expeditions Passing Near This Hex (No Secret Info!) */}

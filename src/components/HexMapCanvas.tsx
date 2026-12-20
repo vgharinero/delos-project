@@ -6,24 +6,39 @@ import { REALMS } from '@/lib/game/constants';
 import {
   axialToOffset,
   generateRealmGrid,
+  hexDistance,
   hexKey,
   MAP_COLS,
   MAP_ROWS,
   type HexTile,
   type TerrainType,
 } from '@/lib/game/map-generator';
-import type { MapExpeditionView, MapIslandView } from './military-types';
+import type {
+  MapExpeditionView,
+  MapIslandView,
+  OracleMovementView,
+} from './military-types';
 
 export type MapPolisItem = {
   id: string;
   name: string;
   isCapital: boolean;
+  era?: number;
   q: number;
   r: number;
   userId: string;
   username: string;
+  ownerUsername?: string;
   god: GodType;
   isOwn: boolean;
+  newbieProtected?: boolean;
+};
+
+export type OracleOverlayData = {
+  q: number;
+  r: number;
+  range: number;
+  movements: OracleMovementView[];
 };
 
 export type MapPoiItem = {
@@ -56,6 +71,7 @@ type HexMapCanvasProps = {
   pois?: MapPoiItem[];
   islands?: MapIslandView[];
   expeditions?: MapExpeditionView[];
+  oracleOverlay?: OracleOverlayData | null;
   filters?: MapLayerFilters;
   selectedCoord?: { q: number; r: number } | null;
   focusCoord?: { q: number; r: number } | null;
@@ -179,6 +195,7 @@ export function HexMapCanvas({
   pois = [],
   islands = [],
   expeditions = [],
+  oracleOverlay = null,
   filters = DEFAULT_FILTERS,
   selectedCoord = null,
   focusCoord = null,
@@ -240,7 +257,10 @@ export function HexMapCanvas({
 
   const grid = useMemo(() => generateRealmGrid(seed, realm), [seed, realm]);
 
-  const hasActiveExpeditions = !previewOnly && filters.expeditions && expeditions.length > 0;
+  const hasActiveExpeditions =
+    !previewOnly &&
+    ((filters.expeditions && expeditions.length > 0) ||
+      Boolean(oracleOverlay && oracleOverlay.movements.length > 0));
 
   // Smooth animation loop only when live expeditions are visible
   useEffect(() => {
@@ -349,6 +369,39 @@ export function HexMapCanvas({
     }
 
     if (!previewOnly) {
+      // Restrained Oracle Watchtower Radar Range Overlay (Lapis / Antique Gold — Zero Neon)
+      if (oracleOverlay && oracleOverlay.range > 0) {
+        const origin = { q: oracleOverlay.q, r: oracleOverlay.r };
+        ctx.save();
+        for (const tile of grid) {
+          const d = hexDistance(origin, { q: tile.q, r: tile.r });
+          if (d <= oracleOverlay.range) {
+            const { x, y } = tileCenter(tile.col, tile.row, radius);
+            drawHexPath(ctx, x, y, radius - 0.8);
+            ctx.fillStyle =
+              d === oracleOverlay.range
+                ? 'rgba(198, 161, 86, 0.14)'
+                : 'rgba(94, 142, 176, 0.13)';
+            ctx.fill();
+            if (d === oracleOverlay.range) {
+              ctx.lineWidth = 1.6;
+              ctx.setLineDash([4, 3]);
+              ctx.strokeStyle = 'rgba(227, 200, 136, 0.52)';
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+        }
+        // Subtle lapis ring around scanner polis
+        const originOff = axialToOffset(origin.q, origin.r);
+        const oPt = tileCenter(originOff.col, originOff.row, radius);
+        drawHexPath(ctx, oPt.x, oPt.y, radius - 1.2);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = MINERAL_COLORS.lapisSoft;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Subtle classical Island Name + ID Labels
       if (filters.islands && islands.length > 0 && radius >= 18) {
         ctx.save();
@@ -550,6 +603,43 @@ export function HexMapCanvas({
         }
       }
 
+      // Draw Oracle-Detected Enemy Movements (Antique Gold / Terracotta beacon)
+      if (oracleOverlay && oracleOverlay.movements.length > 0) {
+        for (const mov of oracleOverlay.movements) {
+          const curOff = axialToOffset(mov.currentHex.q, mov.currentHex.r);
+          const curPt = tileCenter(curOff.col, curOff.row, radius);
+          const tgtOff = axialToOffset(mov.targetHex.q, mov.targetHex.r);
+          const tgtPt = tileCenter(tgtOff.col, tgtOff.row, radius);
+
+          ctx.save();
+          // Restrained dashed bearing line
+          ctx.beginPath();
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(181, 83, 88, 0.68)';
+          ctx.moveTo(curPt.x, curPt.y);
+          ctx.lineTo(tgtPt.x, tgtPt.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Concentric mineral reticle ring (no neon glow)
+          ctx.beginPath();
+          ctx.arc(curPt.x, curPt.y, Math.max(10, radius * 0.44), 0, Math.PI * 2);
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = MINERAL_COLORS.goldBright;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(curPt.x, curPt.y, Math.max(5, radius * 0.2), 0, Math.PI * 2);
+          ctx.fillStyle = MINERAL_COLORS.terracotta;
+          ctx.strokeStyle = MINERAL_COLORS.obsidian;
+          ctx.lineWidth = 1.5;
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
       // Selected Hex Highlight (warm alabaster ring)
       if (selectedCoord) {
         const { col, row } = axialToOffset(selectedCoord.q, selectedCoord.r);
@@ -571,6 +661,7 @@ export function HexMapCanvas({
     filters.polises,
     grid,
     islands,
+    oracleOverlay,
     pan,
     pois,
     polises,

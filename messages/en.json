@@ -469,7 +469,13 @@
       "exploreRuins": "Explore Ruins",
       "centerHere": "Center View",
       "closeDrawer": "Close Inspector",
-      "viewMilitary": "Open Army & Fleet"
+      "viewMilitary": "Open Army & Fleet",
+      "attackPvp": "Attack Polis",
+      "raidPvp": "Raid Polis",
+      "spy": "Spy",
+      "deploy": "Deploy / Fleet-Save",
+      "colonize": "Colonize Hex",
+      "intercept": "Intercept"
     },
     "respawningLabel": "Respawning",
     "respawningIn": "Regenerates in {time}",
@@ -509,7 +515,46 @@
       "noEntity": "Unclaimed hex. Select a PvE encounter to dispatch an expedition.",
       "shrineHint": "Sacred Shrines are contested territorial objectives in Alliance campaigns.",
       "bastionHint": "Realm Bastions are central fortresses contested via coordinated Alliance assaults.",
-      "pveReady": "Dispatch forces directly from your active polis ({polis})."
+      "pveReady": "Dispatch forces directly from your active polis ({polis}).",
+      "eraBadge": "Era {era}",
+      "newbieProtectedBadge": "Protected",
+      "newbieProtectedNote": "This strategist is currently under Newbie Protection and cannot be attacked or spied on.",
+      "unconquerableNote": "Personal polises are unconquerable. Attacks plunder resources above warehouse protection.",
+      "deployHint": "Send reinforcements or fleet-save troops and surplus resources to your own colony.",
+      "activeOriginBadge": "Active Origin Polis"
+    },
+    "colonization": {
+      "tiers": {
+        "same_island": "Same Island · Land",
+        "cross_island": "Cross-Island · Colony Ship",
+        "cross_realm": "Cross-Realm · Crossing Rite"
+      },
+      "hints": {
+        "same_island": "Send at least one land unit with founding resources to establish a new Era I colony on your home island.",
+        "cross_island": "Requires a Colony Ship (Shipyard, Era II) and founding resources to cross the strait.",
+        "cross_realm": "Requires a Colony Ship and the Realm Crossing Rite devotion (Temple, Era III)."
+      },
+      "capLabel": "Polises {owned}/{cap}",
+      "capReached": "Polis cap reached. Research Colonization in the Academy to unlock more slots.",
+      "riteRequired": "Unlock the Realm Crossing Rite devotion in the Temple to colonize another realm."
+    },
+    "oracle": {
+      "toggleCta": "Oracle Radar",
+      "panelTitle": "Watchtower Oracle Radar",
+      "rangeBadge": "Range: {range} hex",
+      "detectedCount": "{count} detected",
+      "rescanCta": "Scan",
+      "closePanel": "Close Oracle Radar",
+      "scanError": "Unable to scan movements right now.",
+      "scanning": "Sweeping the horizon with the Oracle...",
+      "noRangeHint": "This polis currently has Oracle range 0. Research Watchtower Oracle or invoke Oracle sight to reveal moving enemy fleets.",
+      "differentRealmNote": "Showing radar ring in {realm}. Switch back to that realm to see the overlay.",
+      "clearSkies": "No enemy expeditions detected within Oracle range.",
+      "unknownFleet": "Unknown Fleet",
+      "etaShort": "ETA {time}",
+      "focusCta": "Focus",
+      "drawerTitle": "Oracle Detected",
+      "legendRing": "Oracle range"
     }
   },
   "admin": {
@@ -523,7 +568,19 @@
     "nightTruce": "Night Truce Shield",
     "nightTruceMode": "Night Truce Mode",
     "saveSuccess": "Universe rules updated live!",
-    "returnToPolis": "Return to Polis"
+    "returnToPolis": "Return to Polis",
+    "eyebrow": "Live Administration",
+    "fairPlayTitle": "PvP Fair-Play Rules",
+    "newbieProtectionEnabled": "Enable Newbie Protection",
+    "newbieProtectionHint": "Shields smaller or newer accounts from attacks and espionage until broken by initiating PvP.",
+    "newbieProtectionMaxPoints": "Protection Max Points",
+    "newbieProtectionRatio": "Protection Point Ratio (0.01 - 1.0)",
+    "antiBashingEnabled": "Enable Anti-Bashing Limit",
+    "antiBashingHint": "Caps how many PvP attacks a single player can land on the same polis within 24 hours.",
+    "antiBashingMaxAttacksPerDay": "Max Attacks / 24h",
+    "colonizationTitle": "Colonization Limits",
+    "basePolisCap": "Base Polis Cap",
+    "maxPolisCap": "Max Polis Cap"
   },
   "shell": {
     "joyAmphitheater": "Amphitheater Lvl {level}",
@@ -1038,7 +1095,8 @@
       "shipyard": "Shipyard",
       "defenses": "Wall & Defenses",
       "movements": "Active Movements",
-      "simulator": "Simulator"
+      "simulator": "Simulator",
+      "espionage": "Espionage"
     },
     "sections": {
       "humanUnits": "Mortal Troops & Siege",
@@ -1048,7 +1106,8 @@
       "navalFleet": "Warships, Transports & Scouts",
       "fixedDefenses": "Fixed Polis Fortifications",
       "activeQueue": "Active Recruitment Queue",
-      "recentReports": "Recent Battle Reports"
+      "recentReports": "Recent Battle Reports",
+      "espionageReports": "Espionage Reports"
     },
     "families": {
       "human": "Human",
@@ -1106,7 +1165,8 @@
       "dispatch": "Dispatch Expedition",
       "dispatching": "Dispatching...",
       "max": "Max",
-      "clear": "Clear"
+      "clear": "Clear",
+      "refresh": "Refresh"
     },
     "prereqs": {
       "era": "Era {era}",
@@ -1353,6 +1413,16 @@
         "attacker": "Victory",
         "defender": "Defeat",
         "draw": "Draw"
+      },
+      "missions": {
+        "ATTACK_PVE": "PvE Assault",
+        "EXPLORE_RUINS": "Explore Ruins",
+        "ATTACK_PVP": "PvP Attack",
+        "RAID_PVP": "PvP Raid",
+        "SPY": "Espionage",
+        "COLONIZE": "Colonization",
+        "DEPLOY": "Deploy / Fleet-Save",
+        "INTERCEPT": "Intercept"
       }
     },
     "simulator": {
@@ -1400,7 +1470,37 @@
       "emptyWarning": "Select at least one unit to dispatch.",
       "landShipWarning": "Pure ships cannot march across land without land troops.",
       "confirmCta": "Launch Expedition",
-      "originLabel": "Origin Polis"
+      "originLabel": "Origin Polis",
+      "missions": {
+        "ATTACK_PVE": "Attack PvE",
+        "EXPLORE_RUINS": "Explore Ruins",
+        "ATTACK_PVP": "Attack Polis",
+        "RAID_PVP": "Raid Resources",
+        "SPY": "Send Scouts",
+        "COLONIZE": "Found Colony",
+        "DEPLOY": "Deploy / Fleet-Save",
+        "INTERCEPT": "Intercept Fleet"
+      },
+      "routeIntercept": "Interception Course",
+      "interceptTargetTitle": "Intercept: {owner}",
+      "unknownCommander": "Unknown Fleet",
+      "nightTruceBanner": "Night Truce is active on this universe. PvP attacks arriving during the truce window may face a +100% defense bonus or be strictly blocked.",
+      "newbieBreakWarning": "Initiating hostile PvP actions permanently breaks your own Newbie Protection shield.",
+      "eraBadge": "Era {era}",
+      "colonizeTiers": {
+        "same_island": "Tier I · Same Island (Land March)",
+        "cross_island": "Tier II · Cross-Island (Requires Colony Ship)",
+        "cross_realm": "Tier III · Cross-Realm (Requires Crossing Rite)"
+      },
+      "polisCapLabel": "Polises: {owned} / {cap}",
+      "foundingCostLabel": "Founding cost",
+      "foundingCostShort": "Your origin polis does not currently have enough resources to cover the founding cost.",
+      "fleetSaveTitle": "Fleet-Save & Reinforce",
+      "fleetSaveHint": "Transfer troops and surplus resources to another owned polis to protect them while offline.",
+      "fleetSavePresetCta": "All Units + Max Cargo",
+      "cargoTitle": "Cargo to Transfer",
+      "extraCargoTitle": "Extra Starting Cargo",
+      "cargoUsed": "Cargo: {used} / {total}"
     },
     "reportModal": {
       "eyebrow": "Deterministic Battle Chronicle",
@@ -1479,7 +1579,62 @@
       "POLIS_NOT_FOUND": "Polis not found.",
       "REPORT_NOT_FOUND": "Report not found.",
       "FORBIDDEN": "Access denied to this report.",
-      "GENERIC": "Unable to complete military action."
+      "GENERIC": "Unable to complete military action.",
+      "NIGHT_TRUCE_BLOCKED": "PvP attacks cannot arrive during the Night Truce window.",
+      "NEWBIE_PROTECTION_ACTIVE": "Target player is protected under Newbie Protection.",
+      "ANTI_BASHING_LIMIT": "Daily anti-bashing attack limit reached for this polis.",
+      "COLONY_SHIP_REQUIRED": "Cross-island and cross-realm colonization requires at least one Colony Ship.",
+      "LAND_UNIT_REQUIRED": "Same-island colonization requires at least one land unit.",
+      "POLIS_CAP_REACHED": "You have reached your current polis limit. Research Colonization to expand.",
+      "HEX_OCCUPIED": "This hex is already occupied by a polis or POI.",
+      "INVALID_TILE": "This hex is not buildable terrain.",
+      "INSUFFICIENT_CARGO_CAPACITY": "Selected cargo exceeds fleet cargo capacity.",
+      "INTERCEPT_IMPOSSIBLE": "Your fleet cannot reach any waypoint before the target completes its journey.",
+      "INTERCEPT_CROSS_REALM_UNSUPPORTED": "Interceptors must launch from the same realm as the target expedition.",
+      "TARGET_EXPEDITION_NOT_FOUND": "Active target expedition not found.",
+      "TARGET_POLIS_NOT_FOUND": "Target polis not found.",
+      "CANNOT_TARGET_SELF": "You cannot target your own polis or expedition with a hostile mission.",
+      "SAME_POLIS": "Cannot deploy to the same origin polis.",
+      "ESPIONAGE_REPORT_NOT_FOUND": "Espionage report not found.",
+      "DEFENDER_NOT_FOUND": "Defender account not found."
+    },
+    "espionageModal": {
+      "eyebrow": "Oracle & Scouts",
+      "title": "Espionage Report",
+      "loading": "Decoding scout scrolls...",
+      "notFound": "Espionage report not found or access denied.",
+      "empty": "No espionage reports recorded yet.",
+      "emptyHint": "Select a rival polis on the map and dispatch scouts to gather intelligence.",
+      "roleAttacker": "Outbound Intel",
+      "roleDefender": "Security Alert",
+      "roleShared": "Shared Intel",
+      "outcomeSuccess": "Infiltration Succeeded",
+      "outcomeFailed": "Scouts Caught",
+      "tierBadge": "Tier {tier}",
+      "scoutsLost": "Scouts lost: {count}",
+      "defenderAlertTitle": "Enemy scouts infiltrated your walls",
+      "defenderCaughtTitle": "Enemy scouts were intercepted",
+      "defenderAlertBody": "Counter-espionage redacted the exact intelligence gathered by the infiltrators. Review your defensive doctrine and Watchtower count.",
+      "failedBannerTitle": "Your scouts were intercepted",
+      "failedBannerBody": "No actionable intelligence was returned. Lost {count} scout(s) during the breach attempt.",
+      "doctrineSection": "Defensive Doctrine",
+      "doctrineHidden": "Hidden",
+      "doctrineHiddenHint": "Higher espionage tier or Oracle power is required to uncover the target doctrine.",
+      "doctrineRevealedTag": "Doctrine Revealed",
+      "resourcesSection": "Stockpiled Resources",
+      "militarySection": "Garrison & Defenses",
+      "garrisonUnits": "Stationed Units",
+      "fixedDefenses": "Fixed Wall Defenses",
+      "infrastructureSection": "Buildings & Academy Tech",
+      "buildingsLabel": "Buildings",
+      "techsLabel": "Technologies",
+      "noneObserved": "None observed",
+      "tierDescriptions": {
+        "0": "No intelligence gathered.",
+        "1": "Basic reconnaissance: stockpiled resources revealed.",
+        "2": "Tactical reconnaissance: resources, garrison, and defenses revealed.",
+        "3": "Deep infiltration: full resources, forces, defenses, buildings, and technologies revealed."
+      }
     }
   }
 }
