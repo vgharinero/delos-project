@@ -4,12 +4,16 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
+  Anchor,
   Crosshair,
   Eye,
+  Footprints,
   Minus,
   Plus,
+  Radar,
   RefreshCw,
   Swords,
+  X,
 } from 'lucide-react';
 import type { RealmType } from '@/db/schema';
 import {
@@ -25,17 +29,35 @@ import {
   type DispatchTargetInfo,
 } from './DispatchExpeditionModal';
 import { HexInspectorDrawer } from './HexInspectorDrawer';
-import { HexMapCanvas, type MapLayerFilters } from './HexMapCanvas';
+import {
+  HexMapCanvas,
+  type MapLayerFilters,
+  type OracleOverlayData,
+} from './HexMapCanvas';
 import { usePolis } from './PolisProvider';
 import type {
+  ColonizationTier,
   ExpeditionMissionType,
   MapApiResponse,
   MapPoiView,
+  MapPolisView,
+  OracleMovementView,
+  OracleScanResponse,
 } from './military-types';
+
+function fmtDuration(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${String(m % 60).padStart(2, '0')}m`;
+}
 
 export function WorldMapCockpit() {
   const router = useRouter();
   const tMap = useTranslations('map');
+  const tMil = useTranslations('military');
   const tRealms = useTranslations('realms');
 
   const { snapshot, nowMs } = usePolis();
@@ -57,6 +79,13 @@ export function WorldMapCockpit() {
     polises: true,
     expeditions: true,
   });
+
+  // Oracle Watchtower Radar state
+  const [oracleActive, setOracleActive] = useState(false);
+  const [oracleLoading, setOracleLoading] = useState(false);
+  const [oracleData, setOracleData] = useState<OracleScanResponse | null>(null);
+  const [oracleError, setOracleError] = useState<string | null>(null);
+
   const [dispatchState, setDispatchState] = useState<{
     target: DispatchTargetInfo;
     mission: ExpeditionMissionType;
@@ -79,6 +108,29 @@ export function WorldMapCockpit() {
     }
   }, []);
 
+  const runOracleScan = useCallback(async (polisId: string) => {
+    setOracleLoading(true);
+    setOracleError(null);
+    try {
+      const res = await fetch(
+        `/api/oracle/scan?polisId=${encodeURIComponent(polisId)}`,
+        { cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setOracleError(data.error || tMap('oracle.scanError'));
+        setOracleData(null);
+        return;
+      }
+      setOracleData(data as OracleScanResponse);
+    } catch {
+      setOracleError(tMap('oracle.scanError'));
+      setOracleData(null);
+    } finally {
+      setOracleLoading(false);
+    }
+  }, [tMap]);
+
   useEffect(() => {
     let active = true;
     fetch(`/api/map?realm=${encodeURIComponent(realm)}`, { cache: 'no-store' })
@@ -95,10 +147,43 @@ export function WorldMapCockpit() {
     };
   }, [realm]);
 
+  // Re-scan if active polis changes while Oracle radar is enabled
+  useEffect(() => {
+    if (!oracleActive) return;
+    let active = true;
+    fetch(`/api/oracle/scan?polisId=${encodeURIComponent(snapshot.id)}`, {
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!active) return;
+        if (!res.ok) {
+          setOracleError(data.error || tMap('oracle.scanError'));
+          setOracleData(null);
+          return;
+        }
+        setOracleError(null);
+        setOracleData(data as OracleScanResponse);
+      })
+      .catch(() => {
+        if (!active) return;
+        setOracleError(tMap('oracle.scanError'));
+        setOracleData(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [oracleActive, snapshot.id, tMap]);
+
   const originGrid = useMemo(() => {
     if (!mapData) return null;
     return generateRealmGrid(mapData.mapSeed, snapshot.realm);
   }, [mapData, snapshot.realm]);
+
+  const currentGrid = useMemo(() => {
+    if (!mapData) return null;
+    return generateRealmGrid(mapData.mapSeed, realm);
+  }, [mapData, realm]);
 
   const originIslandId = useMemo(() => {
     if (!originGrid) return null;
@@ -141,6 +226,39 @@ export function WorldMapCockpit() {
     );
   }, [mapData, selectedTile]);
 
+  const oracleOverlay: OracleOverlayData | null = useMemo(() => {
+    if (!oracleActive || !oracleData || oracleData.realm !== realm) return null;
+    return {
+      q: oracleData.q,
+      r: oracleData.r,
+      range: oracleData.oracleRange,
+      movements: oracleData.movements,
+    };
+  }, [oracleActive, oracleData, realm]);
+
+  const selectedOracleMovements = useMemo(() => {
+    if (!selectedTile || !oracleOverlay) return [];
+    const targetKey = hexKey(selectedTile.q, selectedTile.r);
+    return oracleOverlay.movements.filter(
+      (mov) =>
+        hexKey(mov.currentHex.q, mov.currentHex.r) === targetKey ||
+        hexKey(mov.targetHex.q, mov.targetHex.r) === targetKey
+    );
+  }, [oracleOverlay, selectedTile]);
+
+  const selectedColonizationTier: ColonizationTier = useMemo(() => {
+    if (!selectedTile) return 'same_island';
+    if (realm !== snapshot.realm) return 'cross_realm';
+    if (
+      originIslandId !== null &&
+      selectedTile.islandId !== '00' &&
+      selectedTile.islandId === originIslandId
+    ) {
+      return 'same_island';
+    }
+    return 'cross_island';
+  }, [originIslandId, realm, selectedTile, snapshot.realm]);
+
   const activeDisplayTile = hoveredTile ?? selectedTile;
   const canonicalDisplay = activeDisplayTile
     ? formatCanonicalCoord({
@@ -155,6 +273,16 @@ export function WorldMapCockpit() {
     setFilters((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleToggleOracle = () => {
+    if (oracleActive) {
+      setOracleActive(false);
+      return;
+    }
+    setOracleActive(true);
+    setRealm(snapshot.realm);
+    setFocusCoord({ q: snapshot.q, r: snapshot.r });
+  };
+
   const handleRealmChange = (nextRealm: RealmType) => {
     setRealm(nextRealm);
     setSelectedTile(null);
@@ -166,21 +294,26 @@ export function WorldMapCockpit() {
     }
   };
 
+  const computeRouteFlags = (tile: HexTile, targetRealm: RealmType) => {
+    const isCrossRealm = targetRealm !== snapshot.realm;
+    const isSameIsland =
+      !isCrossRealm &&
+      originIslandId !== null &&
+      tile.islandId !== '00' &&
+      tile.islandId === originIslandId;
+    return { isCrossRealm, isSameIsland };
+  };
+
   const handleOpenDispatch = (
     mission: ExpeditionMissionType,
     poi: MapPoiView
   ) => {
     if (!selectedTile) return;
-    const isCrossRealm = realm !== snapshot.realm;
-    const isSameIsland =
-      !isCrossRealm &&
-      originIslandId !== null &&
-      selectedTile.islandId !== '00' &&
-      selectedTile.islandId === originIslandId;
-
+    const { isCrossRealm, isSameIsland } = computeRouteFlags(selectedTile, realm);
     setDispatchState({
       mission,
       target: {
+        kind: 'poi',
         poiId: poi.id,
         poiType: poi.type,
         nameKey: poi.nameKey,
@@ -192,6 +325,84 @@ export function WorldMapCockpit() {
         r: poi.r,
         terrain: selectedTile.terrain,
         isSameIslandAsOrigin: isSameIsland,
+        isCrossRealm,
+      },
+    });
+  };
+
+  const handleOpenDispatchPolis = (
+    mission: ExpeditionMissionType,
+    targetPolis: MapPolisView
+  ) => {
+    if (!selectedTile) return;
+    const { isCrossRealm, isSameIsland } = computeRouteFlags(selectedTile, realm);
+    setDispatchState({
+      mission,
+      target: {
+        kind: 'polis',
+        polisId: targetPolis.id,
+        polisName: targetPolis.name,
+        ownerUsername: targetPolis.ownerUsername ?? targetPolis.username,
+        isOwnPolis: targetPolis.isOwn,
+        era: targetPolis.era,
+        newbieProtected: targetPolis.newbieProtected,
+        realm,
+        islandId: selectedTile.islandId,
+        islandName: selectedTile.islandName,
+        q: targetPolis.q,
+        r: targetPolis.r,
+        terrain: selectedTile.terrain,
+        isSameIslandAsOrigin: isSameIsland,
+        isCrossRealm,
+      },
+    });
+  };
+
+  const handleOpenDispatchColonize = (
+    targetTile: HexTile,
+    tier: ColonizationTier
+  ) => {
+    const { isCrossRealm, isSameIsland } = computeRouteFlags(targetTile, realm);
+    setDispatchState({
+      mission: 'COLONIZE',
+      target: {
+        kind: 'empty_hex',
+        colonizationTier: tier,
+        colonizationSummary: mapData?.colonization ?? null,
+        realm,
+        islandId: targetTile.islandId,
+        islandName: targetTile.islandName,
+        q: targetTile.q,
+        r: targetTile.r,
+        terrain: targetTile.terrain,
+        isSameIslandAsOrigin: isSameIsland,
+        isCrossRealm,
+      },
+    });
+  };
+
+  const handleOpenDispatchIntercept = (movement: OracleMovementView) => {
+    const targetRealm = movement.targetRealm;
+    const tile =
+      currentGrid?.find(
+        (t) => t.q === movement.currentHex.q && t.r === movement.currentHex.r
+      ) ?? null;
+    const isCrossRealm = targetRealm !== snapshot.realm;
+
+    setDispatchState({
+      mission: 'INTERCEPT',
+      target: {
+        kind: 'expedition',
+        expeditionId: movement.expeditionId,
+        expeditionOwnerUsername: movement.ownerUsername,
+        expeditionMissionType: movement.missionType,
+        realm: targetRealm,
+        islandId: tile?.islandId ?? '00',
+        islandName: tile?.islandName ?? null,
+        q: movement.currentHex.q,
+        r: movement.currentHex.r,
+        terrain: tile?.terrain ?? 'PLAINS',
+        isSameIslandAsOrigin: false,
         isCrossRealm,
       },
     });
@@ -212,6 +423,16 @@ export function WorldMapCockpit() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant={oracleActive ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={handleToggleOracle}
+              aria-pressed={oracleActive}
+              className="min-h-[44px] sm:min-h-[36px]"
+            >
+              <Radar className="w-3.5 h-3.5" />
+              <span>{tMap('oracle.toggleCta')}</span>
+            </Button>
             <Button
               variant="secondary"
               size="sm"
@@ -237,7 +458,10 @@ export function WorldMapCockpit() {
               variant="ghost"
               size="sm"
               disabled={loading}
-              onClick={() => void fetchMap(realm)}
+              onClick={() => {
+                void fetchMap(realm);
+                if (oracleActive) void runOracleScan(snapshot.id);
+              }}
               aria-label={tMap('refresh')}
               className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] p-0 border border-[var(--ds-border-frame)]"
             >
@@ -320,6 +544,16 @@ export function WorldMapCockpit() {
           </div>
 
           <div className="flex items-center gap-2 text-xs">
+            {mapData?.colonization && (
+              <Badge
+                tone={mapData.colonization.canColonizeMore ? 'pewter' : 'ochre'}
+              >
+                {tMap('colonization.capLabel', {
+                  owned: mapData.colonization.ownedPolisCount,
+                  cap: mapData.colonization.polisCap,
+                })}
+              </Badge>
+            )}
             <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--ds-ink-subtle)]">
               {tMap('coordLabel')}:
             </span>
@@ -341,6 +575,152 @@ export function WorldMapCockpit() {
         </div>
       </Surface>
 
+      {/* Oracle Watchtower Radar Panel */}
+      {oracleActive && (
+        <Surface
+          tier="gilded"
+          elevation="surface"
+          className="p-3 space-y-2.5 shrink-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Radar className="w-4 h-4 text-[var(--ds-lapis-soft)] shrink-0" />
+              <span className="ds-eyebrow text-[var(--ds-gold-bright)]">
+                {tMap('oracle.panelTitle')}
+              </span>
+              {oracleData && (
+                <Badge tone={oracleData.oracleRange > 0 ? 'lapis' : 'pewter'}>
+                  {tMap('oracle.rangeBadge', { range: oracleData.oracleRange })}
+                </Badge>
+              )}
+              {oracleData && (
+                <Badge
+                  tone={oracleData.movements.length > 0 ? 'terracotta' : 'olive'}
+                >
+                  {tMap('oracle.detectedCount', {
+                    count: oracleData.movements.length,
+                  })}
+                </Badge>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={oracleLoading}
+                onClick={() => void runOracleScan(snapshot.id)}
+                className="min-h-[36px] border border-[var(--ds-border-frame)]"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${oracleLoading ? 'animate-spin' : ''}`}
+                />
+                <span>{tMap('oracle.rescanCta')}</span>
+              </Button>
+              <button
+                type="button"
+                aria-label={tMap('oracle.closePanel')}
+                onClick={() => setOracleActive(false)}
+                className="ds-btn ds-btn-ghost min-h-[36px] min-w-[36px] p-0 border border-[var(--ds-border-frame)]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {oracleError ? (
+            <p className="text-xs text-[var(--ds-terracotta-soft)]">
+              {oracleError}
+            </p>
+          ) : oracleLoading && !oracleData ? (
+            <p className="text-xs text-[var(--ds-ink-subtle)]">
+              {tMap('oracle.scanning')}
+            </p>
+          ) : oracleData && oracleData.oracleRange <= 0 ? (
+            <p className="text-xs text-[var(--ds-ink-muted)]">
+              {tMap('oracle.noRangeHint')}
+            </p>
+          ) : oracleData && oracleData.realm !== realm ? (
+            <p className="text-xs text-[var(--ds-ochre-soft)]">
+              {tMap('oracle.differentRealmNote', {
+                realm: tRealms(oracleData.realm),
+              })}
+            </p>
+          ) : oracleData && oracleData.movements.length === 0 ? (
+            <p className="text-xs text-[var(--ds-ink-subtle)]">
+              {tMap('oracle.clearSkies')}
+            </p>
+          ) : oracleData ? (
+            <div className="flex items-stretch gap-2 overflow-x-auto pb-0.5">
+              {oracleData.movements.map((mov) => {
+                const etaIso =
+                  mov.status === 'OUTBOUND'
+                    ? mov.arrivesAt
+                    : mov.returnAt ?? mov.arrivesAt;
+                const etaSec = Math.max(
+                  0,
+                  Math.round((new Date(etaIso).getTime() - nowMs) / 1000)
+                );
+                return (
+                  <div
+                    key={mov.expeditionId}
+                    className="min-w-[230px] max-w-[270px] shrink-0 p-2.5 rounded-[2px] border border-[var(--ds-border-frame)] bg-[var(--ds-recessed)] space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--ds-ink)] truncate">
+                        {mov.ownerUsername ?? tMap('oracle.unknownFleet')}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] text-[var(--ds-lapis-soft)] shrink-0">
+                        {mov.isNaval ? (
+                          <Anchor className="w-3 h-3" />
+                        ) : (
+                          <Footprints className="w-3 h-3 text-[var(--ds-gold-bright)]" />
+                        )}
+                        {tMil(`movements.status.${mov.status}`)}
+                      </span>
+                    </div>
+                    <div className="ds-num text-[11px] text-[var(--ds-ink-subtle)] flex items-center justify-between gap-2">
+                      <span className="truncate">
+                        {tMil.has(`movements.missions.${mov.missionType}`)
+                          ? tMil(`movements.missions.${mov.missionType}`)
+                          : mov.missionType}
+                      </span>
+                      <span className="text-[var(--ds-gold-bright)] font-semibold shrink-0">
+                        {tMap('oracle.etaShort', { time: fmtDuration(etaSec) })}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setFocusCoord({
+                            q: mov.currentHex.q,
+                            r: mov.currentHex.r,
+                          })
+                        }
+                        className="min-h-[36px] flex-1 border border-[var(--ds-border-frame)]"
+                      >
+                        {tMap('oracle.focusCta')}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleOpenDispatchIntercept(mov)}
+                        className="min-h-[36px] flex-1"
+                      >
+                        <Crosshair className="w-3 h-3" />
+                        <span>{tMap('actions.intercept')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </Surface>
+      )}
+
       {/* Main Canvas Stage */}
       <Surface
         tier="gilded"
@@ -355,6 +735,7 @@ export function WorldMapCockpit() {
             pois={mapData.pois}
             islands={mapData.islands}
             expeditions={mapData.expeditions}
+            oracleOverlay={oracleOverlay}
             filters={filters}
             selectedCoord={
               selectedTile ? { q: selectedTile.q, r: selectedTile.r } : null
@@ -412,6 +793,12 @@ export function WorldMapCockpit() {
             <span className="w-2.5 h-2.5 rotate-45 bg-[var(--ds-lapis-soft)]" />
             <span>{tMap('expeditionsLegend.naval')}</span>
           </span>
+          {oracleOverlay && oracleOverlay.range > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full border border-[var(--ds-gold-bright)] bg-[var(--ds-lapis)]/35" />
+              <span>{tMap('oracle.legendRing')}</span>
+            </span>
+          )}
         </div>
       </Surface>
 
@@ -422,6 +809,7 @@ export function WorldMapCockpit() {
         tile={selectedTile}
         realm={realm}
         originPolis={{
+          id: snapshot.id,
           name: snapshot.name,
           realm: snapshot.realm,
           q: snapshot.q,
@@ -431,9 +819,15 @@ export function WorldMapCockpit() {
         polis={selectedPolis}
         poi={selectedPoi}
         nearbyExpeditions={nearbyExpeditions}
+        oracleMovements={selectedOracleMovements}
+        colonizationSummary={mapData?.colonization ?? null}
+        colonizationTier={selectedColonizationTier}
         nowMs={nowMs}
         onCenterHere={(coord) => setFocusCoord(coord)}
         onDispatch={handleOpenDispatch}
+        onDispatchPolis={handleOpenDispatchPolis}
+        onDispatchColonize={handleOpenDispatchColonize}
+        onDispatchIntercept={handleOpenDispatchIntercept}
       />
 
       {/* Dispatch Expedition Modal */}
@@ -444,6 +838,7 @@ export function WorldMapCockpit() {
         onClose={() => setDispatchState(null)}
         onDispatched={() => {
           void fetchMap(realm);
+          if (oracleActive) void runOracleScan(snapshot.id);
         }}
       />
     </div>

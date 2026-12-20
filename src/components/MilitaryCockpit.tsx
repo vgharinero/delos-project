@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
@@ -8,8 +8,10 @@ import {
   Anchor,
   Clock,
   Compass,
+  Eye,
   FlaskConical,
   Lock,
+  RefreshCw,
   RotateCcw,
   ScrollText,
   Shield,
@@ -30,10 +32,12 @@ import {
   type TabItem,
 } from '@/components/ds';
 import { CombatReportModal } from './CombatReportModal';
+import { EspionageReportModal } from './EspionageReportModal';
 import { usePolis } from './PolisProvider';
 import type {
   CombatReportView,
   CombatSimulationResultView,
+  EspionageReportView,
   MilitaryDefenseView,
   MilitaryUnitView,
 } from './military-types';
@@ -44,6 +48,7 @@ type MilitaryTab =
   | 'shipyard'
   | 'defenses'
   | 'movements'
+  | 'espionage'
   | 'simulator';
 
 const ALL_TERRAINS: TerrainType[] = [
@@ -78,6 +83,7 @@ function parseTabParam(raw: string | null): MilitaryTab {
     case 'shipyard':
     case 'defenses':
     case 'movements':
+    case 'espionage':
     case 'simulator':
       return raw;
     default:
@@ -121,14 +127,60 @@ export function MilitaryCockpit() {
   } | null>(null);
   const [dismissedUrlReportId, setDismissedUrlReportId] = useState<string | null>(null);
 
-  const tab: MilitaryTab = tabOverride ?? parseTabParam(searchParams.get('tab'));
+  const [espionageReports, setEspionageReports] = useState<EspionageReportView[]>([]);
+  const [espionageLoading, setEspionageLoading] = useState(false);
+  const [openEspionage, setOpenEspionage] = useState<EspionageReportView | null>(null);
+  const [manualDeepLinkEspionage, setManualDeepLinkEspionage] = useState<{
+    id: string;
+    token: string | null;
+  } | null>(null);
+  const [dismissedUrlEspionageId, setDismissedUrlEspionageId] = useState<string | null>(null);
+
   const urlReportId = searchParams.get('report');
-  const urlReportToken = searchParams.get('token');
+  const urlEspionageId = searchParams.get('espionage');
+  const urlToken = searchParams.get('token');
+  const tab: MilitaryTab =
+    tabOverride ?? (urlEspionageId ? 'espionage' : parseTabParam(searchParams.get('tab')));
   const deepLinkReport =
     manualDeepLinkReport ??
     (urlReportId && urlReportId !== dismissedUrlReportId
-      ? { id: urlReportId, token: urlReportToken }
+      ? { id: urlReportId, token: urlToken }
       : null);
+  const deepLinkEspionage =
+    manualDeepLinkEspionage ??
+    (urlEspionageId && urlEspionageId !== dismissedUrlEspionageId
+      ? { id: urlEspionageId, token: urlToken }
+      : null);
+
+  const fetchEspionageReports = useCallback(async () => {
+    setEspionageLoading(true);
+    try {
+      const res = await fetch('/api/espionage?limit=40', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as { reports?: EspionageReportView[] };
+      setEspionageReports(data.reports ?? []);
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setEspionageLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/espionage?limit=40', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { reports?: EspionageReportView[] };
+        if (active) setEspionageReports(data.reports ?? []);
+      })
+      .catch(() => {
+        // Ignore transient network errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Simulator state
   const [simTerrain, setSimTerrain] = useState<TerrainType>('PLAINS');
@@ -169,9 +221,14 @@ export function MilitaryCockpit() {
         label: tMil('tabs.movements'),
         count: activeExpeditions.length,
       },
+      {
+        id: 'espionage',
+        label: tMil('tabs.espionage'),
+        count: espionageReports.length,
+      },
       { id: 'simulator', label: tMil('tabs.simulator') },
     ],
-    [activeExpeditions.length, tMil]
+    [activeExpeditions.length, espionageReports.length, tMil]
   );
 
   const groupedUnits = useMemo(() => {
@@ -857,10 +914,13 @@ export function MilitaryCockpit() {
                     0,
                     Math.round((new Date(targetIso).getTime() - nowMs) / 1000)
                   );
-                  const missionLabel =
-                    exp.missionType === 'EXPLORE_RUINS'
-                      ? tMil('movements.missionExplore')
-                      : tMil('movements.missionAttack');
+                  const missionLabel = tMil.has(
+                    `movements.missions.${exp.missionType}`
+                  )
+                    ? tMil(`movements.missions.${exp.missionType}`)
+                    : exp.missionType === 'EXPLORE_RUINS'
+                    ? tMil('movements.missionExplore')
+                    : tMil('movements.missionAttack');
                   const unitChips = Object.entries(exp.units).filter(
                     ([, qty]) => (qty ?? 0) > 0
                   );
@@ -965,6 +1025,109 @@ export function MilitaryCockpit() {
             )}
           </section>
         </div>
+      )}
+
+      {/* TAB: ESPIONAGE REPORTS */}
+      {tab === 'espionage' && (
+        <Surface tier="frame" elevation="surface" className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Eye className="w-4 h-4 text-[var(--ds-gold)]" />
+              <h2 className="ds-eyebrow text-[var(--ds-gold)]">
+                {tMil('sections.espionageReports')} ({espionageReports.length})
+              </h2>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={espionageLoading}
+              onClick={() => void fetchEspionageReports()}
+              className="min-h-[44px] sm:min-h-[36px] border border-[var(--ds-border-frame)]"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${espionageLoading ? 'animate-spin' : ''}`}
+              />
+              <span>{tMil('actions.refresh')}</span>
+            </Button>
+          </div>
+
+          {espionageLoading && espionageReports.length === 0 ? (
+            <p className="text-xs text-[var(--ds-ink-subtle)]">{tCommon('loading')}</p>
+          ) : espionageReports.length === 0 ? (
+            <div className="p-6 text-center rounded-[2px] border border-[var(--ds-border-hairline)] bg-[var(--ds-recessed)] space-y-1.5">
+              <p className="text-sm text-[var(--ds-ink-muted)]">
+                {tMil('espionageModal.empty')}
+              </p>
+              <p className="text-xs text-[var(--ds-ink-subtle)]">
+                {tMil('espionageModal.emptyHint')}
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--ds-border-hairline)]">
+              {espionageReports.map((rep) => {
+                const isDef = rep.role === 'defender';
+                return (
+                  <div
+                    key={rep.id}
+                    className="py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          tone={
+                            isDef
+                              ? 'ochre'
+                              : rep.success
+                              ? 'olive'
+                              : 'terracotta'
+                          }
+                          dot
+                        >
+                          {isDef
+                            ? tMil('espionageModal.roleDefender')
+                            : rep.success
+                            ? tMil('espionageModal.outcomeSuccess')
+                            : tMil('espionageModal.outcomeFailed')}
+                        </Badge>
+                        <span className="font-semibold text-[var(--ds-ink)] ds-num">
+                          {tRealms(rep.targetRealm)} ({rep.targetQ}, {rep.targetR})
+                        </span>
+                        {!isDef && (
+                          <Badge tone="pewter">
+                            {tMil('espionageModal.tierBadge', {
+                              tier: rep.intelTier,
+                            })}
+                          </Badge>
+                        )}
+                        {!isDef && rep.doctrineRevealed && (
+                          <Badge tone="gold">
+                            {tMil('espionageModal.doctrineRevealedTag')}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="ds-num text-[11px] text-[var(--ds-ink-subtle)]">
+                        {tMil('espionageModal.scoutsLost', {
+                          count: rep.scoutsLost,
+                        })}{' '}
+                        · {new Date(rep.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setOpenEspionage(rep)}
+                      className="min-h-[44px] sm:min-h-[36px] shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>{tMil('actions.viewReport')}</span>
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Surface>
       )}
 
       {/* TAB 6: APPROXIMATE COMBAT SIMULATOR */}
@@ -1386,6 +1549,27 @@ export function MilitaryCockpit() {
             setManualDeepLinkReport(null);
           } else if (urlReportId) {
             setDismissedUrlReportId(urlReportId);
+          }
+        }}
+      />
+
+      {/* Direct espionage report modal */}
+      <EspionageReportModal
+        report={openEspionage}
+        open={Boolean(openEspionage)}
+        onClose={() => setOpenEspionage(null)}
+      />
+
+      {/* Deep-link espionage report modal */}
+      <EspionageReportModal
+        reportId={deepLinkEspionage?.id ?? null}
+        shareToken={deepLinkEspionage?.token ?? null}
+        open={Boolean(deepLinkEspionage)}
+        onClose={() => {
+          if (manualDeepLinkEspionage) {
+            setManualDeepLinkEspionage(null);
+          } else if (urlEspionageId) {
+            setDismissedUrlEspionageId(urlEspionageId);
           }
         }}
       />

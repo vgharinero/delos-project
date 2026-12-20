@@ -118,7 +118,92 @@ export type ExpeditionStatus =
   | 'RECALLED'
   | 'COMPLETED';
 
-export type ExpeditionMissionType = 'ATTACK_PVE' | 'EXPLORE_RUINS';
+export type ExpeditionMissionType =
+  | 'ATTACK_PVE'
+  | 'EXPLORE_RUINS'
+  | 'ATTACK_PVP'
+  | 'RAID_PVP'
+  | 'SPY'
+  | 'COLONIZE'
+  | 'DEPLOY'
+  | 'INTERCEPT';
+
+export type ExpeditionCargoInput = {
+  wood?: number;
+  stone?: number;
+  grain?: number;
+  gold?: number;
+};
+
+export type ColonizationTier = 'same_island' | 'cross_island' | 'cross_realm';
+
+export type ColonizationSummaryView = {
+  ownedPolisCount: number;
+  polisCap: number;
+  canColonizeMore: boolean;
+  hasRealmCrossingRite: boolean;
+};
+
+export type EspionagePayloadView = {
+  resources?: {
+    wood: number;
+    stone: number;
+    grain: number;
+    gold: number;
+    faith: number;
+  };
+  units?: Partial<Record<UnitId, number>>;
+  defenses?: Partial<Record<DefenseId, number>>;
+  buildings?: Partial<Record<BuildingType, number>>;
+  techs?: Record<string, number>;
+  defensiveDoctrine?: DoctrineId;
+};
+
+export type EspionageReportView = {
+  id: string;
+  attackerUserId: string;
+  attackerPolisId: string;
+  defenderUserId: string;
+  defenderPolisId: string;
+  targetRealm: RealmType;
+  targetQ: number;
+  targetR: number;
+  success: boolean;
+  intelTier: 0 | 1 | 2 | 3;
+  doctrineRevealed: boolean;
+  payload: EspionagePayloadView;
+  scoutsLost: number;
+  shareToken: string | null;
+  embedTag: string | null;
+  role: 'attacker' | 'defender' | 'shared';
+  createdAt: string;
+};
+
+export type OracleMovementView = {
+  expeditionId: string;
+  ownerUserId: string;
+  ownerUsername: string | null;
+  missionType: string;
+  status: 'OUTBOUND' | 'RETURNING' | 'RECALLED';
+  isNaval: boolean;
+  originRealm: RealmType;
+  targetRealm: RealmType;
+  targetHex: AxialPoint;
+  currentHex: AxialPoint;
+  distance: number;
+  departedAt: string;
+  arrivesAt: string;
+  returnAt: string | null;
+};
+
+export type OracleScanResponse = {
+  polisId: string;
+  realm: RealmType;
+  q: number;
+  r: number;
+  oracleRange: number;
+  movements: OracleMovementView[];
+};
 
 export type ExpeditionView = {
   id: string;
@@ -170,12 +255,15 @@ export type MapPolisView = {
   id: string;
   name: string;
   isCapital: boolean;
+  era?: EraNumber;
   q: number;
   r: number;
   userId: string;
   username: string;
+  ownerUsername?: string;
   god: GodType;
   isOwn: boolean;
+  newbieProtected?: boolean;
 };
 
 export type MapPoiView = {
@@ -198,6 +286,8 @@ export type MapApiResponse = {
   realm: RealmType;
   mapSeed: string;
   fleetSpeed: number;
+  canColonize?: boolean;
+  colonization?: ColonizationSummaryView;
   islands: MapIslandView[];
   polises: MapPolisView[];
   pois: MapPoiView[];

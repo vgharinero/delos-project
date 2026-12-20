@@ -469,7 +469,13 @@
       "exploreRuins": "Explorar Ruinas",
       "centerHere": "Centrar Vista",
       "closeDrawer": "Cerrar Inspector",
-      "viewMilitary": "Abrir Ejército y Flota"
+      "viewMilitary": "Abrir Ejército y Flota",
+      "attackPvp": "Atacar Polis",
+      "raidPvp": "Saquear Polis",
+      "spy": "Espiar",
+      "deploy": "Desplegar / Fleet-Save",
+      "colonize": "Colonizar Hex",
+      "intercept": "Interceptar"
     },
     "respawningLabel": "Regenerando",
     "respawningIn": "Se regenera en {time}",
@@ -509,7 +515,46 @@
       "noEntity": "Hex sin ocupar. Selecciona un encuentro PvE para enviar una expedición.",
       "shrineHint": "Los Santuarios Sagrados se disputan en campañas de Alianza.",
       "bastionHint": "Los Bastiones de Reino son fortalezas centrales disputadas por alianzas.",
-      "pveReady": "Despacha tropas directamente desde tu polis activa ({polis})."
+      "pveReady": "Despacha tropas directamente desde tu polis activa ({polis}).",
+      "eraBadge": "Era {era}",
+      "newbieProtectedBadge": "Protegido",
+      "newbieProtectedNote": "Este estratega está bajo Protección de Novatos y no puede ser atacado ni espiado.",
+      "unconquerableNote": "Las polis personales son inconquistables. Los ataques saquean recursos sobre el almacén protegido.",
+      "deployHint": "Envía refuerzos o haz fleet-save de tropas y recursos excedentes hacia tu propia colonia.",
+      "activeOriginBadge": "Polis de Origen Activa"
+    },
+    "colonization": {
+      "tiers": {
+        "same_island": "Misma Isla · Tierra",
+        "cross_island": "Otra Isla · Barco Colono",
+        "cross_realm": "Otro Reino · Rito de Cruce"
+      },
+      "hints": {
+        "same_island": "Envía al menos una unidad terrestre con recursos de fundación para crear una colonia de Era I en tu isla.",
+        "cross_island": "Requiere un Barco Colono (Astillero, Era II) y recursos de fundación para cruzar el estrecho.",
+        "cross_realm": "Requiere un Barco Colono y el Rito de Cruce de Reinos (Templo, Era III)."
+      },
+      "capLabel": "Polis {owned}/{cap}",
+      "capReached": "Límite de polis alcanzado. Investiga Colonización en la Academia para abrir más espacios.",
+      "riteRequired": "Desbloquea el Rito de Cruce de Reinos en el Templo para colonizar otro reino."
+    },
+    "oracle": {
+      "toggleCta": "Radar Oráculo",
+      "panelTitle": "Radar del Oráculo de Vigilancia",
+      "rangeBadge": "Alcance: {range} hex",
+      "detectedCount": "{count} detectados",
+      "rescanCta": "Escanear",
+      "closePanel": "Cerrar Radar del Oráculo",
+      "scanError": "No se pudieron escanear los movimientos ahora.",
+      "scanning": "Barriendo el horizonte con el Oráculo...",
+      "noRangeHint": "Esta polis tiene alcance de Oráculo 0. Investiga Oráculo de Vigilancia o invoca visión divina para detectar flotas enemigas.",
+      "differentRealmNote": "El anillo de radar pertenece a {realm}. Cambia a ese reino para ver la capa.",
+      "clearSkies": "No se detectaron expediciones enemigas dentro del alcance del Oráculo.",
+      "unknownFleet": "Flota Desconocida",
+      "etaShort": "ETA {time}",
+      "focusCta": "Enfocar",
+      "drawerTitle": "Detectado por Oráculo",
+      "legendRing": "Alcance Oráculo"
     }
   },
   "admin": {
@@ -523,7 +568,19 @@
     "nightTruce": "Escudo de Tregua Nocturna",
     "nightTruceMode": "Modo de Tregua Nocturna",
     "saveSuccess": "¡Reglas del universo actualizadas en vivo!",
-    "returnToPolis": "Volver a la Polis"
+    "returnToPolis": "Volver a la Polis",
+    "eyebrow": "Administración en vivo",
+    "fairPlayTitle": "Reglas de Juego Limpio PvP",
+    "newbieProtectionEnabled": "Activar Protección de Novatos",
+    "newbieProtectionHint": "Protege cuentas pequeñas o nuevas de ataques y espionaje hasta que inicien PvP.",
+    "newbieProtectionMaxPoints": "Puntos Máximos de Protección",
+    "newbieProtectionRatio": "Proporción de Puntos (0.01 - 1.0)",
+    "antiBashingEnabled": "Activar Límite Anti-Bashing",
+    "antiBashingHint": "Limita cuántos ataques PvP puede lanzar un jugador sobre la misma polis en 24 horas.",
+    "antiBashingMaxAttacksPerDay": "Máx. Ataques / 24h",
+    "colonizationTitle": "Límites de Colonización",
+    "basePolisCap": "Límite Base de Polis",
+    "maxPolisCap": "Límite Máximo de Polis"
   },
   "shell": {
     "joyAmphitheater": "Anfiteatro Niv. {level}",
@@ -1038,7 +1095,8 @@
       "shipyard": "Astillero",
       "defenses": "Muralla y Defensas",
       "movements": "Movimientos Activos",
-      "simulator": "Simulador"
+      "simulator": "Simulador",
+      "espionage": "Espionaje"
     },
     "sections": {
       "humanUnits": "Tropas Mortales y Asedio",
@@ -1048,7 +1106,8 @@
       "navalFleet": "Naves de Guerra, Transporte y Exploración",
       "fixedDefenses": "Fortificaciones Fijas de la Polis",
       "activeQueue": "Cola de Reclutamiento Activa",
-      "recentReports": "Reportes de Batalla Recientes"
+      "recentReports": "Reportes de Batalla Recientes",
+      "espionageReports": "Informes de Espionaje"
     },
     "families": {
       "human": "Humano",
@@ -1106,7 +1165,8 @@
       "dispatch": "Despachar Expedición",
       "dispatching": "Despachando...",
       "max": "Máx",
-      "clear": "Limpiar"
+      "clear": "Limpiar",
+      "refresh": "Actualizar"
     },
     "prereqs": {
       "era": "Era {era}",
@@ -1353,6 +1413,16 @@
         "attacker": "Victoria",
         "defender": "Derrota",
         "draw": "Empate"
+      },
+      "missions": {
+        "ATTACK_PVE": "Asalto PvE",
+        "EXPLORE_RUINS": "Explorar Ruinas",
+        "ATTACK_PVP": "Ataque PvP",
+        "RAID_PVP": "Saqueo PvP",
+        "SPY": "Espionaje",
+        "COLONIZE": "Colonización",
+        "DEPLOY": "Despliegue / Fleet-Save",
+        "INTERCEPT": "Intercepción"
       }
     },
     "simulator": {
@@ -1400,7 +1470,37 @@
       "emptyWarning": "Selecciona al menos una unidad para despachar.",
       "landShipWarning": "Los barcos solos no pueden marchar por tierra sin tropas terrestres.",
       "confirmCta": "Lanzar Expedición",
-      "originLabel": "Polis de Origen"
+      "originLabel": "Polis de Origen",
+      "missions": {
+        "ATTACK_PVE": "Atacar PvE",
+        "EXPLORE_RUINS": "Explorar Ruinas",
+        "ATTACK_PVP": "Atacar Polis",
+        "RAID_PVP": "Saquear Recursos",
+        "SPY": "Enviar Exploradores",
+        "COLONIZE": "Fundar Colonia",
+        "DEPLOY": "Desplegar / Fleet-Save",
+        "INTERCEPT": "Interceptar Flota"
+      },
+      "routeIntercept": "Curso de Intercepción",
+      "interceptTargetTitle": "Interceptar: {owner}",
+      "unknownCommander": "Flota Desconocida",
+      "nightTruceBanner": "La Tregua Nocturna está activa en este universo. Los ataques PvP que lleguen en ventana nocturna pueden afrontar +100% defensa o ser bloqueados.",
+      "newbieBreakWarning": "Iniciar acciones hostiles PvP rompe permanentemente tu propia Protección de Novatos.",
+      "eraBadge": "Era {era}",
+      "colonizeTiers": {
+        "same_island": "Nivel I · Misma Isla (Marcha Terrestre)",
+        "cross_island": "Nivel II · Otra Isla (Requiere Barco Colono)",
+        "cross_realm": "Nivel III · Otro Reino (Requiere Rito de Cruce)"
+      },
+      "polisCapLabel": "Polis: {owned} / {cap}",
+      "foundingCostLabel": "Coste de fundación",
+      "foundingCostShort": "Tu polis de origen no tiene recursos suficientes para cubrir el coste de fundación.",
+      "fleetSaveTitle": "Fleet-Save y Refuerzos",
+      "fleetSaveHint": "Transfiere tropas y recursos excedentes a otra polis propia para resguardarlos mientras estás desconectado.",
+      "fleetSavePresetCta": "Todas las Unidades + Carga Máx.",
+      "cargoTitle": "Carga a Transferir",
+      "extraCargoTitle": "Carga Inicial Extra",
+      "cargoUsed": "Carga: {used} / {total}"
     },
     "reportModal": {
       "eyebrow": "Crónica Determinista de Batalla",
@@ -1479,7 +1579,62 @@
       "POLIS_NOT_FOUND": "Polis no encontrada.",
       "REPORT_NOT_FOUND": "Reporte no encontrado.",
       "FORBIDDEN": "Acceso denegado a este reporte.",
-      "GENERIC": "No se pudo completar la acción militar."
+      "GENERIC": "No se pudo completar la acción militar.",
+      "NIGHT_TRUCE_BLOCKED": "Los ataques PvP no pueden llegar durante la Tregua Nocturna.",
+      "NEWBIE_PROTECTION_ACTIVE": "El jugador objetivo está bajo Protección de Novatos.",
+      "ANTI_BASHING_LIMIT": "Se alcanzó el límite diario anti-bashing contra esta polis.",
+      "COLONY_SHIP_REQUIRED": "Colonizar otra isla u otro reino requiere al menos un Barco Colono.",
+      "LAND_UNIT_REQUIRED": "Colonizar en la misma isla requiere al menos una unidad terrestre.",
+      "POLIS_CAP_REACHED": "Has alcanzado tu límite actual de polis. Investiga Colonización para expandirte.",
+      "HEX_OCCUPIED": "Este hexágono ya está ocupado por una polis o un POI.",
+      "INVALID_TILE": "Este hexágono no es terreno edificable.",
+      "INSUFFICIENT_CARGO_CAPACITY": "La carga seleccionada supera la capacidad de la flota.",
+      "INTERCEPT_IMPOSSIBLE": "Tu flota no puede alcanzar ningún punto antes de que el objetivo termine su viaje.",
+      "INTERCEPT_CROSS_REALM_UNSUPPORTED": "La intercepción debe lanzarse desde el mismo reino que la expedición objetivo.",
+      "TARGET_EXPEDITION_NOT_FOUND": "Expedición objetivo activa no encontrada.",
+      "TARGET_POLIS_NOT_FOUND": "Polis objetivo no encontrada.",
+      "CANNOT_TARGET_SELF": "No puedes atacar ni interceptar tu propia polis o expedición.",
+      "SAME_POLIS": "No puedes desplegar hacia la misma polis de origen.",
+      "ESPIONAGE_REPORT_NOT_FOUND": "Informe de espionaje no encontrado.",
+      "DEFENDER_NOT_FOUND": "Cuenta defensora no encontrada."
+    },
+    "espionageModal": {
+      "eyebrow": "Oráculo y Exploradores",
+      "title": "Informe de Espionaje",
+      "loading": "Descifrando pergaminos de exploración...",
+      "notFound": "Informe de espionaje no encontrado o acceso denegado.",
+      "empty": "Aún no hay informes de espionaje registrados.",
+      "emptyHint": "Selecciona una polis rival en el mapa y envía exploradores para reunir inteligencia.",
+      "roleAttacker": "Inteligencia Propia",
+      "roleDefender": "Alerta de Seguridad",
+      "roleShared": "Informe Compartido",
+      "outcomeSuccess": "Infiltración Exitosa",
+      "outcomeFailed": "Exploradores Capturados",
+      "tierBadge": "Nivel {tier}",
+      "scoutsLost": "Exploradores perdidos: {count}",
+      "defenderAlertTitle": "Exploradores enemigos se infiltraron",
+      "defenderCaughtTitle": "Exploradores enemigos interceptados",
+      "defenderAlertBody": "El contraespionaje oculta la información exacta obtenida por el atacante. Revisa tu doctrina defensiva y tus Torres de Vigía.",
+      "failedBannerTitle": "Tus exploradores fueron interceptados",
+      "failedBannerBody": "No se obtuvo inteligencia válida. Se perdieron {count} explorador(es) en el intento.",
+      "doctrineSection": "Doctrina Defensiva",
+      "doctrineHidden": "Oculta",
+      "doctrineHiddenHint": "Se requiere un nivel de espionaje mayor o poder del Oráculo para revelar la doctrina.",
+      "doctrineRevealedTag": "Doctrina Revelada",
+      "resourcesSection": "Recursos Almacenados",
+      "militarySection": "Guarnición y Defensas",
+      "garrisonUnits": "Unidades Estacionadas",
+      "fixedDefenses": "Defensas Fijas de Muralla",
+      "infrastructureSection": "Edificios y Academia",
+      "buildingsLabel": "Edificios",
+      "techsLabel": "Tecnologías",
+      "noneObserved": "Ninguno observado",
+      "tierDescriptions": {
+        "0": "Sin inteligencia obtenida.",
+        "1": "Reconocimiento básico: recursos almacenados revelados.",
+        "2": "Reconocimiento táctico: recursos, guarnición y defensas reveladas.",
+        "3": "Infiltración profunda: recursos, fuerzas, defensas, edificios y tecnologías reveladas."
+      }
     }
   }
 }
