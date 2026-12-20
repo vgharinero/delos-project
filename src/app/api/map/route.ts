@@ -14,6 +14,7 @@ import { RealmIdSchema } from '@/lib/game/registries';
 import { getServerStatus } from '@/lib/game/server-state';
 import { syncRealmPoiRespawns } from '@/lib/game/sync';
 import { getRealmTerritoriesSummary } from '@/lib/game/territory-actions';
+import { getActiveRealmTitan } from '@/lib/game/titan-actions';
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -36,7 +37,10 @@ export async function GET(req: Request) {
 
   // Lazily restore respawning POIs and advance any due active expeditions
   await syncRealmPoiRespawns(realm, { db, now });
-  const activeExpeditions = await getActiveMapExpeditions(db, realm, now);
+  const [activeExpeditions, realmTitan] = await Promise.all([
+    getActiveMapExpeditions(db, realm, now),
+    getActiveRealmTitan(db, realm, now),
+  ]);
 
   const realmPolises = await db
     .select({
@@ -44,6 +48,7 @@ export async function GET(req: Request) {
       name: polises.name,
       isCapital: polises.isCapital,
       era: polises.era,
+      skinId: polises.skinId,
       q: polises.q,
       r: polises.r,
       userId: polises.userId,
@@ -92,6 +97,7 @@ export async function GET(req: Request) {
     pois: realmPois,
     territories: territorySummary.territories,
     hegemon: territorySummary.hegemon,
+    titan: realmTitan,
     expeditions: activeExpeditions,
   });
 }

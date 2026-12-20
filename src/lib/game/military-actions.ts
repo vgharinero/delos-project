@@ -15,6 +15,7 @@ import {
   users,
   worldPois,
   worldTerritories,
+  worldTitans,
 } from '@/db/schema';
 import {
   canonicalAlliancePair,
@@ -84,6 +85,7 @@ import {
   syncUnitQueues,
   syncUserExpeditions,
   syncUserProgression,
+  syncWorldTitans,
   type ExpeditionCargo,
 } from './sync';
 
@@ -702,7 +704,8 @@ export type DispatchMissionType =
   | 'CAPTURE_TERRITORY'
   | 'ATTACK_SAC'
   | 'DEFEND_SAC'
-  | 'TRANSPORT';
+  | 'TRANSPORT'
+  | 'ATTACK_TITAN';
 
 export async function dispatchExpedition(
   db: DelosDatabase,
@@ -716,6 +719,7 @@ export async function dispatchExpedition(
     targetPolisId?: string;
     targetTerritoryId?: string;
     targetExpeditionId?: string;
+    targetTitanId?: string;
     sacGroupId?: string;
     targetRealm?: RealmId;
     targetQ?: number;
@@ -1561,6 +1565,39 @@ export async function dispatchExpedition(
         },
         interceptPlan,
       };
+    } else if (mission === 'ATTACK_TITAN') {
+      if (!input.targetTitanId) {
+        throw new MilitaryActionError(
+          400,
+          'TARGET_REQUIRED',
+          'targetTitanId is required for ATTACK_TITAN'
+        );
+      }
+      await syncWorldTitans(tx, now);
+      const [titan] = await tx
+        .select()
+        .from(worldTitans)
+        .where(eq(worldTitans.id, input.targetTitanId))
+        .limit(1);
+      if (!titan) {
+        throw new MilitaryActionError(
+          404,
+          'TITAN_NOT_FOUND',
+          'World Titan not found'
+        );
+      }
+      if (titan.status !== 'ACTIVE' || titan.currentHp <= 0) {
+        throw new MilitaryActionError(
+          409,
+          'TITAN_NOT_ACTIVE',
+          `World Titan is not active (status: ${titan.status})`
+        );
+      }
+      targetRealm = titan.realm;
+      targetQ = titan.q;
+      targetR = titan.r;
+      targetType = 'hex';
+      targetId = titan.id;
     } else {
       throw new MilitaryActionError(
         400,

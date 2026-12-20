@@ -66,6 +66,10 @@ export const serverConfig = pgTable('server_config', {
   antiPushingMaxDailyGift: integer('anti_pushing_max_daily_gift')
     .notNull()
     .default(2000),
+  universeMode: text('universe_mode')
+    .$type<UniverseMode>()
+    .notNull()
+    .default('CONTINUOUS'),
   initializedAt: timestamp('initialized_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -80,6 +84,10 @@ export const users = pgTable('users', {
   god: text('god').$type<MajorGodId>().notNull(),
   ambrosia: integer('ambrosia').notNull().default(50),
   relics: integer('relics').notNull().default(0),
+  equippedFrame: text('equipped_frame'),
+  equippedTitle: text('equipped_title'),
+  equippedTheme: text('equipped_theme'),
+  glory: integer('glory').notNull().default(0),
   preferredLocale: localeEnum('preferred_locale').notNull().default('en'),
   newbieProtectionBrokenAt: timestamp('newbie_protection_broken_at', {
     withTimezone: true,
@@ -119,6 +127,8 @@ export const polises = pgTable(
       .$type<DoctrineId>()
       .notNull()
       .default('PHALANX'),
+    skinId: text('skin_id'),
+    notes: text('notes').notNull().default(''),
     q: integer('q').notNull(),
     r: integer('r').notNull(),
     wood: integer('wood').notNull().default(500),
@@ -341,7 +351,18 @@ export type ExpeditionMissionType =
   | 'GARRISON'
   | 'CAPTURE_TERRITORY'
   | 'ATTACK_SAC'
-  | 'DEFEND_SAC';
+  | 'DEFEND_SAC'
+  | 'ATTACK_TITAN';
+export type UniverseMode = 'CONTINUOUS' | 'SEASON';
+export type ForumCategory =
+  | 'ANNOUNCEMENTS'
+  | 'DIPLOMACY'
+  | 'HALL_OF_BATTLES'
+  | 'MARKET'
+  | 'TAVERN'
+  | 'ALLIANCE_PRIVATE';
+export type TitanKey = 'kronos' | 'typhon' | 'atlas';
+export type TitanStatus = 'ANNOUNCED' | 'ACTIVE' | 'DEFEATED' | 'EXPIRED';
 export type TerritoryType = 'SACRED_SHRINE' | 'REALM_BASTION';
 export type AllianceRole = 'FOUNDER' | 'LEADER' | 'OFFICER' | 'MEMBER';
 export type AllianceApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
@@ -783,6 +804,178 @@ export const transferLedger = pgTable(
       table.receiverUserId,
       table.dayKey
     ),
+  ]
+);
+
+export const forumThreads = pgTable(
+  'forum_threads',
+  {
+    id: text('id').primaryKey(),
+    category: text('category').$type<ForumCategory>().notNull(),
+    allianceId: text('alliance_id').references(() => alliances.id, {
+      onDelete: 'cascade',
+    }),
+    authorUserId: text('author_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    pinned: boolean('pinned').notNull().default(false),
+    locked: boolean('locked').notNull().default(false),
+    hidden: boolean('hidden').notNull().default(false),
+    replyCount: integer('reply_count').notNull().default(0),
+    lastPostAt: timestamp('last_post_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('forum_threads_category_last_post_idx').on(
+      table.category,
+      table.lastPostAt
+    ),
+    index('forum_threads_alliance_last_post_idx').on(
+      table.allianceId,
+      table.lastPostAt
+    ),
+    index('forum_threads_author_user_id_idx').on(table.authorUserId),
+  ]
+);
+
+export const forumPosts = pgTable(
+  'forum_posts',
+  {
+    id: text('id').primaryKey(),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => forumThreads.id, { onDelete: 'cascade' }),
+    authorUserId: text('author_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bodyMd: text('body_md').notNull(),
+    embedsJson: text('embeds_json')
+      .notNull()
+      .default('{"reports":[],"espionage":[],"coords":[]}'),
+    hidden: boolean('hidden').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('forum_posts_thread_created_idx').on(table.threadId, table.createdAt),
+    index('forum_posts_author_user_id_idx').on(table.authorUserId),
+  ]
+);
+
+export const worldTitans = pgTable(
+  'world_titans',
+  {
+    id: text('id').primaryKey(),
+    titanKey: text('titan_key').$type<TitanKey>().notNull(),
+    realm: text('realm').$type<RealmId>().notNull(),
+    q: integer('q').notNull(),
+    r: integer('r').notNull(),
+    maxHp: integer('max_hp').notNull(),
+    currentHp: integer('current_hp').notNull(),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    status: text('status').$type<TitanStatus>().notNull().default('ANNOUNCED'),
+    rewardsDistributedAt: timestamp('rewards_distributed_at', {
+      withTimezone: true,
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('world_titans_status_window_idx').on(
+      table.status,
+      table.startsAt,
+      table.endsAt
+    ),
+    index('world_titans_realm_status_idx').on(table.realm, table.status),
+  ]
+);
+
+export const titanContributions = pgTable(
+  'titan_contributions',
+  {
+    id: text('id').primaryKey(),
+    titanId: text('titan_id')
+      .notNull()
+      .references(() => worldTitans.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    allianceId: text('alliance_id').references(() => alliances.id, {
+      onDelete: 'set null',
+    }),
+    damage: integer('damage').notNull().default(0),
+    attacksCount: integer('attacks_count').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('titan_contributions_titan_user_uidx').on(
+      table.titanId,
+      table.userId
+    ),
+    index('titan_contributions_titan_damage_idx').on(
+      table.titanId,
+      table.damage
+    ),
+  ]
+);
+
+export const titanRewardsClaimed = pgTable(
+  'titan_rewards_claimed',
+  {
+    id: text('id').primaryKey(),
+    titanId: text('titan_id')
+      .notNull()
+      .references(() => worldTitans.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    relicsAwarded: integer('relics_awarded').notNull().default(0),
+    ambrosiaAwarded: integer('ambrosia_awarded').notNull().default(0),
+    titleUnlocked: text('title_unlocked'),
+    claimedAt: timestamp('claimed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('titan_rewards_claimed_titan_user_uidx').on(
+      table.titanId,
+      table.userId
+    ),
+    index('titan_rewards_claimed_user_id_idx').on(table.userId),
+  ]
+);
+
+export const userCosmetics = pgTable(
+  'user_cosmetics',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    cosmeticId: text('cosmetic_id').notNull(),
+    unlockedAt: timestamp('unlocked_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('user_cosmetics_user_cosmetic_uidx').on(
+      table.userId,
+      table.cosmeticId
+    ),
+    index('user_cosmetics_user_id_idx').on(table.userId),
   ]
 );
 
