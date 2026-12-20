@@ -16,6 +16,13 @@ const patchSchema = z.object({
   nightTruceMode: NightTruceModeSchema.optional(),
   nightTruceStartHour: z.number().int().min(0).max(23).optional(),
   nightTruceEndHour: z.number().int().min(0).max(23).optional(),
+  newbieProtectionEnabled: z.boolean().optional(),
+  newbieProtectionMaxPoints: z.number().int().min(0).max(1000000).optional(),
+  newbieProtectionRatio: z.number().min(0.01).max(1).optional(),
+  antiBashingEnabled: z.boolean().optional(),
+  antiBashingMaxAttacksPerDay: z.number().int().min(1).max(100).optional(),
+  basePolisCap: z.number().int().min(1).max(20).optional(),
+  maxPolisCap: z.number().int().min(1).max(50).optional(),
 });
 
 export async function GET() {

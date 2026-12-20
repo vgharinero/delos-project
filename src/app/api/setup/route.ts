@@ -49,6 +49,13 @@ export async function GET() {
         pveDensity: status.config.pveDensity,
         nightTruceEnabled: status.config.nightTruceEnabled,
         nightTruceMode: status.config.nightTruceMode,
+        newbieProtectionEnabled: status.config.newbieProtectionEnabled,
+        newbieProtectionMaxPoints: status.config.newbieProtectionMaxPoints,
+        newbieProtectionRatio: status.config.newbieProtectionRatio,
+        antiBashingEnabled: status.config.antiBashingEnabled,
+        antiBashingMaxAttacksPerDay: status.config.antiBashingMaxAttacksPerDay,
+        basePolisCap: status.config.basePolisCap,
+        maxPolisCap: status.config.maxPolisCap,
       },
     });
   } catch (err) {

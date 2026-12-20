@@ -43,6 +43,21 @@ export const serverConfig = pgTable('server_config', {
     .default('OFF'),
   nightTruceStartHour: integer('night_truce_start_hour').notNull().default(0),
   nightTruceEndHour: integer('night_truce_end_hour').notNull().default(7),
+  newbieProtectionEnabled: boolean('newbie_protection_enabled')
+    .notNull()
+    .default(true),
+  newbieProtectionMaxPoints: integer('newbie_protection_max_points')
+    .notNull()
+    .default(500),
+  newbieProtectionRatio: doublePrecision('newbie_protection_ratio')
+    .notNull()
+    .default(0.2),
+  antiBashingEnabled: boolean('anti_bashing_enabled').notNull().default(true),
+  antiBashingMaxAttacksPerDay: integer('anti_bashing_max_attacks_per_day')
+    .notNull()
+    .default(6),
+  basePolisCap: integer('base_polis_cap').notNull().default(2),
+  maxPolisCap: integer('max_polis_cap').notNull().default(8),
   initializedAt: timestamp('initialized_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -58,6 +73,9 @@ export const users = pgTable('users', {
   ambrosia: integer('ambrosia').notNull().default(50),
   relics: integer('relics').notNull().default(0),
   preferredLocale: localeEnum('preferred_locale').notNull().default('en'),
+  newbieProtectionBrokenAt: timestamp('newbie_protection_broken_at', {
+    withTimezone: true,
+  }),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -300,7 +318,16 @@ export const divinePowerCooldowns = pgTable(
 
 export type UnitQueueKind = 'unit' | 'defense';
 export type ExpeditionTargetType = 'poi' | 'polis' | 'territory' | 'hex';
-export type ExpeditionMissionType = 'ATTACK_PVE' | 'EXPLORE_RUINS' | 'RETURN';
+export type ExpeditionMissionType =
+  | 'ATTACK_PVE'
+  | 'EXPLORE_RUINS'
+  | 'ATTACK_PVP'
+  | 'RAID_PVP'
+  | 'SPY'
+  | 'COLONIZE'
+  | 'DEPLOY'
+  | 'INTERCEPT'
+  | 'RETURN';
 export type ExpeditionStatus = 'OUTBOUND' | 'RETURNING' | 'COMPLETED' | 'RECALLED';
 export type CombatWinner = 'attacker' | 'defender' | 'draw';
 
@@ -374,6 +401,8 @@ export const expeditions = pgTable(
     targetR: integer('target_r').notNull(),
     targetType: text('target_type').$type<ExpeditionTargetType>().notNull(),
     targetId: text('target_id'),
+    targetExpeditionId: text('target_expedition_id'),
+    interceptHexJson: text('intercept_hex_json'),
     missionType: text('mission_type').$type<ExpeditionMissionType>().notNull(),
     doctrine: text('doctrine').$type<DoctrineId>().notNull(),
     isNaval: boolean('is_naval').notNull().default(false),
@@ -438,6 +467,41 @@ export const combatReports = pgTable(
   (table) => [
     index('combat_reports_attacker_user_id_idx').on(table.attackerUserId),
     index('combat_reports_defender_user_id_idx').on(table.defenderUserId),
+  ]
+);
+
+export const espionageReports = pgTable(
+  'espionage_reports',
+  {
+    id: text('id').primaryKey(),
+    attackerUserId: text('attacker_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    attackerPolisId: text('attacker_polis_id').references(() => polises.id, {
+      onDelete: 'set null',
+    }),
+    defenderUserId: text('defender_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    defenderPolisId: text('defender_polis_id').references(() => polises.id, {
+      onDelete: 'set null',
+    }),
+    targetRealm: text('target_realm').$type<RealmId>().notNull(),
+    targetQ: integer('target_q').notNull(),
+    targetR: integer('target_r').notNull(),
+    success: boolean('success').notNull(),
+    intelTier: integer('intel_tier').notNull().default(0),
+    doctrineRevealed: boolean('doctrine_revealed').notNull().default(false),
+    payloadJson: text('payload_json').notNull(),
+    scoutsLost: integer('scouts_lost').notNull().default(0),
+    shareToken: text('share_token').notNull().unique(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('espionage_reports_attacker_user_id_idx').on(table.attackerUserId),
+    index('espionage_reports_defender_user_id_idx').on(table.defenderUserId),
   ]
 );
 
