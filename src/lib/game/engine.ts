@@ -1,19 +1,38 @@
-import type { BuildingType, GodType } from '@/db/schema';
 import {
   BASE_FAITH_CAPACITY,
   BASE_STORAGE_CAPACITY,
+  BASE_WORKERS_CAPACITY,
   BUILDINGS,
-  GODS,
   type CoreResourceKey,
   type ResourceKey,
 } from './constants';
+import {
+  collectModifiersForContext,
+  evaluateModifiers,
+  type ModifierEntry,
+  type ModifierPipelineResult,
+} from './modifiers';
+import type {
+  BuildingId,
+  EraNumber,
+  MajorGodId,
+  MinorGodId,
+  ModifierTarget,
+  RealmId,
+} from './registries';
 
-export type BuildingLevelMap = Partial<Record<BuildingType, number>>;
+export type BuildingLevelMap = Partial<Record<BuildingId, number>>;
 
 export type ServerSpeedConfig = {
   resourceSpeed: number;
   buildSpeed: number;
   fleetSpeed: number;
+};
+
+export type PolisEconomyOptions = {
+  realm?: RealmId;
+  minorGods?: MinorGodId[];
+  extraModifiers?: ModifierEntry[];
 };
 
 export type PolisConstraintsSummary = {
@@ -34,11 +53,23 @@ export type PolisConstraintsSummary = {
   };
 };
 
+export type PolisEconomyBreakdowns = {
+  ratesPerHour: Record<ResourceKey, ModifierPipelineResult>;
+  storageCapacity: ModifierPipelineResult;
+  faithCapacity: ModifierPipelineResult;
+  protectedStorageRatio: ModifierPipelineResult;
+  maxWorkers: ModifierPipelineResult;
+  joy: ModifierPipelineResult;
+};
+
 export type PolisEconomy = {
   ratesPerHour: Record<ResourceKey, number>;
   baseRatesPerHour: Record<ResourceKey, number>;
   storageCapacity: Record<ResourceKey, number>;
+  protectedStorage: Record<CoreResourceKey, number>;
+  protectedStorageRatio: number;
   constraints: PolisConstraintsSummary;
+  breakdowns: PolisEconomyBreakdowns;
 };
 
 export type ResourcePoolState = {
@@ -54,15 +85,22 @@ export type ResourcePoolState = {
   faithFraction: number;
 };
 
+const PRODUCTION_TARGET_BY_RESOURCE: Record<CoreResourceKey, ModifierTarget> = {
+  wood: 'wood_production',
+  stone: 'stone_production',
+  grain: 'grain_production',
+  gold: 'gold_production',
+};
+
 export function getBuildingLevel(
   levels: BuildingLevelMap,
-  type: BuildingType
+  type: BuildingId
 ): number {
   return levels[type] ?? 0;
 }
 
 export function getUpgradeCost(
-  type: BuildingType,
+  type: BuildingId,
   targetLevel: number
 ): Record<CoreResourceKey, number> {
   const def = BUILDINGS[type];
@@ -76,90 +114,163 @@ export function getUpgradeCost(
 }
 
 export function getUpgradeDurationSeconds(
-  type: BuildingType,
+  type: BuildingId,
   targetLevel: number,
-  godId: GodType,
+  godId: MajorGodId,
   buildSpeed: number,
-  agoraLevel = 1
+  agoraLevel = 1,
+  options?: PolisEconomyOptions
 ): number {
   const def = BUILDINGS[type];
-  const god = GODS[godId];
   const exponent = Math.max(0, targetLevel - 1);
   const rawSeconds = def.baseTimeSeconds * Math.pow(def.timeFactor, exponent);
   // Higher Agora level provides a modest civic build-speed reduction (up to 35%)
   const agoraFactor = Math.max(0.65, 1 - Math.max(0, agoraLevel - 1) * 0.025);
   const speed = Math.max(0.1, buildSpeed);
-  const adjusted = (rawSeconds * god.buildTimeMultiplier * agoraFactor) / speed;
-  return Math.max(3, Math.round(adjusted));
+
+  const modifiers: ModifierEntry[] = [
+    ...collectModifiersForContext({
+      majorGod: godId,
+      minorGods: options?.minorGods,
+      realm: options?.realm,
+      extraModifiers: options?.extraModifiers,
+    }),
+    {
+      source: 'era',
+      sourceId: 'agora_civic_speed',
+      target: 'build_time',
+      operation: 'mul',
+      value: agoraFactor,
+    },
+    {
+      source: 'server_config',
+      sourceId: 'server_build_speed',
+      target: 'build_time',
+      operation: 'mul',
+      value: 1 / speed,
+    },
+  ];
+
+  const result = evaluateModifiers({
+    target: 'build_time',
+    base: rawSeconds,
+    modifiers,
+    clamp: { min: 3 },
+  });
+
+  return Math.max(3, Math.round(result.final));
 }
 
 export function canMeetPrerequisites(
-  type: BuildingType,
-  levels: BuildingLevelMap
+  type: BuildingId,
+  levels: BuildingLevelMap,
+  polisEra?: EraNumber
 ): boolean {
-  const req = BUILDINGS[type].prerequisite;
-  if (!req) return true;
-  return getBuildingLevel(levels, req.type) >= req.level;
+  const def = BUILDINGS[type];
+  if (polisEra !== undefined && polisEra < def.minEra) {
+    return false;
+  }
+  return def.prerequisites.every(
+    (req) => getBuildingLevel(levels, req.type) >= req.level
+  );
 }
 
 export function computePolisEconomy(
   levels: BuildingLevelMap,
-  godId: GodType,
+  godId: MajorGodId,
   serverSpeed: Pick<ServerSpeedConfig, 'resourceSpeed'>,
-  currentFaithAmount = 0
+  currentFaithAmount = 0,
+  options?: PolisEconomyOptions
 ): PolisEconomy {
-  const god = GODS[godId];
+  const contextModifiers = collectModifiersForContext({
+    majorGod: godId,
+    minorGods: options?.minorGods,
+    realm: options?.realm,
+    extraModifiers: options?.extraModifiers,
+  });
+
   const agoraLevel = getBuildingLevel(levels, 'AGORA');
-  const grainLevel = getBuildingLevel(levels, 'GRAIN_FARM');
   const templeLevel = getBuildingLevel(levels, 'TEMPLE');
   const amphitheaterLevel = getBuildingLevel(levels, 'AMPHITHEATER');
   const warehouseLevel = getBuildingLevel(levels, 'WAREHOUSE');
 
-  // Workers available scales with Agora and Grain Farm, plus patron god blessing
-  const maxWorkers =
-    20 +
-    agoraLevel * 12 +
-    grainLevel * 3 +
-    god.workersBonus;
-
   let usedWorkers = 0;
+  let workersCapFromBuildings = 0;
   let joyDeltaFromBuildings = 0;
 
   for (const def of Object.values(BUILDINGS)) {
     const lvl = getBuildingLevel(levels, def.id);
     if (lvl <= 0) continue;
     usedWorkers += lvl * def.workersPerLevel;
+    workersCapFromBuildings += lvl * def.workersCapacityPerLevel;
     joyDeltaFromBuildings += lvl * def.joyPerLevel;
   }
+
+  // Workers cap driven primarily by HOUSING + AGORA base + GRAIN_FARM support
+  const maxWorkersResult = evaluateModifiers({
+    target: 'workers_cap',
+    base: BASE_WORKERS_CAPACITY + workersCapFromBuildings,
+    modifiers: contextModifiers,
+    clamp: { min: 1 },
+  });
+  const maxWorkers = Math.floor(maxWorkersResult.final);
 
   const workerEfficiency =
     usedWorkers <= maxWorkers || usedWorkers === 0
       ? 1
       : Math.max(0.35, maxWorkers / usedWorkers);
 
-  // Joy baseline + civic buildings + patron god bonus
-  const baseJoy = 10;
-  const maxJoy = 30 + agoraLevel * 3 + amphitheaterLevel * 5 + Math.max(0, god.joyBonus);
-  const rawJoy = baseJoy + joyDeltaFromBuildings + god.joyBonus;
-  const currentJoy = Math.max(0, Math.min(maxJoy, rawJoy));
+  // Positive flat joy bonuses expand the civic cap proportionally
+  const positiveJoyModSum = contextModifiers
+    .filter((m) => m.target === 'joy_flat' && m.operation === 'add' && m.value > 0)
+    .reduce((acc, m) => acc + m.value, 0);
 
-  // Joy affects production: neutral around 12; surplus up to +20%, deficit down to -30%
+  const maxJoy = 30 + agoraLevel * 3 + amphitheaterLevel * 5 + positiveJoyModSum;
+  const joyResult = evaluateModifiers({
+    target: 'joy_flat',
+    base: 10 + joyDeltaFromBuildings,
+    modifiers: contextModifiers,
+    clamp: { min: 0, max: maxJoy },
+  });
+  const currentJoy = joyResult.final;
+
+  // Joy affects physical production: neutral around 12; surplus up to +20%, deficit down to -30%
   const joyBalance = currentJoy - 12;
   const joyMultiplier =
     joyBalance >= 0
       ? Math.min(1.2, 1 + joyBalance * 0.01)
       : Math.max(0.7, 1 + joyBalance * 0.025);
 
-  const storagePerCore = Math.floor(
-    (BASE_STORAGE_CAPACITY + warehouseLevel * BUILDINGS.WAREHOUSE.storageBonusPerLevel) *
-      god.storageBonus
-  );
+  const storageResult = evaluateModifiers({
+    target: 'storage_capacity',
+    base:
+      BASE_STORAGE_CAPACITY +
+      warehouseLevel * BUILDINGS.WAREHOUSE.storageBonusPerLevel,
+    modifiers: contextModifiers,
+    clamp: { min: 100 },
+  });
+  const storagePerCore = Math.floor(storageResult.final);
 
-  const faithCapacity = Math.floor(
-    (BASE_FAITH_CAPACITY + templeLevel * 80) * god.faithBonus
-  );
+  const baseProtectedRatio =
+    warehouseLevel > 0 ? BUILDINGS.WAREHOUSE.protectedStorageRatio : 0;
+  const protectedRatioResult = evaluateModifiers({
+    target: 'warehouse_protection_ratio',
+    base: baseProtectedRatio,
+    modifiers: warehouseLevel > 0 ? contextModifiers : [],
+    clamp: { min: 0, max: 0.5 },
+  });
+  const protectedStorageRatio = protectedRatioResult.final;
+  const protectedPerCore = Math.floor(storagePerCore * protectedStorageRatio);
 
-  const productionRate = (buildingType: BuildingType, baseIdleRate: number) => {
+  const faithCapacityResult = evaluateModifiers({
+    target: 'faith_capacity',
+    base: BASE_FAITH_CAPACITY + templeLevel * 80,
+    modifiers: contextModifiers,
+    clamp: { min: 50 },
+  });
+  const faithCapacity = Math.floor(faithCapacityResult.final);
+
+  const productionRate = (buildingType: BuildingId, baseIdleRate: number) => {
     const def = BUILDINGS[buildingType];
     const lvl = getBuildingLevel(levels, buildingType);
     if (lvl <= 0) return baseIdleRate;
@@ -176,45 +287,66 @@ export function computePolisEconomy(
 
   const speed = Math.max(0.1, serverSpeed.resourceSpeed);
 
+  const evaluateCoreRate = (key: CoreResourceKey): ModifierPipelineResult =>
+    evaluateModifiers({
+      target: PRODUCTION_TARGET_BY_RESOURCE[key],
+      base: baseRatesPerHour[key],
+      modifiers: [
+        ...contextModifiers,
+        {
+          source: 'era',
+          sourceId: 'civic_joy',
+          target: PRODUCTION_TARGET_BY_RESOURCE[key],
+          operation: 'mul',
+          value: joyMultiplier,
+        },
+        {
+          source: 'era',
+          sourceId: 'civic_workers',
+          target: PRODUCTION_TARGET_BY_RESOURCE[key],
+          operation: 'mul',
+          value: workerEfficiency,
+        },
+        {
+          source: 'server_config',
+          sourceId: 'server_resource_speed',
+          target: PRODUCTION_TARGET_BY_RESOURCE[key],
+          operation: 'mul',
+          value: speed,
+        },
+      ],
+      clamp: { min: 0 },
+    });
+
+  const woodRateResult = evaluateCoreRate('wood');
+  const stoneRateResult = evaluateCoreRate('stone');
+  const grainRateResult = evaluateCoreRate('grain');
+  const goldRateResult = evaluateCoreRate('gold');
+
+  const faithRateResult = evaluateModifiers({
+    target: 'faith_production',
+    base: baseRatesPerHour.faith,
+    modifiers: [
+      ...contextModifiers,
+      {
+        source: 'server_config',
+        sourceId: 'server_resource_speed',
+        target: 'faith_production',
+        operation: 'mul',
+        value: speed,
+      },
+    ],
+    clamp: { min: 0 },
+  });
+
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+
   const ratesPerHour: Record<ResourceKey, number> = {
-    wood:
-      Math.round(
-        baseRatesPerHour.wood *
-          god.resourceBonuses.wood *
-          joyMultiplier *
-          workerEfficiency *
-          speed *
-          100
-      ) / 100,
-    stone:
-      Math.round(
-        baseRatesPerHour.stone *
-          god.resourceBonuses.stone *
-          joyMultiplier *
-          workerEfficiency *
-          speed *
-          100
-      ) / 100,
-    grain:
-      Math.round(
-        baseRatesPerHour.grain *
-          god.resourceBonuses.grain *
-          joyMultiplier *
-          workerEfficiency *
-          speed *
-          100
-      ) / 100,
-    gold:
-      Math.round(
-        baseRatesPerHour.gold *
-          god.resourceBonuses.gold *
-          joyMultiplier *
-          workerEfficiency *
-          speed *
-          100
-      ) / 100,
-    faith:
-      Math.round(baseRatesPerHour.faith * god.faithBonus * speed * 100) / 100,
+    wood: round2(woodRateResult.final),
+    stone: round2(stoneRateResult.final),
+    grain: round2(grainRateResult.final),
+    gold: round2(goldRateResult.final),
+    faith: round2(faithRateResult.final),
   };
 
   return {
@@ -227,6 +359,13 @@ export function computePolisEconomy(
       gold: storagePerCore,
       faith: faithCapacity,
     },
+    protectedStorage: {
+      wood: protectedPerCore,
+      stone: protectedPerCore,
+      grain: protectedPerCore,
+      gold: protectedPerCore,
+    },
+    protectedStorageRatio,
     constraints: {
       workers: {
         used: usedWorkers,
@@ -243,6 +382,20 @@ export function computePolisEconomy(
         max: faithCapacity,
         ratePerHour: ratesPerHour.faith,
       },
+    },
+    breakdowns: {
+      ratesPerHour: {
+        wood: woodRateResult,
+        stone: stoneRateResult,
+        grain: grainRateResult,
+        gold: goldRateResult,
+        faith: faithRateResult,
+      },
+      storageCapacity: storageResult,
+      faithCapacity: faithCapacityResult,
+      protectedStorageRatio: protectedRatioResult,
+      maxWorkers: maxWorkersResult,
+      joy: joyResult,
     },
   };
 }

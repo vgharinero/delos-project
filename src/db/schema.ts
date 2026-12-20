@@ -9,44 +9,14 @@ import {
   timestamp,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-
-export const realmEnum = pgEnum('realm_type', [
-  'OLYMPUS',
-  'ATLANTIS',
-  'TARTARUS',
-  'SKY',
-  'ELYSIAN_FIELDS',
-  'GARDEN_OF_HESPERIDES',
-]);
-
-export const godEnum = pgEnum('god_type', [
-  'ZEUS',
-  'POSEIDON',
-  'HADES',
-  'HERA',
-  'DEMETER',
-  'HESTIA',
-]);
-
-export const buildingTypeEnum = pgEnum('building_type', [
-  'LUMBER_MILL',
-  'STONE_QUARRY',
-  'GRAIN_FARM',
-  'GOLD_MINE',
-  'AGORA',
-  'TEMPLE',
-  'AMPHITHEATER',
-  'WAREHOUSE',
-  'BARRACKS',
-  'SHIPYARD',
-]);
-
-export const poiTypeEnum = pgEnum('poi_type', [
-  'MONSTER_LAIR',
-  'BARBARIAN_CAMP',
-  'SACRED_SHRINE',
-  'ANCIENT_RUINS',
-]);
+import type {
+  BuildingId,
+  EraNumber,
+  MajorGodId,
+  NightTruceMode,
+  PoiId,
+  RealmId,
+} from '@/lib/game/registries';
 
 export const userRoleEnum = pgEnum('user_role', ['ADMIN', 'PLAYER']);
 export const localeEnum = pgEnum('locale_type', ['en', 'es']);
@@ -59,7 +29,11 @@ export const serverConfig = pgTable('server_config', {
   buildSpeed: doublePrecision('build_speed').notNull().default(1),
   fleetSpeed: doublePrecision('fleet_speed').notNull().default(1),
   pveDensity: text('pve_density').notNull().default('normal'),
-  nightTruceEnabled: boolean('night_truce_enabled').notNull().default(true),
+  nightTruceEnabled: boolean('night_truce_enabled').notNull().default(false),
+  nightTruceMode: text('night_truce_mode')
+    .$type<NightTruceMode>()
+    .notNull()
+    .default('OFF'),
   nightTruceStartHour: integer('night_truce_start_hour').notNull().default(0),
   nightTruceEndHour: integer('night_truce_end_hour').notNull().default(7),
   initializedAt: timestamp('initialized_at', { withTimezone: true })
@@ -73,7 +47,7 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   role: userRoleEnum('role').notNull().default('PLAYER'),
-  god: godEnum('god').notNull(),
+  god: text('god').$type<MajorGodId>().notNull(),
   ambrosia: integer('ambrosia').notNull().default(50),
   preferredLocale: localeEnum('preferred_locale').notNull().default('en'),
   createdAt: timestamp('created_at', { withTimezone: true })
@@ -105,7 +79,8 @@ export const polises = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     isCapital: boolean('is_capital').notNull().default(false),
-    realm: realmEnum('realm').notNull(),
+    realm: text('realm').$type<RealmId>().notNull(),
+    era: integer('era').$type<EraNumber>().notNull().default(1),
     q: integer('q').notNull(),
     r: integer('r').notNull(),
     wood: integer('wood').notNull().default(500),
@@ -138,7 +113,7 @@ export const buildings = pgTable(
     polisId: text('polis_id')
       .notNull()
       .references(() => polises.id, { onDelete: 'cascade' }),
-    type: buildingTypeEnum('type').notNull(),
+    type: text('type').$type<BuildingId>().notNull(),
     level: integer('level').notNull().default(0),
   },
   (table) => [
@@ -154,7 +129,7 @@ export const buildingQueues = pgTable(
     polisId: text('polis_id')
       .notNull()
       .references(() => polises.id, { onDelete: 'cascade' }),
-    buildingType: buildingTypeEnum('building_type').notNull(),
+    buildingType: text('building_type').$type<BuildingId>().notNull(),
     targetLevel: integer('target_level').notNull(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     completesAt: timestamp('completes_at', { withTimezone: true }).notNull(),
@@ -166,10 +141,10 @@ export const worldPois = pgTable(
   'world_pois',
   {
     id: text('id').primaryKey(),
-    realm: realmEnum('realm').notNull(),
+    realm: text('realm').$type<RealmId>().notNull(),
     q: integer('q').notNull(),
     r: integer('r').notNull(),
-    type: poiTypeEnum('type').notNull(),
+    type: text('type').$type<PoiId>().notNull(),
     nameKey: text('name_key').notNull(),
     tier: integer('tier').notNull().default(1),
     power: integer('power').notNull().default(100),
@@ -186,9 +161,10 @@ export const worldPois = pgTable(
   ]
 );
 
-export type RealmType = (typeof realmEnum.enumValues)[number];
-export type GodType = (typeof godEnum.enumValues)[number];
-export type BuildingType = (typeof buildingTypeEnum.enumValues)[number];
-export type PoiType = (typeof poiTypeEnum.enumValues)[number];
+export type RealmType = RealmId;
+export type GodType = MajorGodId;
+export type BuildingType = BuildingId;
+export type PoiType = PoiId;
+export type { EraNumber, NightTruceMode };
 export type UserRole = (typeof userRoleEnum.enumValues)[number];
 export type LocaleType = (typeof localeEnum.enumValues)[number];

@@ -2,14 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   axialToOffset,
   estimateTravelSeconds,
+  extractRealmIslands,
   findSpawnHex,
+  formatCanonicalCoord,
+  formatReadableCoord,
   generateInitialPois,
   generateRealmGrid,
+  getRealmIslands,
   hexDistance,
   hexKey,
+  isLandTerrain,
+  isValidCanonicalCoord,
   MAP_COLS,
   MAP_ROWS,
   offsetToAxial,
+  OPEN_SEA_ISLAND_ID,
+  parseCanonicalCoord,
 } from '../map-generator';
 
 describe('procedural hex archipelago generator', () => {
@@ -31,6 +39,82 @@ describe('procedural hex archipelago generator', () => {
 
     expect(seaCount).toBeGreaterThan(50);
     expect(buildableCount).toBeGreaterThan(20);
+  });
+
+  it('clusters connected land hexes deterministically into islands with 00 reserved for sea', () => {
+    const gridA = generateRealmGrid('aegean-dawn-42', 'OLYMPUS');
+    const islandsA = extractRealmIslands(gridA, 'OLYMPUS');
+    const islandsB = getRealmIslands('aegean-dawn-42', 'OLYMPUS');
+
+    expect(islandsA.length).toBeGreaterThan(0);
+    expect(islandsA).toEqual(islandsB);
+
+    const tileByKey = new Map(gridA.map((t) => [hexKey(t.q, t.r), t]));
+    const dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+      [1, -1],
+      [-1, 1],
+    ] as const;
+
+    for (const tile of gridA) {
+      if (!isLandTerrain(tile.terrain)) {
+        expect(tile.islandId).toBe(OPEN_SEA_ISLAND_ID);
+        expect(tile.islandName).toBeNull();
+      } else {
+        expect(tile.islandId).toMatch(/^\d{2,}$/);
+        expect(tile.islandId).not.toBe(OPEN_SEA_ISLAND_ID);
+        expect(tile.islandName).toBeTruthy();
+
+        // Every adjacent land hex must share the exact same islandId
+        for (const [dq, dr] of dirs) {
+          const neighbor = tileByKey.get(hexKey(tile.q + dq, tile.r + dr));
+          if (neighbor && isLandTerrain(neighbor.terrain)) {
+            expect(neighbor.islandId).toBe(tile.islandId);
+            expect(neighbor.islandName).toBe(tile.islandName);
+          }
+        }
+      }
+    }
+
+    const totalLandTiles = gridA.filter((t) => isLandTerrain(t.terrain)).length;
+    const clusteredLandTiles = islandsA.reduce((acc, i) => acc + i.size, 0);
+    expect(clusteredLandTiles).toBe(totalLandTiles);
+  });
+
+  it('formats and parses canonical Reino:Isla:(q,r) coordinates cleanly', () => {
+    expect(
+      formatCanonicalCoord({ realm: 'OLYMPUS', islandId: '04', q: 12, r: -3 })
+    ).toBe('1:04:(12,-3)');
+    expect(
+      formatCanonicalCoord({ realm: 'ATLANTIS', islandId: 0, q: 0, r: 0 })
+    ).toBe('2:00:(0,0)');
+
+    expect(parseCanonicalCoord('1:04:(12,-3)')).toEqual({
+      realm: 'OLYMPUS',
+      realmCode: 1,
+      islandId: '04',
+      q: 12,
+      r: -3,
+    });
+    expect(parseCanonicalCoord('6:12:(-5,8)')).toEqual({
+      realm: 'GARDEN_OF_HESPERIDES',
+      realmCode: 6,
+      islandId: '12',
+      q: -5,
+      r: 8,
+    });
+    expect(isValidCanonicalCoord('3:01:(4,2)')).toBe(true);
+    expect(isValidCanonicalCoord('0:01:(4,2)')).toBe(false);
+    expect(isValidCanonicalCoord('7:01:(4,2)')).toBe(false);
+    expect(isValidCanonicalCoord('1:4:(4,2)')).toBe(false);
+    expect(isValidCanonicalCoord('not-a-coord')).toBe(false);
+
+    expect(
+      formatReadableCoord({ realm: 'OLYMPUS', islandId: '04', q: 12, r: -3 }, 'Isla')
+    ).toBe('OLY · Isla 04 · (12, -3)');
   });
 
   it('converts between offset and axial coordinates losslessly and computes hex distance', () => {

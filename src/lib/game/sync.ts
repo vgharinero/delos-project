@@ -7,12 +7,19 @@ import {
   serverConfig,
   users,
   type BuildingType,
+  type EraNumber,
   type GodType,
   type RealmType,
 } from '@/db/schema';
-import { ALL_BUILDINGS, type ResourceKey } from './constants';
+import {
+  ALL_BUILDINGS,
+  MAX_BUILDING_QUEUE_ITEMS,
+  type CoreResourceKey,
+  type ResourceKey,
+} from './constants';
 import {
   advanceResources,
+  canMeetPrerequisites,
   computePolisEconomy,
   getUpgradeCost,
   getUpgradeDurationSeconds,
@@ -20,11 +27,14 @@ import {
   type PolisConstraintsSummary,
   type ResourcePoolState,
 } from './engine';
+import { parseBuildingId } from './registries';
 
 export type BuildingSnapshot = {
   type: BuildingType;
   level: number;
-  nextCost: Record<'wood' | 'stone' | 'grain' | 'gold', number>;
+  minEra: EraNumber;
+  eraMet: boolean;
+  nextCost: Record<CoreResourceKey, number>;
   nextDurationSeconds: number;
   canBuild: boolean;
   prerequisiteMet: boolean;
@@ -44,6 +54,7 @@ export type PolisSnapshot = {
   name: string;
   isCapital: boolean;
   realm: RealmType;
+  era: EraNumber;
   q: number;
   r: number;
   god: GodType;
@@ -52,6 +63,8 @@ export type PolisSnapshot = {
   resources: Record<ResourceKey, number>;
   ratesPerHour: Record<ResourceKey, number>;
   storageCapacity: Record<ResourceKey, number>;
+  protectedStorage: Record<CoreResourceKey, number>;
+  protectedStorageRatio: number;
   constraints: PolisConstraintsSummary;
   buildings: BuildingSnapshot[];
   queue: QueueItemSnapshot[];
@@ -96,6 +109,9 @@ export async function syncPolisState(
   };
 
   const god = owner?.god ?? 'ZEUS';
+  const polisEra: EraNumber =
+    polis.era === 2 || polis.era === 3 || polis.era === 4 ? polis.era : 1;
+  const economyOptions = { realm: polis.realm };
 
   const buildingRows = await db
     .select()
@@ -104,7 +120,10 @@ export async function syncPolisState(
 
   const levels: BuildingLevelMap = {};
   for (const row of buildingRows) {
-    levels[row.type] = row.level;
+    const validId = parseBuildingId(row.type);
+    if (validId) {
+      levels[validId] = row.level;
+    }
   }
 
   const queueRows = await db
@@ -132,6 +151,12 @@ export async function syncPolisState(
   let hasCompletedItems = false;
 
   for (const item of queueRows) {
+    const validType = parseBuildingId(item.buildingType);
+    if (!validType) {
+      remainingQueue.push(item);
+      continue;
+    }
+
     const completeMs = item.completesAt.getTime();
     if (completeMs <= now.getTime()) {
       hasCompletedItems = true;
@@ -139,7 +164,8 @@ export async function syncPolisState(
         levels,
         god,
         speedConfig,
-        pool.faith
+        pool.faith,
+        economyOptions
       );
       if (completeMs > cursorMs) {
         pool = advanceResources(
@@ -151,28 +177,22 @@ export async function syncPolisState(
         cursorMs = completeMs;
       }
 
-      const nextLevel = Math.max(
-        levels[item.buildingType] ?? 0,
-        item.targetLevel
-      );
-      levels[item.buildingType] = nextLevel;
+      const nextLevel = Math.max(levels[validType] ?? 0, item.targetLevel);
+      levels[validType] = nextLevel;
 
-      const existing = buildingRows.find((b) => b.type === item.buildingType);
+      const existing = buildingRows.find((b) => b.type === validType);
       if (existing) {
         await db
           .update(buildings)
           .set({ level: nextLevel })
           .where(
-            and(
-              eq(buildings.polisId, polis.id),
-              eq(buildings.type, item.buildingType)
-            )
+            and(eq(buildings.polisId, polis.id), eq(buildings.type, validType))
           );
       } else {
         await db.insert(buildings).values({
           id: crypto.randomUUID(),
           polisId: polis.id,
-          type: item.buildingType,
+          type: validType,
           level: nextLevel,
         });
       }
@@ -183,7 +203,13 @@ export async function syncPolisState(
     }
   }
 
-  const finalEconomy = computePolisEconomy(levels, god, speedConfig, pool.faith);
+  const finalEconomy = computePolisEconomy(
+    levels,
+    god,
+    speedConfig,
+    pool.faith,
+    economyOptions
+  );
   if (now.getTime() > cursorMs) {
     pool = advanceResources(
       pool,
@@ -217,7 +243,8 @@ export async function syncPolisState(
     levels,
     god,
     speedConfig,
-    pool.faith
+    pool.faith,
+    economyOptions
   );
   const agoraLevel = levels.AGORA ?? 1;
 
@@ -232,9 +259,8 @@ export async function syncPolisState(
         : currentLevel;
     const targetLevel = highestQueuedLevel + 1;
     const nextCost = getUpgradeCost(def.id, targetLevel);
-    const prerequisiteMet = def.prerequisite
-      ? (levels[def.prerequisite.type] ?? 0) >= def.prerequisite.level
-      : true;
+    const prerequisiteMet = canMeetPrerequisites(def.id, levels);
+    const eraMet = polisEra >= def.minEra;
 
     const affordable =
       pool.wood >= nextCost.wood &&
@@ -245,19 +271,23 @@ export async function syncPolisState(
     return {
       type: def.id,
       level: currentLevel,
+      minEra: def.minEra,
+      eraMet,
       nextCost,
       nextDurationSeconds: getUpgradeDurationSeconds(
         def.id,
         targetLevel,
         god,
         speedConfig.buildSpeed,
-        agoraLevel
+        agoraLevel,
+        economyOptions
       ),
       canBuild:
+        eraMet &&
         prerequisiteMet &&
         affordable &&
         targetLevel <= def.maxLevel &&
-        remainingQueue.length < 2,
+        remainingQueue.length < MAX_BUILDING_QUEUE_ITEMS,
       prerequisiteMet,
       isQueued: queuedForBuilding.length > 0,
     };
@@ -268,6 +298,7 @@ export async function syncPolisState(
     name: polis.name,
     isCapital: polis.isCapital,
     realm: polis.realm,
+    era: polisEra,
     q: polis.q,
     r: polis.r,
     god,
@@ -282,6 +313,8 @@ export async function syncPolisState(
     },
     ratesPerHour: updatedEconomy.ratesPerHour,
     storageCapacity: updatedEconomy.storageCapacity,
+    protectedStorage: updatedEconomy.protectedStorage,
+    protectedStorageRatio: updatedEconomy.protectedStorageRatio,
     constraints: updatedEconomy.constraints,
     buildings: buildingSnapshots,
     queue: remainingQueue.map((q) => ({

@@ -88,6 +88,12 @@
       "abundant": "Abundante"
     },
     "nightTruce": "Activar Tregua Nocturna (respetar horas de sueño)",
+    "nightTruceMode": "Modo de Tregua Nocturna",
+    "nightTruceModes": {
+      "OFF": "Desactivada (combate abierto 24/7)",
+      "DEFENSE_BONUS": "Bono defensivo (+100% defensa de polis)",
+      "STRICT_BLOCK": "Bloqueo estricto (impide ataques PvP a polis)"
+    },
     "nightTruceHours": "Ventana de Tregua (horas UTC)",
     "stepFounder": "3. Cuenta del Fundador y Dios Patrón",
     "username": "Nombre del Fundador",
@@ -184,6 +190,9 @@
     "research": "Investigación",
     "barracks": "Cuartel",
     "shipyard": "Astillero",
+    "military": "Ejército y Flota",
+    "militaryFull": "Ejército, Defensa y Flota",
+    "polis": "Polis",
     "map": "Archipiélago",
     "alliance": "Alianza",
     "forum": "Foro Ágora",
@@ -266,7 +275,8 @@
     "subtitle": "Levanta explotaciones de recursos, monumentos cívicos y cimientos militares.",
     "categories": {
       "resource": "Extracción de Recursos",
-      "civic": "Cívico y Divino",
+      "civic": "Cívico y Comercio",
+      "knowledge": "Saber y Fe",
       "military": "Cimientos Militares"
     },
     "queueTitle": "Cola de Construcción Activa",
@@ -289,6 +299,7 @@
     "upgrading": "Encolando...",
     "maxLevelReached": "Nivel Máximo",
     "requires": "Requiere {building} Niv. {level}",
+    "requiresEra": "Requiere Era {era}",
     "workersCost": "{count} trab./niv.",
     "joyEffect": "{value} júbilo/niv.",
     "faithEffect": "+{value} devoción/h por niv.",
@@ -326,7 +337,23 @@
       },
       "WAREHOUSE": {
         "name": "Bóvedas de la Acrópolis",
-        "desc": "Amplía la capacidad máxima de Madera, Mármol, Grano y Dracmas."
+        "desc": "Amplía la capacidad máxima de Madera, Mármol, Grano y Dracmas y protege un 18% frente a saqueos."
+      },
+      "HOUSING": {
+        "name": "Viviendas",
+        "desc": "Fuente principal de Trabajadores disponibles para sostener explotaciones, edificios cívicos y ejércitos."
+      },
+      "MARKET": {
+        "name": "Mercado",
+        "desc": "Habilita ofertas de comercio P2P, envíos entre tus polis y Mercader NPC de emergencia."
+      },
+      "ACADEMY": {
+        "name": "Academia",
+        "desc": "Investiga el árbol de Ciencia y Sabiduría a nivel de Imperio con recursos físicos."
+      },
+      "WALL": {
+        "name": "Muralla",
+        "desc": "Refuerza la defensa de la polis y desbloquea las defensas fijas."
       },
       "BARRACKS": {
         "name": "Cuartel de Hoplitas",
@@ -377,7 +404,8 @@
       "MONSTER_LAIR": "Guarida de Monstruo",
       "BARBARIAN_CAMP": "Campamento Bárbaro",
       "SACRED_SHRINE": "Santuario Sagrado",
-      "ANCIENT_RUINS": "Ruinas Antiguas"
+      "ANCIENT_RUINS": "Ruinas Antiguas",
+      "REALM_BASTION": "Bastión de Reino"
     },
     "poiNames": {
       "hydra_cove": "Cala de la Hidra de Lerna",
@@ -404,8 +432,24 @@
     "buildSpeed": "Velocidad de Construcción",
     "fleetSpeed": "Velocidad de Flotas",
     "nightTruce": "Escudo de Tregua Nocturna",
+    "nightTruceMode": "Modo de Tregua Nocturna",
     "saveSuccess": "¡Reglas del universo actualizadas en vivo!",
     "returnToPolis": "Volver a la Polis"
+  },
+  "shell": {
+    "joyAmphitheater": "Anfiteatro Niv. {level}",
+    "joyNeedsAmphitheater": "Requiere anfiteatro",
+    "joyStable": "Cívico estable",
+    "moduleSoon": "{section} · disponible en el próximo módulo",
+    "queueChannelSoon": "Canal listo para el siguiente módulo de jugabilidad.",
+    "truceActive": "Tregua",
+    "truceOpen": "Abierto",
+    "queues": {
+      "build": "Obras",
+      "research": "Investigación",
+      "troops": "Ejército",
+      "fleets": "Flota"
+    }
   },
   "toasts": {
     "queued": "{building} (Niv. {level}) en cola",

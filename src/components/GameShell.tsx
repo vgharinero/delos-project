@@ -33,6 +33,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   const tGods = useTranslations('gods');
   const tBld = useTranslations('buildings');
   const tCommon = useTranslations('common');
+  const tShell = useTranslations('shell');
 
   const {
     snapshot,
@@ -94,7 +95,8 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       levelMap,
       snapshot.god,
       { resourceSpeed: snapshot.serverSpeed.resourceSpeed },
-      liveResources.faith
+      liveResources.faith,
+      { realm: snapshot.realm }
     );
     const speed = Math.max(0.1, snapshot.serverSpeed.resourceSpeed);
     const keys: CoreResourceKey[] = ['wood', 'stone', 'grain', 'gold'];
@@ -115,12 +117,12 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       joyBonusPct,
       joySummary:
         amphLevel > 0
-          ? `Anfiteatro Niv. ${amphLevel}`
+          ? tShell('joyAmphitheater', { level: amphLevel })
           : joyBonusPct < 0
-          ? 'Requiere anfiteatro'
-          : 'Cívico estable',
+          ? tShell('joyNeedsAmphitheater')
+          : tShell('joyStable'),
     };
-  }, [godDef, godName, liveResources.faith, snapshot]);
+  }, [godDef, godName, liveResources.faith, snapshot, tShell]);
 
   // Build PolisNodeData list for Astrolabe & Crest
   const polisNodes = useMemo<PolisNodeData[]>(() => {
@@ -152,7 +154,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
 
   const navItems: NavRailItem<NavSectionId>[] = [
     { id: 'build', label: tNav('buildings'), icon: 'build', count: snapshot.queue.length },
-    { id: 'military', label: 'Ejército y Flota', icon: 'military' },
+    { id: 'military', label: tNav('military'), icon: 'military' },
     { id: 'map', label: tNav('map'), icon: 'map' },
     { id: 'alliance', label: tNav('alliance'), icon: 'alliance' },
     { id: 'forum', label: tNav('forum'), icon: 'forum' },
@@ -164,14 +166,14 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       return;
     }
     const labels: Record<NavSectionId, string> = {
-      polis: 'Polis',
+      polis: tNav('polis'),
       build: tNav('buildings'),
-      military: 'Ejército, Defensa y Flota',
+      military: tNav('militaryFull'),
       map: tNav('map'),
       alliance: tNav('alliance'),
       forum: tNav('forum'),
     };
-    pushToast(`${labels[id]} · disponible tras definir las reglas de juego`, 'info');
+    pushToast(tShell('moduleSoon', { section: labels[id] }), 'info');
   };
 
   const queueChannels: QueueChannel[] = useMemo(() => {
@@ -190,12 +192,12 @@ export function GameShell({ children }: { children: React.ReactNode }) {
     });
 
     return [
-      { kind: 'build', title: 'Obras', tone: 'gold', items: buildItems },
-      { kind: 'research', title: 'Investigación', tone: 'lapis', items: [] },
-      { kind: 'troops', title: 'Ejército', tone: 'ochre', items: [] },
-      { kind: 'fleets', title: 'Flota', tone: 'pewter', items: [] },
+      { kind: 'build', title: tShell('queues.build'), tone: 'gold', items: buildItems },
+      { kind: 'research', title: tShell('queues.research'), tone: 'lapis', items: [] },
+      { kind: 'troops', title: tShell('queues.troops'), tone: 'ochre', items: [] },
+      { kind: 'fleets', title: tShell('queues.fleets'), tone: 'pewter', items: [] },
     ];
-  }, [busyAction, nowMs, snapshot.name, snapshot.queue, tBld]);
+  }, [busyAction, nowMs, snapshot.name, snapshot.queue, tBld, tShell]);
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:grid lg:grid-cols-[228px_minmax(0,1fr)] bg-[var(--ds-canvas)] text-[var(--ds-ink)]">
@@ -205,7 +207,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
         activeId="build"
         onChange={handleNavChange}
         clockText={clockText}
-        truceLabel={nightTruceEnabled ? 'Tregua' : 'Abierto'}
+        truceLabel={nightTruceEnabled ? tShell('truceActive') : tShell('truceOpen')}
         playerSlot={
           <PlayerIdentityBadge
             layout="sidebar"
@@ -312,7 +314,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
               if (kind === 'build') {
                 router.push('/game/buildings');
               } else {
-                pushToast('Canal listo para el siguiente módulo de jugabilidad.', 'info');
+                pushToast(tShell('queueChannelSoon'), 'info');
               }
             }}
           />

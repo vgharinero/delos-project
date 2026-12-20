@@ -10,22 +10,12 @@ import {
   getUpgradeCost,
   getUpgradeDurationSeconds,
 } from '@/lib/game/engine';
+import { BuildingIdSchema } from '@/lib/game/registries';
 import { userOwnsPolis } from '@/lib/game/server-state';
 import { syncPolisState } from '@/lib/game/sync';
 
 const upgradeSchema = z.object({
-  buildingType: z.enum([
-    'LUMBER_MILL',
-    'STONE_QUARRY',
-    'GRAIN_FARM',
-    'GOLD_MINE',
-    'AGORA',
-    'TEMPLE',
-    'AMPHITHEATER',
-    'WAREHOUSE',
-    'BARRACKS',
-    'SHIPYARD',
-  ]),
+  buildingType: BuildingIdSchema,
 });
 
 export async function POST(
@@ -75,6 +65,13 @@ export async function POST(
     return NextResponse.json({ error: 'Unknown building' }, { status: 400 });
   }
 
+  if (!currentBuilding.eraMet) {
+    return NextResponse.json(
+      { error: 'Era requirement not met' },
+      { status: 400 }
+    );
+  }
+
   if (!currentBuilding.prerequisiteMet) {
     return NextResponse.json(
       { error: 'Prerequisites not met' },
@@ -111,7 +108,8 @@ export async function POST(
     targetLevel,
     snapshot.god,
     snapshot.serverSpeed.buildSpeed,
-    agoraLevel
+    agoraLevel,
+    { realm: snapshot.realm }
   );
 
   const now = new Date();

@@ -9,7 +9,12 @@ import {
   type GodType,
   type RealmType,
 } from '@/db/schema';
-import { ALL_BUILDINGS, GODS, STARTER_BUILDING_LEVELS } from './constants';
+import {
+  ALL_BUILDINGS,
+  BUILDINGS,
+  GODS,
+  STARTER_BUILDING_LEVELS,
+} from './constants';
 import { getUpgradeCost } from './engine';
 import { findSpawnHex, hexKey } from './map-generator';
 
@@ -62,6 +67,7 @@ export async function createCapitalPolisForUser(params: {
     name: params.polisName?.trim() || `${params.username}'s Polis`,
     isCapital: true,
     realm,
+    era: 1,
     q,
     r,
     wood: 500,
@@ -147,7 +153,7 @@ export async function computePlayerRanking(
 
   for (const b of allBuildings) {
     const ownerId = ownerByPolis.get(b.polisId);
-    if (!ownerId || b.level <= 0) continue;
+    if (!ownerId || b.level <= 0 || !(b.type in BUILDINGS)) continue;
 
     let costSum = 0;
     for (let lvl = 1; lvl <= b.level; lvl++) {

@@ -296,6 +296,14 @@ export function HexMapCanvas({
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
+        } else if (poi.type === 'REALM_BASTION') {
+          // Gilded bastion hexagon emblem
+          drawHexPath(ctx, x, y, radius * 0.44);
+          ctx.fillStyle = '#d4a843';
+          ctx.strokeStyle = '#0d1117';
+          ctx.lineWidth = 2;
+          ctx.fill();
+          ctx.stroke();
         } else {
           // Ancient Ruins gold circle
           ctx.fillStyle = '#eab308';

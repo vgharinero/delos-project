@@ -3,10 +3,9 @@ import { eq } from 'drizzle-orm';
 import { ensureDatabaseReady } from '@/db';
 import { polises, users, worldPois, type RealmType } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
-import { ALL_REALMS, REALMS } from '@/lib/game/constants';
+import { REALMS } from '@/lib/game/constants';
+import { RealmIdSchema } from '@/lib/game/registries';
 import { getServerStatus } from '@/lib/game/server-state';
-
-const VALID_REALMS = new Set<string>(ALL_REALMS.map((r) => r.id));
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -21,9 +20,8 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const requestedRealm = searchParams.get('realm') ?? 'OLYMPUS';
-  const realm: RealmType = VALID_REALMS.has(requestedRealm)
-    ? (requestedRealm as RealmType)
-    : 'OLYMPUS';
+  const parsedRealm = RealmIdSchema.safeParse(requestedRealm);
+  const realm: RealmType = parsedRealm.success ? parsedRealm.data : 'OLYMPUS';
 
   const db = await ensureDatabaseReady();
 
