@@ -40,6 +40,7 @@ export type PolisEconomyOptions = {
   devotionLevels?: Partial<Record<DevotionId, number>>;
   activeDivinePowers?: DivinePowerId[];
   extraModifiers?: ModifierEntry[];
+  unitWorkersUsed?: number;
 };
 
 export type PolisConstraintsSummary = {
@@ -209,7 +210,7 @@ export function computePolisEconomy(
   const amphitheaterLevel = getBuildingLevel(levels, 'AMPHITHEATER');
   const warehouseLevel = getBuildingLevel(levels, 'WAREHOUSE');
 
-  let usedWorkers = 0;
+  let usedWorkers = Math.max(0, Math.floor(options?.unitWorkersUsed ?? 0));
   let workersCapFromBuildings = 0;
   let joyDeltaFromBuildings = 0;
 

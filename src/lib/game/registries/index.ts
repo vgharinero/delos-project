@@ -8,3 +8,6 @@ export * from './devotions';
 export * from './realms';
 export * from './major-gods';
 export * from './pois';
+export * from './units';
+export * from './defenses';
+export * from './doctrines';

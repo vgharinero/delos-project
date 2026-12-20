@@ -1,20 +1,27 @@
-import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm';
-import { ensureDatabaseReady, type DelosDatabase } from '@/db';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { ensureDatabaseReady, withTransaction, type DelosDatabase } from '@/db';
 import {
   activeDivinePowers,
   buildingQueues,
   buildings,
+  combatReports,
   divinePowerCooldowns,
+  expeditions,
+  polisDefenses,
   polises,
+  polisUnits,
   researchQueues,
   serverConfig,
+  unitQueues,
   userDevotions,
   userMinorGods,
   userTechs,
   users,
+  worldPois,
   type BuildingType,
   type DevotionId,
   type DivinePowerId,
+  type DoctrineId,
   type EraNumber,
   type GodType,
   type MinorGodId,
@@ -22,6 +29,20 @@ import {
   type ResearchTrack,
   type TechId,
 } from '@/db/schema';
+import {
+  buildShareableReport,
+  generatePveGarrison,
+  resolveCombat,
+  resolvePveBonusRewards,
+  resolveRuinsExploration,
+} from './combat';
+import { generateRealmGrid } from './map-generator';
+import {
+  computeArmyWorkersUsed,
+  countTotalUnits,
+  normalizeArmyComposition,
+  type ArmyComposition,
+} from './military';
 import {
   ALL_BUILDINGS,
   MAX_BUILDING_QUEUE_ITEMS,
@@ -49,10 +70,14 @@ import {
 } from './progression';
 import {
   parseBuildingId,
+  parseDefenseId,
   parseDevotionId,
   parseDivinePowerId,
+  parseDoctrineId,
   parseTechId,
+  parseUnitId,
   MinorGodIdSchema,
+  POI_REGISTRY,
 } from './registries';
 
 export type BuildingSnapshot = {
@@ -128,6 +153,8 @@ export type PolisSnapshot = {
   god: GodType;
   minorGods: MinorGodId[];
   ambrosia: number;
+  relics: number;
+  defensiveDoctrine: DoctrineId;
   lastSyncedAt: string;
   resources: Record<ResourceKey, number>;
   ratesPerHour: Record<ResourceKey, number>;
@@ -140,6 +167,11 @@ export type PolisSnapshot = {
   queue: QueueItemSnapshot[];
   researchQueue: ResearchQueueItemSnapshot[];
   activeDivinePowers: ActiveDivinePowerSnapshot[];
+  unitQueueSummary: {
+    activeCount: number;
+    nextCompletesAt: string | null;
+  };
+  activeExpeditionsCount: number;
   serverSpeed: {
     universeName: string;
     resourceSpeed: number;
@@ -156,6 +188,643 @@ function parseEraNumber(value: number): EraNumber {
 function parseMinorGodId(value: string): MinorGodId | null {
   const result = MinorGodIdSchema.safeParse(value);
   return result.success ? result.data : null;
+}
+
+export type ExpeditionCargo = {
+  wood: number;
+  stone: number;
+  grain: number;
+  gold: number;
+  relics: number;
+  ambrosia: number;
+};
+
+function parseJsonObject<T>(raw: string, fallback: T): T {
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function addUnitsToPolis(
+  tx: DelosDatabase,
+  polisId: string,
+  units: ArmyComposition
+): Promise<void> {
+  for (const [rawId, rawCount] of Object.entries(units)) {
+    const unitId = parseUnitId(rawId);
+    const delta = Math.floor(rawCount ?? 0);
+    if (!unitId || delta <= 0) continue;
+
+    const [existing] = await tx
+      .select()
+      .from(polisUnits)
+      .where(and(eq(polisUnits.polisId, polisId), eq(polisUnits.unitId, unitId)))
+      .limit(1);
+
+    if (existing) {
+      await tx
+        .update(polisUnits)
+        .set({ count: existing.count + delta })
+        .where(eq(polisUnits.id, existing.id));
+    } else {
+      await tx
+        .insert(polisUnits)
+        .values({
+          id: crypto.randomUUID(),
+          polisId,
+          unitId,
+          count: delta,
+        })
+        .onConflictDoUpdate({
+          target: [polisUnits.polisId, polisUnits.unitId],
+          set: { count: sql`${polisUnits.count} + ${delta}` },
+        });
+    }
+  }
+}
+
+async function addDefensesToPolis(
+  tx: DelosDatabase,
+  polisId: string,
+  defenseId: string,
+  delta: number
+): Promise<void> {
+  const validId = parseDefenseId(defenseId);
+  if (!validId || delta <= 0) return;
+
+  const [existing] = await tx
+    .select()
+    .from(polisDefenses)
+    .where(
+      and(eq(polisDefenses.polisId, polisId), eq(polisDefenses.defenseId, validId))
+    )
+    .limit(1);
+
+  if (existing) {
+    await tx
+      .update(polisDefenses)
+      .set({ count: existing.count + delta })
+      .where(eq(polisDefenses.id, existing.id));
+  } else {
+    await tx
+      .insert(polisDefenses)
+      .values({
+        id: crypto.randomUUID(),
+        polisId,
+        defenseId: validId,
+        count: delta,
+      })
+      .onConflictDoUpdate({
+        target: [polisDefenses.polisId, polisDefenses.defenseId],
+        set: { count: sql`${polisDefenses.count} + ${delta}` },
+      });
+  }
+}
+
+export async function syncRealmPoiRespawns(
+  realm: RealmType,
+  options?: { db?: DelosDatabase; now?: Date }
+): Promise<void> {
+  const db = options?.db ?? (await ensureDatabaseReady());
+  const now = options?.now ?? new Date();
+
+  await db
+    .update(worldPois)
+    .set({ respawnsAt: null })
+    .where(
+      and(
+        eq(worldPois.realm, realm),
+        isNotNull(worldPois.respawnsAt),
+        lte(worldPois.respawnsAt, now)
+      )
+    );
+}
+
+export async function syncUnitQueues(
+  polisId: string,
+  options?: { db?: DelosDatabase; now?: Date }
+): Promise<number> {
+  const db = options?.db ?? (await ensureDatabaseReady());
+  const now = options?.now ?? new Date();
+  const nowMs = now.getTime();
+
+  const rows = await db
+    .select()
+    .from(unitQueues)
+    .where(eq(unitQueues.polisId, polisId))
+    .orderBy(asc(unitQueues.startedAt));
+
+  let totalCredited = 0;
+
+  for (const item of rows) {
+    const startedMs = item.startedAt.getTime();
+    const completesMs = item.completesAt.getTime();
+    if (nowMs <= startedMs) continue;
+
+    const unitMs = Math.max(1000, item.unitDurationSeconds * 1000);
+    const expectedCompleted =
+      nowMs >= completesMs
+        ? item.quantity
+        : Math.min(item.quantity, Math.floor((nowMs - startedMs) / unitMs));
+
+    const delta = expectedCompleted - item.completedCount;
+    if (delta <= 0) continue;
+
+    await withTransaction(db, async (tx) => {
+      if (expectedCompleted >= item.quantity) {
+        const deleted = await tx
+          .delete(unitQueues)
+          .where(
+            and(
+              eq(unitQueues.id, item.id),
+              eq(unitQueues.completedCount, item.completedCount)
+            )
+          )
+          .returning();
+        if (deleted.length === 0) return;
+      } else {
+        const updated = await tx
+          .update(unitQueues)
+          .set({ completedCount: expectedCompleted })
+          .where(
+            and(
+              eq(unitQueues.id, item.id),
+              eq(unitQueues.completedCount, item.completedCount)
+            )
+          )
+          .returning();
+        if (updated.length === 0) return;
+      }
+
+      if (item.queueKind === 'unit') {
+        const unitId = parseUnitId(item.entityId);
+        if (unitId) {
+          await addUnitsToPolis(tx, polisId, { [unitId]: delta });
+          totalCredited += delta;
+        }
+      } else if (item.queueKind === 'defense') {
+        await addDefensesToPolis(tx, polisId, item.entityId, delta);
+        totalCredited += delta;
+      }
+    });
+  }
+
+  return totalCredited;
+}
+
+export async function syncUserExpeditions(
+  userId: string,
+  options?: { db?: DelosDatabase; now?: Date }
+): Promise<{ resolvedOutbound: number; completedReturns: number }> {
+  const db = options?.db ?? (await ensureDatabaseReady());
+  const now = options?.now ?? new Date();
+
+  const [config] = await db
+    .select()
+    .from(serverConfig)
+    .where(eq(serverConfig.id, 'default'))
+    .limit(1);
+  const mapSeed = config?.mapSeed ?? 'delos-default';
+
+  let resolvedOutbound = 0;
+  let completedReturns = 0;
+
+  // Step A: Lazily resolve arrived OUTBOUND expeditions
+  const dueOutbound = await db
+    .select()
+    .from(expeditions)
+    .where(
+      and(
+        eq(expeditions.userId, userId),
+        eq(expeditions.status, 'OUTBOUND'),
+        lte(expeditions.arrivesAt, now)
+      )
+    )
+    .orderBy(asc(expeditions.arrivesAt));
+
+  for (const exp of dueOutbound) {
+    const resolved = await withTransaction(db, async (tx) => {
+      // Atomic claim prevents double payout across concurrent sync requests
+      const claimed = await tx
+        .update(expeditions)
+        .set({ status: 'RETURNING' })
+        .where(
+          and(eq(expeditions.id, exp.id), eq(expeditions.status, 'OUTBOUND'))
+        )
+        .returning();
+
+      if (claimed.length === 0) return false;
+
+      const sentUnits = normalizeArmyComposition(
+        parseJsonObject<ArmyComposition>(exp.unitsJson, {})
+      );
+      const outboundDurationMs = Math.max(
+        1000,
+        exp.arrivesAt.getTime() - exp.departedAt.getTime()
+      );
+      const returnAt = new Date(exp.arrivesAt.getTime() + outboundDurationMs);
+
+      let survivingUnits: ArmyComposition = { ...sentUnits };
+      let cargo: ExpeditionCargo = {
+        wood: 0,
+        stone: 0,
+        grain: 0,
+        gold: 0,
+        relics: 0,
+        ambrosia: 0,
+      };
+      let reportId: string | null = null;
+
+      if (
+        (exp.missionType === 'ATTACK_PVE' || exp.missionType === 'EXPLORE_RUINS') &&
+        exp.targetType === 'poi' &&
+        exp.targetId
+      ) {
+        const [poi] = await tx
+          .select()
+          .from(worldPois)
+          .where(eq(worldPois.id, exp.targetId))
+          .limit(1);
+
+        const poiAvailable =
+          poi &&
+          (!poi.respawnsAt || poi.respawnsAt.getTime() <= exp.arrivesAt.getTime());
+
+        if (poi && poiAvailable) {
+          const [owner] = await tx
+            .select()
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+          const [originPolis] = await tx
+            .select()
+            .from(polises)
+            .where(eq(polises.id, exp.originPolisId))
+            .limit(1);
+          const [minorRows, techRows, devRows, powerRows] = await Promise.all([
+            tx
+              .select()
+              .from(userMinorGods)
+              .where(eq(userMinorGods.userId, userId)),
+            tx.select().from(userTechs).where(eq(userTechs.userId, userId)),
+            tx
+              .select()
+              .from(userDevotions)
+              .where(eq(userDevotions.userId, userId)),
+            tx
+              .select()
+              .from(activeDivinePowers)
+              .where(
+                and(
+                  eq(activeDivinePowers.userId, userId),
+                  gt(activeDivinePowers.expiresAt, exp.arrivesAt)
+                )
+              ),
+          ]);
+
+          const minorGods = minorRows
+            .map((r) => parseMinorGodId(r.minorGodId))
+            .filter((v): v is MinorGodId => v !== null);
+          const techLevels: TechLevelMap = {};
+          for (const r of techRows) {
+            const id = parseTechId(r.techId);
+            if (id && r.level > 0) techLevels[id] = r.level;
+          }
+          const devotionLevels: DevotionLevelMap = {};
+          for (const r of devRows) {
+            const id = parseDevotionId(r.devotionId);
+            if (id && r.level > 0) devotionLevels[id] = r.level;
+          }
+          const activePowers = powerRows
+            .filter(
+              (r) => r.polisId === null || r.polisId === exp.originPolisId
+            )
+            .map((r) => parseDivinePowerId(r.powerId))
+            .filter((v): v is DivinePowerId => v !== null);
+
+          const modifierContext = {
+            majorGod: owner?.god ?? 'ZEUS',
+            minorGods,
+            realm: originPolis?.realm ?? exp.originRealm,
+            era: parseEraNumber(originPolis?.era ?? 1),
+            techLevels,
+            devotionLevels,
+            activeDivinePowers: activePowers,
+          };
+
+          const grid = generateRealmGrid(mapSeed, exp.targetRealm);
+          const tile = grid.find(
+            (t) => t.q === exp.targetQ && t.r === exp.targetR
+          );
+          const terrain = tile?.terrain ?? 'PLAINS';
+          const combatSeed = `${exp.id}:${exp.arrivesAt.toISOString()}`;
+          const poiDef = POI_REGISTRY[poi.type];
+
+          const newReportId = crypto.randomUUID();
+
+          if (exp.missionType === 'EXPLORE_RUINS') {
+            const ruinsRes = resolveRuinsExploration({
+              poi,
+              units: sentUnits,
+              seed: combatSeed,
+              modifierContext,
+            });
+            survivingUnits = ruinsRes.survivingUnits;
+            cargo = { ...ruinsRes.rewards };
+
+            const fakeCombat = resolveCombat({
+              seed: combatSeed,
+              terrain,
+              isNaval: exp.isNaval,
+              attacker: {
+                units: sentUnits,
+                doctrine: exp.doctrine,
+                modifierContext,
+              },
+              defender: { units: {}, doctrine: 'PHALANX' },
+            });
+            const reportPayload = buildShareableReport(
+              {
+                ...fakeCombat,
+                winner: ruinsRes.winner,
+                attackerTotalLosses: ruinsRes.losses,
+                attackerFinalUnits: ruinsRes.survivingUnits,
+                loot: {
+                  wood: ruinsRes.rewards.wood,
+                  stone: ruinsRes.rewards.stone,
+                  grain: ruinsRes.rewards.grain,
+                  gold: ruinsRes.rewards.gold,
+                  relics: ruinsRes.rewards.relics,
+                  ambrosia: ruinsRes.rewards.ambrosia,
+                  cargoCapacity: fakeCombat.loot.cargoCapacity,
+                  totalLooted:
+                    ruinsRes.rewards.wood +
+                    ruinsRes.rewards.stone +
+                    ruinsRes.rewards.grain +
+                    ruinsRes.rewards.gold,
+                },
+              },
+              {
+                reportId: newReportId,
+                tokenSeed: `${combatSeed}:share`,
+                ruinsOutcome: ruinsRes.outcome,
+              }
+            );
+
+            await tx.insert(combatReports).values({
+              id: newReportId,
+              seed: combatSeed,
+              attackerUserId: userId,
+              attackerPolisId: exp.originPolisId,
+              defenderUserId: null,
+              defenderPolisId: null,
+              targetRealm: exp.targetRealm,
+              targetQ: exp.targetQ,
+              targetR: exp.targetR,
+              targetType: exp.targetType,
+              targetNameKey: poi.nameKey,
+              missionType: exp.missionType,
+              winner: ruinsRes.winner,
+              attackerDoctrine: exp.doctrine,
+              defenderDoctrine: 'PHALANX',
+              terrain,
+              isNaval: exp.isNaval,
+              summaryJson: JSON.stringify(reportPayload.summary),
+              shareToken: reportPayload.shareToken,
+              createdAt: exp.arrivesAt,
+            });
+            reportId = newReportId;
+
+            if (poiDef.respawnSeconds > 0) {
+              await tx
+                .update(worldPois)
+                .set({
+                  respawnsAt: new Date(
+                    exp.arrivesAt.getTime() + poiDef.respawnSeconds * 1000
+                  ),
+                })
+                .where(eq(worldPois.id, poi.id));
+            }
+          } else {
+            const garrison = generatePveGarrison(poi, combatSeed);
+            const combatRes = resolveCombat({
+              seed: combatSeed,
+              terrain,
+              isNaval: exp.isNaval,
+              attacker: {
+                units: sentUnits,
+                doctrine: exp.doctrine,
+                modifierContext,
+              },
+              defender: {
+                units: garrison.units,
+                doctrine: garrison.doctrine,
+                resources: {
+                  wood: poi.rewardWood,
+                  stone: poi.rewardStone,
+                  grain: poi.rewardGrain,
+                  gold: poi.rewardGold,
+                },
+              },
+            });
+
+            const bonus = resolvePveBonusRewards({
+              poi,
+              winner: combatRes.winner,
+              modifierContext,
+              seed: combatSeed,
+            });
+            combatRes.loot.relics = bonus.relics;
+            combatRes.loot.ambrosia = bonus.ambrosia;
+
+            survivingUnits = combatRes.attackerFinalUnits;
+            cargo = {
+              wood: combatRes.loot.wood,
+              stone: combatRes.loot.stone,
+              grain: combatRes.loot.grain,
+              gold: combatRes.loot.gold,
+              relics: combatRes.loot.relics,
+              ambrosia: combatRes.loot.ambrosia,
+            };
+
+            const reportPayload = buildShareableReport(combatRes, {
+              reportId: newReportId,
+              tokenSeed: `${combatSeed}:share`,
+            });
+
+            await tx.insert(combatReports).values({
+              id: newReportId,
+              seed: combatSeed,
+              attackerUserId: userId,
+              attackerPolisId: exp.originPolisId,
+              defenderUserId: null,
+              defenderPolisId: null,
+              targetRealm: exp.targetRealm,
+              targetQ: exp.targetQ,
+              targetR: exp.targetR,
+              targetType: exp.targetType,
+              targetNameKey: poi.nameKey,
+              missionType: exp.missionType,
+              winner: combatRes.winner,
+              attackerDoctrine: exp.doctrine,
+              defenderDoctrine: garrison.doctrine,
+              terrain,
+              isNaval: exp.isNaval,
+              summaryJson: JSON.stringify(reportPayload.summary),
+              shareToken: reportPayload.shareToken,
+              createdAt: exp.arrivesAt,
+            });
+            reportId = newReportId;
+
+            if (combatRes.winner === 'attacker' && poiDef.respawnSeconds > 0) {
+              await tx
+                .update(worldPois)
+                .set({
+                  respawnsAt: new Date(
+                    exp.arrivesAt.getTime() + poiDef.respawnSeconds * 1000
+                  ),
+                })
+                .where(eq(worldPois.id, poi.id));
+            }
+          }
+        }
+      }
+
+      const hasSurvivors = countTotalUnits(survivingUnits) > 0;
+      await tx
+        .update(expeditions)
+        .set({
+          status: hasSurvivors ? 'RETURNING' : 'COMPLETED',
+          unitsJson: JSON.stringify(survivingUnits),
+          cargoJson: JSON.stringify(hasSurvivors ? cargo : {}),
+          reportId,
+          returnAt: hasSurvivors ? returnAt : exp.arrivesAt,
+        })
+        .where(eq(expeditions.id, exp.id));
+
+      return true;
+    });
+
+    if (resolved) resolvedOutbound += 1;
+  }
+
+  // Step B: Lazily complete returned RETURNING / RECALLED expeditions
+  const dueReturns = await db
+    .select()
+    .from(expeditions)
+    .where(
+      and(
+        eq(expeditions.userId, userId),
+        inArray(expeditions.status, ['RETURNING', 'RECALLED']),
+        isNotNull(expeditions.returnAt),
+        lte(expeditions.returnAt, now)
+      )
+    )
+    .orderBy(asc(expeditions.returnAt));
+
+  for (const exp of dueReturns) {
+    const completed = await withTransaction(db, async (tx) => {
+      // Atomic claim guarantees units and loot are NEVER double-credited
+      const claimed = await tx
+        .update(expeditions)
+        .set({ status: 'COMPLETED' })
+        .where(
+          and(
+            eq(expeditions.id, exp.id),
+            inArray(expeditions.status, ['RETURNING', 'RECALLED'])
+          )
+        )
+        .returning();
+
+      if (claimed.length === 0) return false;
+
+      const survivingUnits = normalizeArmyComposition(
+        parseJsonObject<ArmyComposition>(exp.unitsJson, {})
+      );
+      await addUnitsToPolis(tx, exp.originPolisId, survivingUnits);
+
+      const cargo = parseJsonObject<Partial<ExpeditionCargo>>(exp.cargoJson, {});
+      const wood = Math.max(0, Math.floor(cargo.wood ?? 0));
+      const stone = Math.max(0, Math.floor(cargo.stone ?? 0));
+      const grain = Math.max(0, Math.floor(cargo.grain ?? 0));
+      const gold = Math.max(0, Math.floor(cargo.gold ?? 0));
+      const relics = Math.max(0, Math.floor(cargo.relics ?? 0));
+      const ambrosia = Math.max(0, Math.floor(cargo.ambrosia ?? 0));
+
+      if (wood > 0 || stone > 0 || grain > 0 || gold > 0) {
+        const [originPolis] = await tx
+          .select()
+          .from(polises)
+          .where(eq(polises.id, exp.originPolisId))
+          .limit(1);
+
+        if (originPolis) {
+          const [owner] = await tx
+            .select()
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+          const bRows = await tx
+            .select()
+            .from(buildings)
+            .where(eq(buildings.polisId, originPolis.id));
+          const bLevels: BuildingLevelMap = {};
+          for (const b of bRows) {
+            const bid = parseBuildingId(b.type);
+            if (bid) bLevels[bid] = b.level;
+          }
+          const econ = computePolisEconomy(
+            bLevels,
+            owner?.god ?? 'ZEUS',
+            { resourceSpeed: config?.resourceSpeed ?? 1 },
+            originPolis.faith,
+            { realm: originPolis.realm, era: parseEraNumber(originPolis.era) }
+          );
+
+          await tx
+            .update(polises)
+            .set({
+              wood: Math.min(
+                Math.max(originPolis.wood, econ.storageCapacity.wood),
+                originPolis.wood + wood
+              ),
+              stone: Math.min(
+                Math.max(originPolis.stone, econ.storageCapacity.stone),
+                originPolis.stone + stone
+              ),
+              grain: Math.min(
+                Math.max(originPolis.grain, econ.storageCapacity.grain),
+                originPolis.grain + grain
+              ),
+              gold: Math.min(
+                Math.max(originPolis.gold, econ.storageCapacity.gold),
+                originPolis.gold + gold
+              ),
+            })
+            .where(eq(polises.id, originPolis.id));
+        }
+      }
+
+      if (relics > 0 || ambrosia > 0) {
+        await tx
+          .update(users)
+          .set({
+            relics: sql`${users.relics} + ${relics}`,
+            ambrosia: sql`${users.ambrosia} + ${ambrosia}`,
+          })
+          .where(eq(users.id, userId));
+      }
+
+      return true;
+    });
+
+    if (completed) completedReturns += 1;
+  }
+
+  return { resolvedOutbound, completedReturns };
 }
 
 export async function syncUserProgression(
@@ -443,6 +1112,48 @@ export async function syncPolisState(
       .orderBy(asc(buildingQueues.completesAt)),
   ]);
 
+  // Lazily complete unit queues & arrived/returned expeditions before reading refreshed snapshot
+  await syncUnitQueues(polis.id, { db, now });
+  await syncUserExpeditions(polis.userId, { db, now });
+
+  const [refreshedPolisRow, refreshedOwner, unitQueueRows, unitRows, activeExpRows] =
+    await Promise.all([
+      db
+        .select()
+        .from(polises)
+        .where(eq(polises.id, polis.id))
+        .limit(1)
+        .then((rows) => rows[0] ?? polis),
+      db
+        .select()
+        .from(users)
+        .where(eq(users.id, polis.userId))
+        .limit(1)
+        .then((rows) => rows[0] ?? owner),
+      db
+        .select()
+        .from(unitQueues)
+        .where(eq(unitQueues.polisId, polis.id))
+        .orderBy(asc(unitQueues.completesAt)),
+      db.select().from(polisUnits).where(eq(polisUnits.polisId, polis.id)),
+      db
+        .select({ id: expeditions.id })
+        .from(expeditions)
+        .where(
+          and(
+            eq(expeditions.userId, polis.userId),
+            inArray(expeditions.status, ['OUTBOUND', 'RETURNING', 'RECALLED'])
+          )
+        ),
+    ]);
+
+  const unitCounts: ArmyComposition = {};
+  for (const row of unitRows) {
+    const uid = parseUnitId(row.unitId);
+    if (uid && row.count > 0) unitCounts[uid] = row.count;
+  }
+  const unitWorkersUsed = computeArmyWorkersUsed(unitCounts);
+
   const speedConfig = {
     universeName: config?.universeName ?? 'Delos I',
     resourceSpeed: config?.resourceSpeed ?? 1,
@@ -475,20 +1186,21 @@ export async function syncPolisState(
     techLevels: progression.techLevels,
     devotionLevels: progression.devotionLevels,
     activeDivinePowers: activePowers,
+    unitWorkersUsed,
   });
 
   let cursorMs = polis.lastSyncedAt.getTime();
   let pool: ResourcePoolState = {
-    wood: polis.wood,
-    woodFraction: polis.woodFraction,
-    stone: polis.stone,
-    stoneFraction: polis.stoneFraction,
-    grain: polis.grain,
-    grainFraction: polis.grainFraction,
-    gold: polis.gold,
-    goldFraction: polis.goldFraction,
-    faith: polis.faith,
-    faithFraction: polis.faithFraction,
+    wood: refreshedPolisRow.wood,
+    woodFraction: refreshedPolisRow.woodFraction,
+    stone: refreshedPolisRow.stone,
+    stoneFraction: refreshedPolisRow.stoneFraction,
+    grain: refreshedPolisRow.grain,
+    grainFraction: refreshedPolisRow.grainFraction,
+    gold: refreshedPolisRow.gold,
+    goldFraction: refreshedPolisRow.goldFraction,
+    faith: refreshedPolisRow.faith,
+    faithFraction: refreshedPolisRow.faithFraction,
   };
 
   const remainingQueue: typeof queueRows = [];
@@ -711,7 +1423,10 @@ export async function syncPolisState(
     r: polis.r,
     god,
     minorGods: progression.minorGodIds,
-    ambrosia: owner?.ambrosia ?? 50,
+    ambrosia: refreshedOwner?.ambrosia ?? 50,
+    relics: refreshedOwner?.relics ?? 0,
+    defensiveDoctrine:
+      parseDoctrineId(refreshedPolisRow.defensiveDoctrine) ?? 'PHALANX',
     lastSyncedAt: now.toISOString(),
     resources: {
       wood: pool.wood,
@@ -736,6 +1451,14 @@ export async function syncPolisState(
     })),
     researchQueue: progression.researchQueue,
     activeDivinePowers: currentPolisPowers,
+    unitQueueSummary: {
+      activeCount: unitQueueRows.length,
+      nextCompletesAt:
+        unitQueueRows.length > 0
+          ? unitQueueRows[0].completesAt.toISOString()
+          : null,
+    },
+    activeExpeditionsCount: activeExpRows.length,
     serverSpeed: speedConfig,
   };
 }
