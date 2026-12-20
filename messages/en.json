@@ -23,7 +23,8 @@
     "max": "Max",
     "comingSoon": "Milestone 2",
     "close": "Close",
-    "backHome": "Back to Harbor"
+    "backHome": "Back to Harbor",
+    "refresh": "Refresh"
   },
   "landing": {
     "badge": "Open-Source Mythic Strategy",
@@ -402,7 +403,9 @@
     "legend": {
       "ownPolis": "Your Polis",
       "otherPolis": "Rival Polis",
-      "poi": "PvE Encounter"
+      "poi": "PvE Encounter",
+      "shrine": "Sacred Shrine",
+      "bastion": "Realm Bastion"
     },
     "inspector": {
       "emptyPrompt": "Select any hex on the map to inspect its terrain, coordinates, travel distance, and inhabitants.",
@@ -448,7 +451,8 @@
       "sunken_altar": "Sunken Marble Altar",
       "mycenaean_vault": "Mycenaean Vault",
       "minoan_palace": "Shattered Minoan Palace",
-      "bronze_citadel": "Abandoned Bronze Citadel"
+      "bronze_citadel": "Abandoned Bronze Citadel",
+      "realm_bastion": "Citadel of the Realm"
     },
     "realmSwitcherAria": "Switch realm",
     "refresh": "Refresh",
@@ -457,7 +461,8 @@
       "islands": "Islands",
       "pois": "POIs",
       "polises": "Polises",
-      "expeditions": "Expeditions"
+      "expeditions": "Expeditions",
+      "territories": "Territories"
     },
     "coordLabel": "Canonical Coord",
     "islandLabel": "Island {id}",
@@ -475,7 +480,11 @@
       "spy": "Spy",
       "deploy": "Deploy / Fleet-Save",
       "colonize": "Colonize Hex",
-      "intercept": "Intercept"
+      "intercept": "Intercept",
+      "captureTerritory": "Capture Territory",
+      "garrison": "Garrison",
+      "attackSac": "Attack SAC",
+      "defendSac": "Defend SAC"
     },
     "respawningLabel": "Respawning",
     "respawningIn": "Regenerates in {time}",
@@ -555,6 +564,31 @@
       "focusCta": "Focus",
       "drawerTitle": "Oracle Detected",
       "legendRing": "Oracle range"
+    },
+    "hegemonBanner": "Realm Hegemon of {realm}: [{tag}] {alliance} commands the Realm Bastion.",
+    "territoryDrawer": {
+      "hegemonBadge": "Realm Hegemon",
+      "controllerLabel": "Controlled by",
+      "guardianLabel": "Field Holder",
+      "neutralOwner": "Neutral Defenders",
+      "garrisonLabel": "Garrison Strength",
+      "garrisonCount": "{count} units",
+      "bonusesTitle": "Strategic Bonuses",
+      "bonusLabels": {
+        "faith": "Faith",
+        "wood": "Wood",
+        "stone": "Stone",
+        "grain": "Grain",
+        "gold": "Gold",
+        "attack": "Attack",
+        "wallDefense": "Wall Def",
+        "shrineDefense": "Shrine Def"
+      },
+      "stationedUnitsTitle": "Stationed Garrison",
+      "neutralUnitsTitle": "Neutral Guard",
+      "doctrineLabel": "Defensive Doctrine",
+      "doctrineSaved": "Territory defensive doctrine updated.",
+      "doctrineError": "Unable to update territory doctrine."
     }
   },
   "admin": {
@@ -580,7 +614,13 @@
     "antiBashingMaxAttacksPerDay": "Max Attacks / 24h",
     "colonizationTitle": "Colonization Limits",
     "basePolisCap": "Base Polis Cap",
-    "maxPolisCap": "Max Polis Cap"
+    "maxPolisCap": "Max Polis Cap",
+    "marketTitle": "Market & Anti-Pushing",
+    "marketHint": "Configure allowed P2P trade ratios, emergency NPC daily exchange caps, and daily gift limits from smaller to larger accounts.",
+    "marketMinRatio": "Min P2P Trade Ratio",
+    "marketMaxRatio": "Max P2P Trade Ratio",
+    "npcDailyCapPerMarketLevel": "NPC Daily Cap / Market Level",
+    "antiPushingMaxDailyGift": "Anti-Pushing Max Daily Gift"
   },
   "shell": {
     "joyAmphitheater": "Amphitheater Lvl {level}",
@@ -1422,7 +1462,13 @@
         "SPY": "Espionage",
         "COLONIZE": "Colonization",
         "DEPLOY": "Deploy / Fleet-Save",
-        "INTERCEPT": "Intercept"
+        "INTERCEPT": "Intercept",
+        "GARRISON": "Garrison",
+        "CAPTURE_TERRITORY": "Capture Territory",
+        "ATTACK_SAC": "SAC Attack",
+        "DEFEND_SAC": "SAC Defense",
+        "TRANSPORT": "Transport Convoy",
+        "TRADE": "Trade Convoy"
       }
     },
     "simulator": {
@@ -1479,7 +1525,12 @@
         "SPY": "Send Scouts",
         "COLONIZE": "Found Colony",
         "DEPLOY": "Deploy / Fleet-Save",
-        "INTERCEPT": "Intercept Fleet"
+        "INTERCEPT": "Intercept Fleet",
+        "GARRISON": "Garrison Territory",
+        "CAPTURE_TERRITORY": "Capture Territory",
+        "ATTACK_SAC": "Joint Attack (SAC)",
+        "DEFEND_SAC": "Joint Defense (SAC)",
+        "TRANSPORT": "Merchant Transport"
       },
       "routeIntercept": "Interception Course",
       "interceptTargetTitle": "Intercept: {owner}",
@@ -1500,7 +1551,10 @@
       "fleetSavePresetCta": "All Units + Max Cargo",
       "cargoTitle": "Cargo to Transfer",
       "extraCargoTitle": "Extra Starting Cargo",
-      "cargoUsed": "Cargo: {used} / {total}"
+      "cargoUsed": "Cargo: {used} / {total}",
+      "sacLinkedLabel": "Linked SAC Operation",
+      "sacWindowLabel": "Window: {time}",
+      "sacGroupPlaceholder": "Optional SAC Group ID (or join from Alliance tab)"
     },
     "reportModal": {
       "eyebrow": "Deterministic Battle Chronicle",
@@ -1596,7 +1650,13 @@
       "CANNOT_TARGET_SELF": "You cannot target your own polis or expedition with a hostile mission.",
       "SAME_POLIS": "Cannot deploy to the same origin polis.",
       "ESPIONAGE_REPORT_NOT_FOUND": "Espionage report not found.",
-      "DEFENDER_NOT_FOUND": "Defender account not found."
+      "DEFENDER_NOT_FOUND": "Defender account not found.",
+      "SAC_NOT_OPEN": "This SAC operation is no longer open.",
+      "SAC_MEMBERSHIP_REQUIRED": "Only members of the alliance or allied pacts may join this SAC.",
+      "SAC_WINDOW_MISSED": "Arrival time falls outside the SAC coordination window.",
+      "ALLIANCE_REQUIRED": "You must belong to an alliance for this action.",
+      "INVALID_TERRITORY": "Invalid target territory.",
+      "TERRITORY_NOT_FOUND": "Target territory was not found."
     },
     "espionageModal": {
       "eyebrow": "Oracle & Scouts",
@@ -1635,6 +1695,255 @@
         "2": "Tactical reconnaissance: resources, garrison, and defenses revealed.",
         "3": "Deep infiltration: full resources, forces, defenses, buildings, and technologies revealed."
       }
+    }
+  },
+  "markdown": {
+    "reportEmbed": "Battle Report #{id}",
+    "espionageEmbed": "Espionage #{id}",
+    "coordEmbed": "{coord}"
+  },
+  "alliance": {
+    "eyebrow": "Hellenic Leagues",
+    "eyebrowMember": "Alliance Command",
+    "title": "Alliances",
+    "subtitle": "Found a league or petition to join an established alliance to contest Shrines, Realm Bastions, and coordinate SAC campaigns.",
+    "memberCount": "{count} members",
+    "hegemonBadge": "Hegemon of {realm}",
+    "tabsAria": "Alliance sections",
+    "tabs": {
+      "overview": "Charter",
+      "members": "Members",
+      "diplomacy": "Diplomacy",
+      "territories": "Territories & SAC",
+      "treasury": "Treasury"
+    },
+    "roles": {
+      "FOUNDER": "Founder",
+      "LEADER": "Leader",
+      "OFFICER": "Officer",
+      "MEMBER": "Member"
+    },
+    "banners": {
+      "default": "Aegean Gold",
+      "crimson": "Spartan Crimson",
+      "aegean": "Lapis Sea",
+      "laurel": "Olive Laurel",
+      "tyrian": "Tyrian Purple",
+      "bronze": "Corinthian Bronze"
+    },
+    "create": {
+      "eyebrow": "New League",
+      "title": "Found an Alliance",
+      "subtitle": "Claim a banner, tag, and public charter written in safe Markdown.",
+      "nameLabel": "Alliance Name",
+      "namePlaceholder": "Delian League",
+      "tagLabel": "Tag (2–6)",
+      "tagPlaceholder": "DELOS",
+      "bannerLabel": "Banner Crest",
+      "descLabel": "Public Charter (Markdown)",
+      "descPlaceholder": "# Our Oath\\n\\nStand united across the Aegean...",
+      "submitCta": "Found Alliance"
+    },
+    "directory": {
+      "eyebrow": "Known Leagues",
+      "title": "Alliance Directory",
+      "count": "{count} alliances",
+      "empty": "No alliances have been founded yet. Be the first to raise a banner.",
+      "applyCta": "Apply",
+      "applyEyebrow": "Petition for Membership",
+      "messageLabel": "Message to Leaders",
+      "messagePlaceholder": "Share your realm, era, and goals...",
+      "sendApplicationCta": "Send Application"
+    },
+    "charter": {
+      "title": "Public Charter",
+      "editCta": "Edit Charter",
+      "writeTab": "Write",
+      "previewTab": "Preview",
+      "empty": "No public charter has been inscribed yet.",
+      "markdownHint": "Supports safe Markdown, [[report:ID]], [[espionage:ID]], and [[coord:1:04:(12,-3)]]. Raw HTML is stripped."
+    },
+    "applications": {
+      "title": "Pending Applications",
+      "accept": "Accept",
+      "reject": "Reject"
+    },
+    "members": {
+      "title": "Roster & Ranks",
+      "leaveCta": "Leave Alliance",
+      "setRoleCta": "Make {role}",
+      "kickCta": "Remove"
+    },
+    "diplomacy": {
+      "title": "Active Treaties",
+      "empty": "No formal diplomatic treaties declared yet.",
+      "declareTitle": "Set Diplomacy",
+      "leaderOnly": "Only Founders and Leaders may declare or dissolve diplomatic treaties.",
+      "noOtherAlliances": "No other alliances exist yet.",
+      "targetLabel": "Target Alliance",
+      "selectPlaceholder": "Select an alliance...",
+      "statusLabel": "Treaty Status",
+      "submitCta": "Update Treaty",
+      "statuses": {
+        "ALLY": "Ally",
+        "NAP": "Non-Aggression Pact",
+        "WAR": "War",
+        "NEUTRAL": "Neutral (Clear)"
+      }
+    },
+    "territories": {
+      "title": "Controlled Territories",
+      "empty": "Your alliance holds no Sacred Shrines or Realm Bastions yet.",
+      "viewOnMap": "Map"
+    },
+    "sac": {
+      "title": "Open SAC Operations",
+      "empty": "No coordinated SAC assaults or defenses are open.",
+      "windowEta": "Window in {time}",
+      "joinCta": "Join SAC",
+      "participants": "{count} joined:",
+      "createTitle": "Create SAC Group",
+      "officerOnly": "Only Officers, Leaders, and the Founder can open SAC operations.",
+      "missionLabel": "Mission Type",
+      "targetTypeLabel": "Target Type",
+      "targetTypes": {
+        "territory": "Territory",
+        "polis": "Polis"
+      },
+      "realmLabel": "Realm",
+      "targetLabel": "Territory",
+      "polisIdLabel": "Target Polis ID",
+      "polisIdPlaceholder": "Polis ID...",
+      "leadMinutesLabel": "Arrival Lead Time (minutes)",
+      "createCta": "Open SAC Window"
+    },
+    "treasury": {
+      "title": "Alliance Treasury",
+      "subtitle": "Shared campaign vault funded strictly by in-game physical resources. Ambrosia cannot enter the treasury.",
+      "contributeTitle": "Contribute Resources",
+      "fromPolis": "From active polis: {polis}",
+      "submitCta": "Deposit to Treasury"
+    },
+    "toasts": {
+      "created": "Alliance founded!",
+      "applied": "Application sent to {name}.",
+      "charterSaved": "Alliance charter updated.",
+      "appAccepted": "Applicant admitted to the alliance.",
+      "appRejected": "Application rejected.",
+      "leftAlliance": "You have left the alliance.",
+      "memberKicked": "Member removed from alliance.",
+      "roleUpdated": "Member rank updated.",
+      "diplomacyUpdated": "Diplomatic treaty updated.",
+      "sacCreated": "SAC coordination window opened.",
+      "treasuryContributed": "Resources deposited to alliance treasury."
+    },
+    "errors": {
+      "INVALID_ALLIANCE_NAME": "Alliance name must be 3–40 valid characters.",
+      "INVALID_ALLIANCE_TAG": "Tag must be 2–6 alphanumeric characters.",
+      "INVALID_BANNER_KEY": "Invalid banner crest selected.",
+      "ALREADY_IN_ALLIANCE": "You already belong to an alliance.",
+      "ALLIANCE_EXISTS": "An alliance with that name or tag already exists.",
+      "ALLIANCE_NOT_FOUND": "Alliance not found.",
+      "FORBIDDEN": "Your rank does not permit this action.",
+      "FOUNDER_CANNOT_LEAVE": "Founders cannot leave without disbanding or transferring leadership.",
+      "INSUFFICIENT_RESOURCES": "Insufficient resources in your active polis.",
+      "EMPTY_CONTRIBUTION": "Enter at least 1 resource to deposit.",
+      "INVALID_SAC_WINDOW": "SAC window must be between 10 seconds and 72 hours from now.",
+      "GENERIC": "Unable to complete alliance action."
+    }
+  },
+  "market": {
+    "eyebrow": "Aegean Exchange",
+    "title": "Market",
+    "subtitle": "Escrowed P2P trade offers, internal colony transports, gifts regulated by anti-pushing rules, and emergency NPC exchange.",
+    "ratioBandBadge": "Allowed ratio: {min}–{max}",
+    "marketLevelBadge": "{polis} · Market Lv {level}",
+    "tabsAria": "Market sections",
+    "tabs": {
+      "exchange": "P2P Exchange",
+      "transport": "Transport & Gift",
+      "npc": "NPC Merchant",
+      "convoys": "Active Convoys"
+    },
+    "requirement": {
+      "title": "Market Level 1+ (Era II) Required",
+      "body": "{polis} is currently in Era {era} with Market level {level}. Reach Era II and construct a Market to post offers, accept trades, or dispatch merchant convoys.",
+      "cta": "Open Polis & Build"
+    },
+    "exchange": {
+      "openTitle": "Open Offers",
+      "escrowNote": "Escrow Active",
+      "empty": "No open P2P trade offers right now.",
+      "seller": "Seller: {username}",
+      "ratioLabel": "Ratio {ratio}",
+      "expiresIn": "Expires in {time}",
+      "acceptCta": "Accept",
+      "cancelCta": "Cancel & Refund"
+    },
+    "createOffer": {
+      "eyebrow": "Escrow Listing",
+      "title": "Create Offer",
+      "offerResource": "Offer",
+      "offerAmount": "Offer Amount",
+      "requestResource": "Request",
+      "requestAmount": "Request Amount",
+      "ratioPreview": "Trade Ratio",
+      "submitCta": "Place in Escrow"
+    },
+    "transport": {
+      "eyebrow": "Merchant Convoys",
+      "title": "Internal Transport & Gift",
+      "antiPushingBadge": "Daily gift cap: {limit}",
+      "antiPushingNote": "Transports between your own colonies are unrestricted. Free gifts sent from lower-point accounts to higher-point accounts are capped at {limit} total resources per UTC day.",
+      "modeOwn": "Own Colony",
+      "modeOther": "Other Player (Gift)",
+      "realmLabel": "Realm",
+      "destinationLabel": "Destination Polis",
+      "selectPlaceholder": "Select a polis...",
+      "noColonies": "You do not have another colony yet.",
+      "submitCta": "Dispatch Convoy"
+    },
+    "npc": {
+      "eyebrow": "Emergency Swap",
+      "title": "NPC Merchant",
+      "rateBadge": "Rate {rate}:1",
+      "subtitle": "Convert surplus resources immediately at an unfavorable {rate}:1 rate when player liquidity is low. Daily capacity scales with your active Market level.",
+      "dailyCapLabel": "Daily Remaining Capacity",
+      "giveLabel": "Give Resource",
+      "amountLabel": "Amount to Give",
+      "receiveLabel": "Receive Resource",
+      "estimatedReceive": "You Receive",
+      "submitCta": "Execute Swap"
+    },
+    "convoys": {
+      "title": "Active Trade & Transport Convoys",
+      "empty": "No merchant convoys are currently in transit.",
+      "eta": "ETA {time}"
+    },
+    "toasts": {
+      "offerCreated": "Offer placed in escrow.",
+      "offerAccepted": "Trade accepted! Merchant convoys dispatched.",
+      "offerCancelled": "Offer cancelled and escrow refunded.",
+      "transportDispatched": "Internal transport convoy dispatched.",
+      "giftDispatched": "Gift convoy dispatched.",
+      "npcSwapped": "Received {amount} {resource} from NPC Merchant."
+    },
+    "errors": {
+      "MARKET_ERA_REQUIRED": "Era II or higher is required for Market trading.",
+      "MARKET_BUILDING_REQUIRED": "Build a Market (level 1+) in your active polis.",
+      "SAME_RESOURCE_TRADE": "Cannot trade a resource for itself.",
+      "INVALID_AMOUNT": "Trade amounts must be positive integers.",
+      "INVALID_RATIO": "Trade ratio falls outside the allowed server anti-pushing band.",
+      "INSUFFICIENT_RESOURCES": "Insufficient resources in your active polis.",
+      "OFFER_NOT_FOUND": "Offer is no longer available.",
+      "OFFER_NOT_OPEN": "Offer was already accepted or cancelled.",
+      "SELF_TRADE_FORBIDDEN": "You cannot accept your own offer.",
+      "ANTI_PUSHING_LIMIT": "Transfer exceeds daily anti-pushing gift allowance.",
+      "NPC_DAILY_CAP_EXCEEDED": "Daily NPC Merchant capacity reached for today.",
+      "AMOUNT_TOO_SMALL": "Amount is too small for the NPC exchange rate.",
+      "EMPTY_CARGO": "Select at least 1 resource to ship.",
+      "SAME_POLIS": "Origin and destination polis cannot be the same.",
+      "GENERIC": "Market action failed."
     }
   }
 }

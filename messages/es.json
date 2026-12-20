@@ -23,7 +23,8 @@
     "max": "Máx.",
     "comingSoon": "Hito 2",
     "close": "Cerrar",
-    "backHome": "Volver al Puerto"
+    "backHome": "Volver al Puerto",
+    "refresh": "Actualizar"
   },
   "landing": {
     "badge": "Estrategia Mitológica Open-Source",
@@ -402,7 +403,9 @@
     "legend": {
       "ownPolis": "Tu Polis",
       "otherPolis": "Polis Rival",
-      "poi": "Encuentro PvE"
+      "poi": "Encuentro PvE",
+      "shrine": "Santuario Sagrado",
+      "bastion": "Bastión de Reino"
     },
     "inspector": {
       "emptyPrompt": "Pulsa cualquier hexágono del mapa para inspeccionar su terreno, coordenadas, distancia y habitantes.",
@@ -448,7 +451,8 @@
       "sunken_altar": "Altar Sumergido",
       "mycenaean_vault": "Cámara Micénica",
       "minoan_palace": "Palacio Minoico en Ruinas",
-      "bronze_citadel": "Ciudadela de Bronce"
+      "bronze_citadel": "Ciudadela de Bronce",
+      "realm_bastion": "Ciudadela del Reino"
     },
     "realmSwitcherAria": "Cambiar reino",
     "refresh": "Actualizar",
@@ -457,7 +461,8 @@
       "islands": "Islas",
       "pois": "POIs",
       "polises": "Polis",
-      "expeditions": "Expediciones"
+      "expeditions": "Expediciones",
+      "territories": "Territorios"
     },
     "coordLabel": "Coordenada Canónica",
     "islandLabel": "Isla {id}",
@@ -475,7 +480,11 @@
       "spy": "Espiar",
       "deploy": "Desplegar / Fleet-Save",
       "colonize": "Colonizar Hex",
-      "intercept": "Interceptar"
+      "intercept": "Interceptar",
+      "captureTerritory": "Capturar Territorio",
+      "garrison": "Guarnecer",
+      "attackSac": "Ataque SAC",
+      "defendSac": "Defensa SAC"
     },
     "respawningLabel": "Regenerando",
     "respawningIn": "Se regenera en {time}",
@@ -555,6 +564,31 @@
       "focusCta": "Enfocar",
       "drawerTitle": "Detectado por Oráculo",
       "legendRing": "Alcance Oráculo"
+    },
+    "hegemonBanner": "Hegemón de {realm}: [{tag}] {alliance} controla el Bastión de Reino.",
+    "territoryDrawer": {
+      "hegemonBadge": "Hegemón del Reino",
+      "controllerLabel": "Controlado por",
+      "guardianLabel": "Custodio",
+      "neutralOwner": "Defensores Neutrales",
+      "garrisonLabel": "Fuerza de Guarnición",
+      "garrisonCount": "{count} unidades",
+      "bonusesTitle": "Bonificaciones Estratégicas",
+      "bonusLabels": {
+        "faith": "Fe",
+        "wood": "Madera",
+        "stone": "Piedra",
+        "grain": "Grano",
+        "gold": "Oro",
+        "attack": "Ataque",
+        "wallDefense": "Def. Muralla",
+        "shrineDefense": "Def. Santuario"
+      },
+      "stationedUnitsTitle": "Guarnición Estacionada",
+      "neutralUnitsTitle": "Guardia Neutral",
+      "doctrineLabel": "Doctrina Defensiva",
+      "doctrineSaved": "Doctrina defensiva del territorio actualizada.",
+      "doctrineError": "No se pudo actualizar la doctrina del territorio."
     }
   },
   "admin": {
@@ -580,7 +614,13 @@
     "antiBashingMaxAttacksPerDay": "Máx. Ataques / 24h",
     "colonizationTitle": "Límites de Colonización",
     "basePolisCap": "Límite Base de Polis",
-    "maxPolisCap": "Límite Máximo de Polis"
+    "maxPolisCap": "Límite Máximo de Polis",
+    "marketTitle": "Mercado y Anti-Pushing",
+    "marketHint": "Configura las bandas de ratio P2P permitidas, el tope diario del mercader NPC por nivel de Mercado y el límite diario de regalos de cuentas menores a mayores.",
+    "marketMinRatio": "Ratio P2P Mínimo",
+    "marketMaxRatio": "Ratio P2P Máximo",
+    "npcDailyCapPerMarketLevel": "Tope Diario NPC / Nivel Mercado",
+    "antiPushingMaxDailyGift": "Límite Diario Anti-Pushing"
   },
   "shell": {
     "joyAmphitheater": "Anfiteatro Niv. {level}",
@@ -1422,7 +1462,13 @@
         "SPY": "Espionaje",
         "COLONIZE": "Colonización",
         "DEPLOY": "Despliegue / Fleet-Save",
-        "INTERCEPT": "Intercepción"
+        "INTERCEPT": "Intercepción",
+        "GARRISON": "Guarnición",
+        "CAPTURE_TERRITORY": "Captura de Territorio",
+        "ATTACK_SAC": "Ataque SAC",
+        "DEFEND_SAC": "Defensa SAC",
+        "TRANSPORT": "Convoy de Transporte",
+        "TRADE": "Convoy Comercial"
       }
     },
     "simulator": {
@@ -1479,7 +1525,12 @@
         "SPY": "Enviar Exploradores",
         "COLONIZE": "Fundar Colonia",
         "DEPLOY": "Desplegar / Fleet-Save",
-        "INTERCEPT": "Interceptar Flota"
+        "INTERCEPT": "Interceptar Flota",
+        "GARRISON": "Guarnecer Territorio",
+        "CAPTURE_TERRITORY": "Capturar Territorio",
+        "ATTACK_SAC": "Ataque Conjunto (SAC)",
+        "DEFEND_SAC": "Defensa Conjunta (SAC)",
+        "TRANSPORT": "Transporte Mercante"
       },
       "routeIntercept": "Curso de Intercepción",
       "interceptTargetTitle": "Interceptar: {owner}",
@@ -1500,7 +1551,10 @@
       "fleetSavePresetCta": "Todas las Unidades + Carga Máx.",
       "cargoTitle": "Carga a Transferir",
       "extraCargoTitle": "Carga Inicial Extra",
-      "cargoUsed": "Carga: {used} / {total}"
+      "cargoUsed": "Carga: {used} / {total}",
+      "sacLinkedLabel": "Operación SAC Vinculada",
+      "sacWindowLabel": "Ventana: {time}",
+      "sacGroupPlaceholder": "ID opcional del grupo SAC (o únete desde Alianza)"
     },
     "reportModal": {
       "eyebrow": "Crónica Determinista de Batalla",
@@ -1596,7 +1650,13 @@
       "CANNOT_TARGET_SELF": "No puedes atacar ni interceptar tu propia polis o expedición.",
       "SAME_POLIS": "No puedes desplegar hacia la misma polis de origen.",
       "ESPIONAGE_REPORT_NOT_FOUND": "Informe de espionaje no encontrado.",
-      "DEFENDER_NOT_FOUND": "Cuenta defensora no encontrada."
+      "DEFENDER_NOT_FOUND": "Cuenta defensora no encontrada.",
+      "SAC_NOT_OPEN": "Esta operación SAC ya no está abierta.",
+      "SAC_MEMBERSHIP_REQUIRED": "Solo miembros de la alianza o aliados pueden unirse a este SAC.",
+      "SAC_WINDOW_MISSED": "La llegada cae fuera de la ventana de coordinación SAC.",
+      "ALLIANCE_REQUIRED": "Debes pertenecer a una alianza para esta acción.",
+      "INVALID_TERRITORY": "Territorio objetivo no válido.",
+      "TERRITORY_NOT_FOUND": "No se encontró el territorio objetivo."
     },
     "espionageModal": {
       "eyebrow": "Oráculo y Exploradores",
@@ -1635,6 +1695,255 @@
         "2": "Reconocimiento táctico: recursos, guarnición y defensas reveladas.",
         "3": "Infiltración profunda: recursos, fuerzas, defensas, edificios y tecnologías reveladas."
       }
+    }
+  },
+  "markdown": {
+    "reportEmbed": "Reporte #{id}",
+    "espionageEmbed": "Espionaje #{id}",
+    "coordEmbed": "{coord}"
+  },
+  "alliance": {
+    "eyebrow": "Ligas Helénicas",
+    "eyebrowMember": "Mando de Alianza",
+    "title": "Alianzas",
+    "subtitle": "Funda una liga o solicita unirte a una alianza existente para disputar Santuarios, Bastiones de Reino y coordinar operaciones SAC.",
+    "memberCount": "{count} miembros",
+    "hegemonBadge": "Hegemón de {realm}",
+    "tabsAria": "Secciones de alianza",
+    "tabs": {
+      "overview": "Portada",
+      "members": "Miembros",
+      "diplomacy": "Diplomacia",
+      "territories": "Territorios y SAC",
+      "treasury": "Tesorería"
+    },
+    "roles": {
+      "FOUNDER": "Fundador",
+      "LEADER": "Líder",
+      "OFFICER": "Oficial",
+      "MEMBER": "Miembro"
+    },
+    "banners": {
+      "default": "Oro del Egeo",
+      "crimson": "Carmesí Espartano",
+      "aegean": "Mar Lapislázuli",
+      "laurel": "Laurel de Olivo",
+      "tyrian": "Púrpura de Tiro",
+      "bronze": "Bronce Corintio"
+    },
+    "create": {
+      "eyebrow": "Nueva Liga",
+      "title": "Fundar Alianza",
+      "subtitle": "Elige estandarte, etiqueta y portada pública en Markdown seguro.",
+      "nameLabel": "Nombre de Alianza",
+      "namePlaceholder": "Liga de Delos",
+      "tagLabel": "Etiqueta (2–6)",
+      "tagPlaceholder": "DELOS",
+      "bannerLabel": "Estandarte",
+      "descLabel": "Portada Pública (Markdown)",
+      "descPlaceholder": "# Nuestro Juramento\\n\\nUnidos sobre el Egeo...",
+      "submitCta": "Fundar Alianza"
+    },
+    "directory": {
+      "eyebrow": "Ligas Conocidas",
+      "title": "Directorio de Alianzas",
+      "count": "{count} alianzas",
+      "empty": "Aún no se ha fundado ninguna alianza. Sé el primero en alzar estandarte.",
+      "applyCta": "Solicitar",
+      "applyEyebrow": "Solicitud de Ingreso",
+      "messageLabel": "Mensaje para los Líderes",
+      "messagePlaceholder": "Indica tu reino, era y objetivos...",
+      "sendApplicationCta": "Enviar Solicitud"
+    },
+    "charter": {
+      "title": "Portada Pública",
+      "editCta": "Editar Portada",
+      "writeTab": "Escribir",
+      "previewTab": "Vista Previa",
+      "empty": "Aún no se ha redactado ninguna portada pública.",
+      "markdownHint": "Admite Markdown seguro, [[report:ID]], [[espionage:ID]] y [[coord:1:04:(12,-3)]]. El HTML crudo se elimina automáticamente."
+    },
+    "applications": {
+      "title": "Solicitudes Pendientes",
+      "accept": "Aceptar",
+      "reject": "Rechazar"
+    },
+    "members": {
+      "title": "Miembros y Rangos",
+      "leaveCta": "Abandonar Alianza",
+      "setRoleCta": "Nombrar {role}",
+      "kickCta": "Expulsar"
+    },
+    "diplomacy": {
+      "title": "Tratados Activos",
+      "empty": "No hay tratados diplomáticos declarados aún.",
+      "declareTitle": "Declarar Diplomacia",
+      "leaderOnly": "Solo Fundadores y Líderes pueden declarar o revocar tratados.",
+      "noOtherAlliances": "Aún no existen otras alianzas.",
+      "targetLabel": "Alianza Objetivo",
+      "selectPlaceholder": "Selecciona una alianza...",
+      "statusLabel": "Estado del Tratado",
+      "submitCta": "Actualizar Tratado",
+      "statuses": {
+        "ALLY": "Aliado",
+        "NAP": "Pacto de No Agresión",
+        "WAR": "Guerra",
+        "NEUTRAL": "Neutral (Eliminar)"
+      }
+    },
+    "territories": {
+      "title": "Territorios Controlados",
+      "empty": "Tu alianza aún no controla Santuarios Sagrados ni Bastiones de Reino.",
+      "viewOnMap": "Mapa"
+    },
+    "sac": {
+      "title": "Operaciones SAC Abiertas",
+      "empty": "No hay ataques ni defensas coordinadas SAC abiertos.",
+      "windowEta": "Ventana en {time}",
+      "joinCta": "Unirse al SAC",
+      "participants": "{count} participantes:",
+      "createTitle": "Crear Grupo SAC",
+      "officerOnly": "Solo Oficiales, Líderes y el Fundador pueden abrir operaciones SAC.",
+      "missionLabel": "Tipo de Misión",
+      "targetTypeLabel": "Tipo de Objetivo",
+      "targetTypes": {
+        "territory": "Territorio",
+        "polis": "Polis"
+      },
+      "realmLabel": "Reino",
+      "targetLabel": "Territorio",
+      "polisIdLabel": "ID de Polis Objetivo",
+      "polisIdPlaceholder": "ID de polis...",
+      "leadMinutesLabel": "Antelación de llegada (minutos)",
+      "createCta": "Abrir Ventana SAC"
+    },
+    "treasury": {
+      "title": "Tesorería de Alianza",
+      "subtitle": "Fondo común financiado únicamente con recursos físicos del juego. La Ambrosía jamás entra en la tesorería.",
+      "contributeTitle": "Aportar Recursos",
+      "fromPolis": "Desde polis activa: {polis}",
+      "submitCta": "Depositar en Tesorería"
+    },
+    "toasts": {
+      "created": "¡Alianza fundada!",
+      "applied": "Solicitud enviada a {name}.",
+      "charterSaved": "Portada de alianza actualizada.",
+      "appAccepted": "Solicitante admitido en la alianza.",
+      "appRejected": "Solicitud rechazada.",
+      "leftAlliance": "Has abandonado la alianza.",
+      "memberKicked": "Miembro expulsado de la alianza.",
+      "roleUpdated": "Rango de miembro actualizado.",
+      "diplomacyUpdated": "Tratado diplomático actualizado.",
+      "sacCreated": "Ventana de coordinación SAC abierta.",
+      "treasuryContributed": "Recursos depositados en la tesorería."
+    },
+    "errors": {
+      "INVALID_ALLIANCE_NAME": "El nombre debe tener entre 3 y 40 caracteres válidos.",
+      "INVALID_ALLIANCE_TAG": "La etiqueta debe ser alfanumérica de 2 a 6 caracteres.",
+      "INVALID_BANNER_KEY": "Estandarte seleccionado no válido.",
+      "ALREADY_IN_ALLIANCE": "Ya perteneces a una alianza.",
+      "ALLIANCE_EXISTS": "Ya existe una alianza con ese nombre o etiqueta.",
+      "ALLIANCE_NOT_FOUND": "Alianza no encontrada.",
+      "FORBIDDEN": "Tu rango no permite realizar esta acción.",
+      "FOUNDER_CANNOT_LEAVE": "El fundador no puede abandonar la alianza sin transferirla o disolverla.",
+      "INSUFFICIENT_RESOURCES": "Recursos insuficientes en tu polis activa.",
+      "EMPTY_CONTRIBUTION": "Introduce al menos 1 recurso para depositar.",
+      "INVALID_SAC_WINDOW": "La ventana SAC debe situarse entre 10 segundos y 72 horas.",
+      "GENERIC": "No se pudo completar la acción de alianza."
+    }
+  },
+  "market": {
+    "eyebrow": "Lonja del Egeo",
+    "title": "Mercado",
+    "subtitle": "Ofertas P2P en custodia, transporte entre colonias, regalos regulados por anti-pushing y mercader NPC de emergencia.",
+    "ratioBandBadge": "Banda permitida: {min}–{max}",
+    "marketLevelBadge": "{polis} · Mercado Nv {level}",
+    "tabsAria": "Secciones de mercado",
+    "tabs": {
+      "exchange": "Ofertas P2P",
+      "transport": "Transporte y Regalo",
+      "npc": "Mercader NPC",
+      "convoys": "Convoyes Activos"
+    },
+    "requirement": {
+      "title": "Requiere Mercado Nivel 1+ (Era II)",
+      "body": "{polis} se encuentra en Era {era} con Mercado nivel {level}. Alcanza la Era II y construye un Mercado para publicar ofertas, aceptar intercambios o enviar convoyes.",
+      "cta": "Ir a Polis y Obras"
+    },
+    "exchange": {
+      "openTitle": "Ofertas Abiertas",
+      "escrowNote": "En Custodia",
+      "empty": "No hay ofertas P2P abiertas en este momento.",
+      "seller": "Vendedor: {username}",
+      "ratioLabel": "Ratio {ratio}",
+      "expiresIn": "Expira en {time}",
+      "acceptCta": "Aceptar",
+      "cancelCta": "Cancelar y Reembolsar"
+    },
+    "createOffer": {
+      "eyebrow": "Custodia Segura",
+      "title": "Crear Oferta",
+      "offerResource": "Ofreces",
+      "offerAmount": "Cantidad",
+      "requestResource": "Pides",
+      "requestAmount": "Cantidad",
+      "ratioPreview": "Ratio de Cambio",
+      "submitCta": "Publicar en Custodia"
+    },
+    "transport": {
+      "eyebrow": "Convoyes Mercantes",
+      "title": "Transporte Interno y Regalo",
+      "antiPushingBadge": "Tope diario regalo: {limit}",
+      "antiPushingNote": "Los envíos entre tus propias colonias no tienen límite. Los regalos de cuentas con menos puntos hacia cuentas mayores tienen un tope de {limit} recursos por día UTC.",
+      "modeOwn": "Colonia Propia",
+      "modeOther": "Otro Jugador (Regalo)",
+      "realmLabel": "Reino",
+      "destinationLabel": "Polis Destino",
+      "selectPlaceholder": "Selecciona una polis...",
+      "noColonies": "Aún no tienes otra colonia.",
+      "submitCta": "Enviar Convoy"
+    },
+    "npc": {
+      "eyebrow": "Canje de Emergencia",
+      "title": "Mercader NPC",
+      "rateBadge": "Tasa {rate}:1",
+      "subtitle": "Convierte excedentes de inmediato a una tasa desfavorable {rate}:1 cuando falte liquidez de jugadores. El tope diario escala con tu nivel de Mercado.",
+      "dailyCapLabel": "Capacidad Diaria Restante",
+      "giveLabel": "Entregas",
+      "amountLabel": "Cantidad a Entregar",
+      "receiveLabel": "Recibes",
+      "estimatedReceive": "Recibirás",
+      "submitCta": "Ejecutar Canje"
+    },
+    "convoys": {
+      "title": "Convoyes Comerciales y de Transporte",
+      "empty": "No hay convoyes mercantes en tránsito ahora mismo.",
+      "eta": "Llegada {time}"
+    },
+    "toasts": {
+      "offerCreated": "Oferta publicada en custodia.",
+      "offerAccepted": "¡Oferta aceptada! Convoyes mercantes en camino.",
+      "offerCancelled": "Oferta cancelada y custodia reembolsada.",
+      "transportDispatched": "Convoy de transporte interno enviado.",
+      "giftDispatched": "Convoy de regalo enviado.",
+      "npcSwapped": "Recibiste {amount} {resource} del Mercader NPC."
+    },
+    "errors": {
+      "MARKET_ERA_REQUIRED": "Se requiere Era II o superior para comerciar.",
+      "MARKET_BUILDING_REQUIRED": "Construye un Mercado (nivel 1+) en tu polis activa.",
+      "SAME_RESOURCE_TRADE": "No puedes intercambiar un recurso por sí mismo.",
+      "INVALID_AMOUNT": "Las cantidades deben ser enteros positivos.",
+      "INVALID_RATIO": "El ratio está fuera de la banda anti-pushing permitida.",
+      "INSUFFICIENT_RESOURCES": "Recursos insuficientes en tu polis activa.",
+      "OFFER_NOT_FOUND": "La oferta ya no está disponible.",
+      "OFFER_NOT_OPEN": "La oferta ya fue aceptada o cancelada.",
+      "SELF_TRADE_FORBIDDEN": "No puedes aceptar tu propia oferta.",
+      "ANTI_PUSHING_LIMIT": "El envío supera el límite diario anti-pushing.",
+      "NPC_DAILY_CAP_EXCEEDED": "Se alcanzó el tope diario del Mercader NPC.",
+      "AMOUNT_TOO_SMALL": "La cantidad es demasiado pequeña para la tasa NPC.",
+      "EMPTY_CARGO": "Selecciona al menos 1 recurso para enviar.",
+      "SAME_POLIS": "El origen y destino no pueden ser la misma polis.",
+      "GENERIC": "Error en la operación de mercado."
     }
   }
 }

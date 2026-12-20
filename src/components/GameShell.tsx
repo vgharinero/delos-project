@@ -125,6 +125,12 @@ export function GameShell({ children }: { children: React.ReactNode }) {
     ? 'military'
     : pathname.startsWith('/game/map')
     ? 'map'
+    : pathname.startsWith('/game/market')
+    ? 'market'
+    : pathname.startsWith('/game/alliance')
+    ? 'alliance'
+    : pathname.startsWith('/game/forum')
+    ? 'forum'
     : 'build';
 
   // Tab shortcut opens Astrolabe polis switcher
@@ -428,6 +434,14 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       router.push('/game/map');
       return;
     }
+    if (id === 'market') {
+      router.push('/game/market');
+      return;
+    }
+    if (id === 'alliance') {
+      router.push('/game/alliance');
+      return;
+    }
     const labels: Record<NavSectionId, string> = {
       build: tNav('buildings'),
       research: tNav('research'),
@@ -530,10 +544,11 @@ export function GameShell({ children }: { children: React.ReactNode }) {
             : e.status === 'RETURNING'
             ? tShell('expeditionReturning')
             : tShell('expeditionRecalled');
-        const missionLabel =
-          e.missionType === 'EXPLORE_RUINS'
-            ? tMil('movements.missionExplore')
-            : tMil('movements.missionAttack');
+        const missionLabel = tMil.has(`movements.missions.${e.missionType}`)
+          ? tMil(`movements.missions.${e.missionType}`)
+          : e.missionType === 'EXPLORE_RUINS'
+          ? tMil('movements.missionExplore')
+          : tMil('movements.missionAttack');
         return {
           id: `exp:${e.id}`,
           label: `${missionLabel} · ${statusLabel}`,

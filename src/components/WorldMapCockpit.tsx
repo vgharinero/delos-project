@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   Anchor,
   Crosshair,
+  Crown,
   Eye,
   Footprints,
   Minus,
@@ -15,14 +16,14 @@ import {
   Swords,
   X,
 } from 'lucide-react';
-import type { RealmType } from '@/db/schema';
+import type { DoctrineId, RealmType } from '@/db/schema';
 import {
   formatCanonicalCoord,
   generateRealmGrid,
   hexKey,
   type HexTile,
 } from '@/lib/game/map-generator';
-import { REALM_IDS, REALM_REGISTRY } from '@/lib/game/registries';
+import { getRealmByCode, REALM_IDS, REALM_REGISTRY } from '@/lib/game/registries';
 import { Badge, Button, Surface } from '@/components/ds';
 import {
   DispatchExpeditionModal,
@@ -41,9 +42,24 @@ import type {
   MapApiResponse,
   MapPoiView,
   MapPolisView,
+  MapTerritoryView,
   OracleMovementView,
   OracleScanResponse,
+  TerritoryDetailView,
 } from './military-types';
+
+function parseCoordParam(
+  raw: string | null
+): { realm: RealmType; q: number; r: number } | null {
+  if (!raw) return null;
+  const match = /^\s*([1-6]):\d{2,3}:\(?\s*(-?\d+)\s*,\s*(-?\d+)\s*\)?\s*$/.exec(
+    raw
+  );
+  if (!match) return null;
+  const realmMeta = getRealmByCode(Number(match[1]));
+  if (!realmMeta) return null;
+  return { realm: realmMeta.id, q: Number(match[2]), r: Number(match[3]) };
+}
 
 function fmtDuration(sec: number): string {
   const s = Math.max(0, Math.round(sec));
@@ -56,27 +72,42 @@ function fmtDuration(sec: number): string {
 
 export function WorldMapCockpit() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const tMap = useTranslations('map');
   const tMil = useTranslations('military');
   const tRealms = useTranslations('realms');
 
-  const { snapshot, nowMs } = usePolis();
+  const { snapshot, nowMs, pushToast } = usePolis();
 
-  const [realm, setRealm] = useState<RealmType>(snapshot.realm);
+  const initialCoord = useMemo(
+    () => parseCoordParam(searchParams.get('coord')),
+    [searchParams]
+  );
+
+  const [realm, setRealm] = useState<RealmType>(
+    initialCoord?.realm ?? snapshot.realm
+  );
   const [mapData, setMapData] = useState<MapApiResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [zoom, setZoom] = useState(1.05);
-  const [focusCoord, setFocusCoord] = useState<{ q: number; r: number } | null>({
-    q: snapshot.q,
-    r: snapshot.r,
-  });
+  const [focusCoord, setFocusCoord] = useState<{ q: number; r: number } | null>(
+    initialCoord
+      ? { q: initialCoord.q, r: initialCoord.r }
+      : { q: snapshot.q, r: snapshot.r }
+  );
   const [selectedTile, setSelectedTile] = useState<HexTile | null>(null);
   const [hoveredTile, setHoveredTile] = useState<HexTile | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [territoryDetail, setTerritoryDetail] =
+    useState<TerritoryDetailView | null>(null);
+  const [territoryLoadedId, setTerritoryLoadedId] = useState<string | null>(
+    null
+  );
   const [filters, setFilters] = useState<MapLayerFilters>({
     islands: true,
     pois: true,
     polises: true,
+    territories: true,
     expeditions: true,
   });
 
@@ -193,38 +224,108 @@ export function WorldMapCockpit() {
     return found?.islandId ?? null;
   }, [originGrid, snapshot.q, snapshot.r]);
 
+  const [drawerDismissedForCoord, setDrawerDismissedForCoord] = useState<
+    string | null
+  >(null);
+
+  const deepLinkTile = useMemo(() => {
+    const raw = searchParams.get('coord');
+    if (!raw || !currentGrid) return null;
+    const parsed = parseCoordParam(raw);
+    if (!parsed || parsed.realm !== realm) return null;
+    return (
+      currentGrid.find((t) => t.q === parsed.q && t.r === parsed.r) ?? null
+    );
+  }, [currentGrid, realm, searchParams]);
+
+  const effectiveSelectedTile = selectedTile ?? deepLinkTile;
+  const effectiveDrawerOpen =
+    drawerOpen ||
+    (Boolean(deepLinkTile) &&
+      drawerDismissedForCoord !== searchParams.get('coord'));
+
   const selectedPolis = useMemo(() => {
-    if (!selectedTile || !mapData) return null;
+    if (!effectiveSelectedTile || !mapData) return null;
     return (
       mapData.polises.find(
-        (p) => p.q === selectedTile.q && p.r === selectedTile.r
+        (p) =>
+          p.q === effectiveSelectedTile.q && p.r === effectiveSelectedTile.r
       ) ?? null
     );
-  }, [mapData, selectedTile]);
+  }, [mapData, effectiveSelectedTile]);
 
   const selectedPoi = useMemo(() => {
-    if (!selectedTile || !mapData) return null;
+    if (!effectiveSelectedTile || !mapData) return null;
     return (
       mapData.pois.find(
-        (p) => p.q === selectedTile.q && p.r === selectedTile.r
+        (p) =>
+          p.q === effectiveSelectedTile.q && p.r === effectiveSelectedTile.r
       ) ?? null
     );
-  }, [mapData, selectedTile]);
+  }, [mapData, effectiveSelectedTile]);
+
+  const selectedTerritory = useMemo(() => {
+    if (!effectiveSelectedTile || !mapData?.territories) return null;
+    return (
+      mapData.territories.find(
+        (t) =>
+          t.q === effectiveSelectedTile.q && t.r === effectiveSelectedTile.r
+      ) ?? null
+    );
+  }, [mapData, effectiveSelectedTile]);
+
+  const activeTerritoryDetail =
+    selectedTerritory && territoryDetail?.id === selectedTerritory.id
+      ? territoryDetail
+      : null;
+  const territoryLoading =
+    Boolean(selectedTerritory) &&
+    territoryLoadedId !== selectedTerritory?.id;
+
+  // Load full territory detail when a territory hex is selected
+  useEffect(() => {
+    if (!selectedTerritory) return;
+    const targetId = selectedTerritory.id;
+    let active = true;
+    fetch(`/api/territories/${encodeURIComponent(targetId)}`, {
+      cache: 'no-store',
+    })
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const data = (await res.json()) as TerritoryDetailView;
+          if (active) setTerritoryDetail(data);
+        }
+        if (active) setTerritoryLoadedId(targetId);
+      })
+      .catch(() => {
+        if (active) setTerritoryLoadedId(targetId);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedTerritory]);
 
   const selectedIsland = useMemo(() => {
-    if (!selectedTile || !mapData || selectedTile.islandId === '00') return null;
+    if (
+      !effectiveSelectedTile ||
+      !mapData ||
+      effectiveSelectedTile.islandId === '00'
+    )
+      return null;
     return (
-      mapData.islands.find((i) => i.id === selectedTile.islandId) ?? null
+      mapData.islands.find((i) => i.id === effectiveSelectedTile.islandId) ??
+      null
     );
-  }, [mapData, selectedTile]);
+  }, [mapData, effectiveSelectedTile]);
 
   const nearbyExpeditions = useMemo(() => {
-    if (!selectedTile || !mapData) return [];
-    const targetKey = hexKey(selectedTile.q, selectedTile.r);
+    if (!effectiveSelectedTile || !mapData) return [];
+    const targetKey = hexKey(effectiveSelectedTile.q, effectiveSelectedTile.r);
     return mapData.expeditions.filter((exp) =>
       exp.path.some((pt) => hexKey(pt.q, pt.r) === targetKey)
     );
-  }, [mapData, selectedTile]);
+  }, [mapData, effectiveSelectedTile]);
 
   const oracleOverlay: OracleOverlayData | null = useMemo(() => {
     if (!oracleActive || !oracleData || oracleData.realm !== realm) return null;
@@ -237,29 +338,29 @@ export function WorldMapCockpit() {
   }, [oracleActive, oracleData, realm]);
 
   const selectedOracleMovements = useMemo(() => {
-    if (!selectedTile || !oracleOverlay) return [];
-    const targetKey = hexKey(selectedTile.q, selectedTile.r);
+    if (!effectiveSelectedTile || !oracleOverlay) return [];
+    const targetKey = hexKey(effectiveSelectedTile.q, effectiveSelectedTile.r);
     return oracleOverlay.movements.filter(
       (mov) =>
         hexKey(mov.currentHex.q, mov.currentHex.r) === targetKey ||
         hexKey(mov.targetHex.q, mov.targetHex.r) === targetKey
     );
-  }, [oracleOverlay, selectedTile]);
+  }, [oracleOverlay, effectiveSelectedTile]);
 
   const selectedColonizationTier: ColonizationTier = useMemo(() => {
-    if (!selectedTile) return 'same_island';
+    if (!effectiveSelectedTile) return 'same_island';
     if (realm !== snapshot.realm) return 'cross_realm';
     if (
       originIslandId !== null &&
-      selectedTile.islandId !== '00' &&
-      selectedTile.islandId === originIslandId
+      effectiveSelectedTile.islandId !== '00' &&
+      effectiveSelectedTile.islandId === originIslandId
     ) {
       return 'same_island';
     }
     return 'cross_island';
-  }, [originIslandId, realm, selectedTile, snapshot.realm]);
+  }, [originIslandId, realm, effectiveSelectedTile, snapshot.realm]);
 
-  const activeDisplayTile = hoveredTile ?? selectedTile;
+  const activeDisplayTile = hoveredTile ?? effectiveSelectedTile;
   const canonicalDisplay = activeDisplayTile
     ? formatCanonicalCoord({
         realm,
@@ -308,8 +409,11 @@ export function WorldMapCockpit() {
     mission: ExpeditionMissionType,
     poi: MapPoiView
   ) => {
-    if (!selectedTile) return;
-    const { isCrossRealm, isSameIsland } = computeRouteFlags(selectedTile, realm);
+    if (!effectiveSelectedTile) return;
+    const { isCrossRealm, isSameIsland } = computeRouteFlags(
+      effectiveSelectedTile,
+      realm
+    );
     setDispatchState({
       mission,
       target: {
@@ -319,11 +423,11 @@ export function WorldMapCockpit() {
         nameKey: poi.nameKey,
         tier: poi.tier,
         realm,
-        islandId: selectedTile.islandId,
-        islandName: selectedTile.islandName,
+        islandId: effectiveSelectedTile.islandId,
+        islandName: effectiveSelectedTile.islandName,
         q: poi.q,
         r: poi.r,
-        terrain: selectedTile.terrain,
+        terrain: effectiveSelectedTile.terrain,
         isSameIslandAsOrigin: isSameIsland,
         isCrossRealm,
       },
@@ -334,8 +438,11 @@ export function WorldMapCockpit() {
     mission: ExpeditionMissionType,
     targetPolis: MapPolisView
   ) => {
-    if (!selectedTile) return;
-    const { isCrossRealm, isSameIsland } = computeRouteFlags(selectedTile, realm);
+    if (!effectiveSelectedTile) return;
+    const { isCrossRealm, isSameIsland } = computeRouteFlags(
+      effectiveSelectedTile,
+      realm
+    );
     setDispatchState({
       mission,
       target: {
@@ -347,11 +454,11 @@ export function WorldMapCockpit() {
         era: targetPolis.era,
         newbieProtected: targetPolis.newbieProtected,
         realm,
-        islandId: selectedTile.islandId,
-        islandName: selectedTile.islandName,
+        islandId: effectiveSelectedTile.islandId,
+        islandName: effectiveSelectedTile.islandName,
         q: targetPolis.q,
         r: targetPolis.r,
-        terrain: selectedTile.terrain,
+        terrain: effectiveSelectedTile.terrain,
         isSameIslandAsOrigin: isSameIsland,
         isCrossRealm,
       },
@@ -379,6 +486,65 @@ export function WorldMapCockpit() {
         isCrossRealm,
       },
     });
+  };
+
+  const handleOpenDispatchTerritory = (
+    mission: ExpeditionMissionType,
+    territory: MapTerritoryView
+  ) => {
+    if (!effectiveSelectedTile) return;
+    const { isCrossRealm, isSameIsland } = computeRouteFlags(
+      effectiveSelectedTile,
+      realm
+    );
+    setDispatchState({
+      mission,
+      target: {
+        kind: 'territory',
+        territoryId: territory.id,
+        territoryType: territory.type,
+        nameKey: territory.nameKey,
+        realm,
+        islandId: effectiveSelectedTile.islandId,
+        islandName: effectiveSelectedTile.islandName,
+        q: territory.q,
+        r: territory.r,
+        terrain: effectiveSelectedTile.terrain,
+        isSameIslandAsOrigin: isSameIsland,
+        isCrossRealm,
+      },
+    });
+  };
+
+  const handleUpdateTerritoryDoctrine = async (
+    territoryId: string,
+    doctrine: DoctrineId
+  ): Promise<boolean> => {
+    try {
+      const res = await fetch(
+        `/api/territories/${encodeURIComponent(territoryId)}/doctrine`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ doctrine }),
+        }
+      );
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        pushToast(data.error || tMap('territoryDrawer.doctrineError'), 'warning');
+        return false;
+      }
+      setTerritoryDetail((prev) =>
+        prev && prev.id === territoryId
+          ? { ...prev, defensiveDoctrine: doctrine }
+          : prev
+      );
+      pushToast(tMap('territoryDrawer.doctrineSaved'), 'success');
+      return true;
+    } catch {
+      pushToast(tMap('territoryDrawer.doctrineError'), 'warning');
+      return false;
+    }
   };
 
   const handleOpenDispatchIntercept = (movement: OracleMovementView) => {
@@ -521,6 +687,7 @@ export function WorldMapCockpit() {
                 ['islands', tMap('filters.islands')],
                 ['pois', tMap('filters.pois')],
                 ['polises', tMap('filters.polises')],
+                ['territories', tMap('filters.territories')],
                 ['expeditions', tMap('filters.expeditions')],
               ] as const
             ).map(([key, label]) => {
@@ -574,6 +741,27 @@ export function WorldMapCockpit() {
           </div>
         </div>
       </Surface>
+
+      {/* Realm Hegemon Banner */}
+      {mapData?.hegemon && (
+        <Surface
+          tier="gilded"
+          elevation="surface"
+          className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0"
+        >
+          <div className="flex items-center gap-2 text-xs">
+            <Crown className="w-4 h-4 text-[var(--ds-gold-bright)] shrink-0" />
+            <span className="text-[var(--ds-ink-muted)]">
+              {tMap('hegemonBanner', {
+                realm: tRealms(realm),
+                tag: mapData.hegemon.tag,
+                alliance: mapData.hegemon.name,
+              })}
+            </span>
+          </div>
+          <Badge tone="gold">{`[${mapData.hegemon.tag}]`}</Badge>
+        </Surface>
+      )}
 
       {/* Oracle Watchtower Radar Panel */}
       {oracleActive && (
@@ -733,12 +921,15 @@ export function WorldMapCockpit() {
             realm={realm}
             polises={mapData.polises}
             pois={mapData.pois}
+            territories={mapData.territories ?? []}
             islands={mapData.islands}
             expeditions={mapData.expeditions}
             oracleOverlay={oracleOverlay}
             filters={filters}
             selectedCoord={
-              selectedTile ? { q: selectedTile.q, r: selectedTile.r } : null
+              effectiveSelectedTile
+                ? { q: effectiveSelectedTile.q, r: effectiveSelectedTile.r }
+                : null
             }
             focusCoord={focusCoord}
             zoom={zoom}
@@ -786,6 +977,14 @@ export function WorldMapCockpit() {
             <span>{tMap('legend.otherPolis')}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rotate-45 bg-[var(--ds-lapis)] border border-[var(--ds-gold-bright)]" />
+            <span>{tMap('legend.shrine')}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 bg-[var(--ds-gold)] border border-[var(--ds-ink)]" />
+            <span>{tMap('legend.bastion')}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rotate-45 bg-[var(--ds-gold-bright)]" />
             <span>{tMap('expeditionsLegend.land')}</span>
           </span>
@@ -804,9 +1003,12 @@ export function WorldMapCockpit() {
 
       {/* Contextual Hex Inspector Slide-Over Drawer */}
       <HexInspectorDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        tile={selectedTile}
+        open={effectiveDrawerOpen}
+        onClose={() => {
+          setDrawerOpen(false);
+          setDrawerDismissedForCoord(searchParams.get('coord'));
+        }}
+        tile={effectiveSelectedTile}
         realm={realm}
         originPolis={{
           id: snapshot.id,
@@ -818,6 +1020,9 @@ export function WorldMapCockpit() {
         island={selectedIsland}
         polis={selectedPolis}
         poi={selectedPoi}
+        territory={selectedTerritory}
+        territoryDetail={activeTerritoryDetail}
+        territoryLoading={territoryLoading}
         nearbyExpeditions={nearbyExpeditions}
         oracleMovements={selectedOracleMovements}
         colonizationSummary={mapData?.colonization ?? null}
@@ -826,6 +1031,8 @@ export function WorldMapCockpit() {
         onCenterHere={(coord) => setFocusCoord(coord)}
         onDispatch={handleOpenDispatch}
         onDispatchPolis={handleOpenDispatchPolis}
+        onDispatchTerritory={handleOpenDispatchTerritory}
+        onUpdateTerritoryDoctrine={handleUpdateTerritoryDoctrine}
         onDispatchColonize={handleOpenDispatchColonize}
         onDispatchIntercept={handleOpenDispatchIntercept}
       />

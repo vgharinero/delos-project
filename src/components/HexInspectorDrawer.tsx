@@ -6,6 +6,7 @@ import {
   Anchor,
   Compass,
   Crosshair,
+  Crown,
   Eye,
   Flag,
   Footprints,
@@ -17,15 +18,17 @@ import {
   Sparkles,
   Swords,
   Truck,
+  Users,
   X,
 } from 'lucide-react';
-import type { RealmType } from '@/db/schema';
+import type { DoctrineId, RealmType } from '@/db/schema';
 import {
   formatCanonicalCoord,
   formatReadableCoord,
   hexDistance,
   type HexTile,
 } from '@/lib/game/map-generator';
+import { DOCTRINE_IDS } from '@/lib/game/registries';
 import { Badge, Button, ResourceIcon, Surface } from '@/components/ds';
 import type {
   ColonizationSummaryView,
@@ -35,7 +38,10 @@ import type {
   MapIslandView,
   MapPoiView,
   MapPolisView,
+  MapTerritoryView,
   OracleMovementView,
+  TerritoryBonusView,
+  TerritoryDetailView,
 } from './military-types';
 
 function fmtDuration(sec: number): string {
@@ -56,6 +62,9 @@ export function HexInspectorDrawer({
   island,
   polis,
   poi,
+  territory = null,
+  territoryDetail = null,
+  territoryLoading = false,
   nearbyExpeditions,
   oracleMovements = [],
   colonizationSummary = null,
@@ -64,6 +73,8 @@ export function HexInspectorDrawer({
   onCenterHere,
   onDispatch,
   onDispatchPolis,
+  onDispatchTerritory,
+  onUpdateTerritoryDoctrine,
   onDispatchColonize,
   onDispatchIntercept,
 }: {
@@ -75,6 +86,9 @@ export function HexInspectorDrawer({
   island: MapIslandView | null;
   polis: MapPolisView | null;
   poi: MapPoiView | null;
+  territory?: MapTerritoryView | null;
+  territoryDetail?: TerritoryDetailView | null;
+  territoryLoading?: boolean;
   nearbyExpeditions: MapExpeditionView[];
   oracleMovements?: OracleMovementView[];
   colonizationSummary?: ColonizationSummaryView | null;
@@ -83,6 +97,14 @@ export function HexInspectorDrawer({
   onCenterHere: (coord: { q: number; r: number }) => void;
   onDispatch: (mission: ExpeditionMissionType, poi: MapPoiView) => void;
   onDispatchPolis?: (mission: ExpeditionMissionType, targetPolis: MapPolisView) => void;
+  onDispatchTerritory?: (
+    mission: ExpeditionMissionType,
+    territory: MapTerritoryView
+  ) => void;
+  onUpdateTerritoryDoctrine?: (
+    territoryId: string,
+    doctrine: DoctrineId
+  ) => Promise<boolean>;
   onDispatchColonize?: (targetTile: HexTile, tier: ColonizationTier) => void;
   onDispatchIntercept?: (movement: OracleMovementView) => void;
 }) {
@@ -90,6 +112,7 @@ export function HexInspectorDrawer({
   const tMil = useTranslations('military');
   const tGods = useTranslations('gods');
   const tCommon = useTranslations('common');
+  const [savingDoctrine, setSavingDoctrine] = React.useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -139,7 +162,57 @@ export function HexInspectorDrawer({
   const isOtherOwnPolis = Boolean(polis && polis.isOwn && polis.id !== originPolis.id);
   const isEnemyPolis = Boolean(polis && !polis.isOwn);
 
-  const isEmptyBuildable = !polis && !poi && tile.buildable;
+  const isEmptyBuildable = !polis && !poi && !territory && tile.buildable;
+  const activeBonus: TerritoryBonusView = territoryDetail?.bonus ?? territory?.bonus ?? {};
+  const bonusRows: Array<{ label: string; value: string }> = [];
+  if (activeBonus.faithProductionMul && activeBonus.faithProductionMul > 1) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.faith'),
+      value: `+${Math.round((activeBonus.faithProductionMul - 1) * 100)}%`,
+    });
+  }
+  if (activeBonus.woodProductionMul && activeBonus.woodProductionMul > 1) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.wood'),
+      value: `+${Math.round((activeBonus.woodProductionMul - 1) * 100)}%`,
+    });
+  }
+  if (activeBonus.stoneProductionMul && activeBonus.stoneProductionMul > 1) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.stone'),
+      value: `+${Math.round((activeBonus.stoneProductionMul - 1) * 100)}%`,
+    });
+  }
+  if (activeBonus.grainProductionMul && activeBonus.grainProductionMul > 1) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.grain'),
+      value: `+${Math.round((activeBonus.grainProductionMul - 1) * 100)}%`,
+    });
+  }
+  if (activeBonus.goldProductionMul && activeBonus.goldProductionMul > 1) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.gold'),
+      value: `+${Math.round((activeBonus.goldProductionMul - 1) * 100)}%`,
+    });
+  }
+  if (activeBonus.expeditionAttackMul && activeBonus.expeditionAttackMul > 1) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.attack'),
+      value: `+${Math.round((activeBonus.expeditionAttackMul - 1) * 100)}%`,
+    });
+  }
+  if (activeBonus.wallDefenseMul && activeBonus.wallDefenseMul > 1) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.wallDefense'),
+      value: `+${Math.round((activeBonus.wallDefenseMul - 1) * 100)}%`,
+    });
+  }
+  if (activeBonus.shrineDefenseBonus && activeBonus.shrineDefenseBonus > 0) {
+    bonusRows.push({
+      label: tMap('territoryDrawer.bonusLabels.shrineDefense'),
+      value: `+${Math.round(activeBonus.shrineDefenseBonus * 100)}%`,
+    });
+  }
   const capReached = Boolean(
     colonizationSummary && !colonizationSummary.canColonizeMore
   );
@@ -163,6 +236,10 @@ export function HexInspectorDrawer({
             <h2 className="ds-title text-2xl text-[var(--ds-ink)] leading-tight truncate">
               {polis
                 ? polis.name
+                : territory
+                ? tMap.has(`poiNames.${territory.nameKey}`)
+                  ? tMap(`poiNames.${territory.nameKey}`)
+                  : tMap(`poiTypes.${territory.type}`)
                 : poi
                 ? tMap.has(`poiNames.${poi.nameKey}`)
                   ? tMap(`poiNames.${poi.nameKey}`)
@@ -356,8 +433,202 @@ export function HexInspectorDrawer({
             </Surface>
           )}
 
+          {/* Contestable Territory Details (SACRED_SHRINE / REALM_BASTION) */}
+          {territory && (
+            <Surface tier="gilded" elevation="surface" className="p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge
+                  tone={territory.type === 'REALM_BASTION' ? 'gold' : 'lapis'}
+                  dot
+                >
+                  {tMap(`poiTypes.${territory.type}`)}
+                </Badge>
+                {territory.isHegemonBastion && (
+                  <Badge tone="gold">
+                    <Crown className="w-3 h-3" />
+                    <span>{tMap('territoryDrawer.hegemonBadge')}</span>
+                  </Badge>
+                )}
+              </div>
+
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--ds-ink-subtle)]">
+                    {tMap('territoryDrawer.controllerLabel')}
+                  </span>
+                  <span className="font-semibold text-[var(--ds-ink)] truncate">
+                    {territory.ownerAllianceTag
+                      ? `[${territory.ownerAllianceTag}] ${territory.ownerAllianceName ?? ''}`
+                      : territory.ownerUsername
+                      ? territory.ownerUsername
+                      : tMap('territoryDrawer.neutralOwner')}
+                  </span>
+                </div>
+                {territory.ownerUsername && territory.ownerAllianceTag && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[var(--ds-ink-subtle)]">
+                      {tMap('territoryDrawer.guardianLabel')}
+                    </span>
+                    <span className="text-[var(--ds-ink-muted)] truncate">
+                      {territory.ownerUsername}
+                    </span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--ds-ink-subtle)]">
+                    {tMap('territoryDrawer.garrisonLabel')}
+                  </span>
+                  <span className="ds-num font-semibold text-[var(--ds-gold-bright)]">
+                    {territoryLoading
+                      ? '…'
+                      : tMap('territoryDrawer.garrisonCount', {
+                          count: territoryDetail?.garrisonTotal ?? territory.garrisonCount,
+                        })}
+                  </span>
+                </div>
+              </div>
+
+              {/* Territory Bonuses */}
+              {bonusRows.length > 0 && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)] space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--ds-ink-subtle)]">
+                    {tMap('territoryDrawer.bonusesTitle')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {bonusRows.map((row) => (
+                      <Badge key={row.label} tone="gold">
+                        {row.label} {row.value}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Garrison Breakdown (Authorized or Neutral) */}
+              {territoryDetail && (territoryDetail.garrisonUnits || territoryDetail.neutralGarrisonUnits) && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)] space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--ds-ink-subtle)]">
+                    {territoryDetail.garrisonUnits
+                      ? tMap('territoryDrawer.stationedUnitsTitle')
+                      : tMap('territoryDrawer.neutralUnitsTitle')}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px] ds-num">
+                    {Object.entries(
+                      territoryDetail.garrisonUnits ??
+                        territoryDetail.neutralGarrisonUnits ??
+                        {}
+                    )
+                      .filter(([, count]) => count > 0)
+                      .map(([unitId, count]) => (
+                        <div
+                          key={unitId}
+                          className="px-2 py-1 rounded-[2px] border border-[var(--ds-border-hairline)] bg-[var(--ds-recessed)] flex items-center justify-between gap-1"
+                        >
+                          <span className="text-[var(--ds-ink-muted)] truncate">
+                            {tMil.has(`units.${unitId}.name`)
+                              ? tMil(`units.${unitId}.name`)
+                              : unitId}
+                          </span>
+                          <span className="font-semibold text-[var(--ds-ink)]">
+                            {count}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Defensive Doctrine (Visible/Editable when authorized) */}
+              {territoryDetail?.defensiveDoctrine && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)] space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase tracking-[0.08em] text-[var(--ds-ink-subtle)]">
+                      {tMap('territoryDrawer.doctrineLabel')}
+                    </span>
+                    <Badge tone="olive">
+                      {tMil(`doctrines.${territoryDetail.defensiveDoctrine}.short`)}
+                    </Badge>
+                  </div>
+                  {territoryDetail.canManageDoctrine && onUpdateTerritoryDoctrine && (
+                    <select
+                      disabled={savingDoctrine}
+                      value={territoryDetail.defensiveDoctrine}
+                      aria-label={tMap('territoryDrawer.doctrineLabel')}
+                      onChange={async (e) => {
+                        const next = e.target.value as DoctrineId;
+                        setSavingDoctrine(true);
+                        try {
+                          await onUpdateTerritoryDoctrine(territory.id, next);
+                        } finally {
+                          setSavingDoctrine(false);
+                        }
+                      }}
+                      className="w-full min-h-[44px] sm:min-h-[36px] px-3 rounded-[2px] ds-surface-recessed border border-[var(--ds-border-frame)] text-xs text-[var(--ds-ink)] outline-none focus:border-[var(--ds-border-gilded)]"
+                    >
+                      {DOCTRINE_IDS.map((docId) => (
+                        <option key={docId} value={docId}>
+                          {tMil(`doctrines.${docId}.short`)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+
+              <p className="text-[11px] text-[var(--ds-ink-subtle)] leading-snug">
+                {territory.type === 'REALM_BASTION'
+                  ? tMap('drawer.bastionHint')
+                  : tMap('drawer.shrineHint')}
+              </p>
+
+              {/* Territory Campaign Actions */}
+              {onDispatchTerritory && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)] grid grid-cols-1 gap-2">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => onDispatchTerritory('CAPTURE_TERRITORY', territory)}
+                    className="w-full min-h-[44px]"
+                  >
+                    <Flag className="w-4 h-4" />
+                    <span>{tMap('actions.captureTerritory')}</span>
+                  </Button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => onDispatchTerritory('GARRISON', territory)}
+                      className="w-full min-h-[44px]"
+                    >
+                      <Shield className="w-4 h-4" />
+                      <span>{tMap('actions.garrison')}</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="md"
+                      onClick={() => onDispatchTerritory('ATTACK_SAC', territory)}
+                      className="w-full min-h-[44px]"
+                    >
+                      <Swords className="w-4 h-4" />
+                      <span>{tMap('actions.attackSac')}</span>
+                    </Button>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    onClick={() => onDispatchTerritory('DEFEND_SAC', territory)}
+                    className="w-full min-h-[44px] border border-[var(--ds-border-frame)]"
+                  >
+                    <Users className="w-4 h-4" />
+                    <span>{tMap('actions.defendSac')}</span>
+                  </Button>
+                </div>
+              )}
+            </Surface>
+          )}
+
           {/* POI Entity Details */}
-          {poi && (
+          {poi && !territory && (
             <Surface tier="frame" elevation="surface" className="p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Badge
@@ -527,7 +798,7 @@ export function HexInspectorDrawer({
             </Surface>
           )}
 
-          {!polis && !poi && !tile.buildable && (
+          {!polis && !poi && !territory && !tile.buildable && (
             <p className="text-xs text-[var(--ds-ink-subtle)] leading-relaxed">
               {tMap('drawer.noEntity')}
             </p>
