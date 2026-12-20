@@ -28,7 +28,7 @@
   "landing": {
     "badge": "Estrategia Mitológica Open-Source",
     "heroTitle": "Domina el Egeo. Honra a los Dioses.",
-    "heroDescription": "Un sucesor espiritual moderno de XG Proyect y SpaceInvasion, reconstruido en el luminoso mundo de la mitología griega. Equilibra Trabajadores, Júbilo y Fe en archipiélagos hexagonales procedurales.",
+    "heroDescription": "Un sucesor espiritual moderno de XG Proyect y SpaceInvasion, reconstruido en el luminoso mundo de la mitología griega. Equilibra Trabajadores, Júbilo y Devoción en archipiélagos hexagonales procedurales.",
     "setupRequiredCta": "Iniciar Instalación del Universo",
     "setupRequiredNote": "Este mundo espera a su Fundador. Configura velocidades, genera los archipiélagos y reclama la primera polis.",
     "enterWorldCta": "Entrar al Mundo",
@@ -44,7 +44,7 @@
       "hexDesc": "Seis reinos divinos generados desde una sola semilla con islas, estrechos, guaridas de monstruos y ruinas antiguas.",
       "godsTitle": "Patronos Olímpicos Asimétricos",
       "godsDesc": "Jura lealtad a Zeus, Poseidón, Hades, Hera, Deméter o Hestia para moldear tu economía y velocidad naval.",
-      "constraintsTitle": "Trabajadores, Júbilo y Fe",
+      "constraintsTitle": "Trabajadores, Júbilo y Devoción",
       "constraintsDesc": "Más allá de una simple barra de energía: equilibra felicidad cívica, mano de obra y devoción para ganar bonificaciones.",
       "selfHostTitle": "Espíritu XG Proyect, Stack Moderno",
       "selfHostDesc": "Desarrollo local sin configuración, despliegue Docker en un comando y servidores locos hasta 100x."
@@ -126,7 +126,7 @@
     "ZEUS": {
       "name": "Zeus",
       "title": "Señor del Cielo",
-      "bonus": "+15% Dracmas, +15% Fe, -10% Construcción, +10% Flotas"
+      "bonus": "+15% Dracmas, +15% Devoción, -10% Construcción, +10% Flotas"
     },
     "POSEIDON": {
       "name": "Poseidón",
@@ -151,7 +151,7 @@
     "HESTIA": {
       "name": "Hestia",
       "title": "Guardiana del Hogar Sagrado",
-      "bonus": "+8 Júbilo, +20% Mármol, -15% Construcción, +20% Almacén y Fe"
+      "bonus": "+8 Júbilo, +20% Mármol, -15% Construcción, +20% Almacén y Devoción"
     }
   },
   "realms": {
@@ -167,7 +167,7 @@
     "stone": "Mármol",
     "grain": "Grano",
     "gold": "Dracmas",
-    "faith": "Fe",
+    "faith": "Devoción",
     "ambrosia": "Ambrosía"
   },
   "constraints": {
@@ -175,7 +175,7 @@
     "workersHint": "Mano de obra usada / disponible",
     "joy": "Júbilo",
     "joyHint": "Modificador de felicidad cívica",
-    "faith": "Fe",
+    "faith": "Devoción",
     "faithHint": "Reserva de favor divino"
   },
   "nav": {
@@ -291,7 +291,7 @@
     "requires": "Requiere {building} Niv. {level}",
     "workersCost": "{count} trab./niv.",
     "joyEffect": "{value} júbilo/niv.",
-    "faithEffect": "+{value} fe/h por niv.",
+    "faithEffect": "+{value} devoción/h por niv.",
     "storageEffect": "+{value} almacén/niv.",
     "productionEffect": "Base {value}/h",
     "cancelRefund": "Cancelar (80% reembolso)",
@@ -318,7 +318,7 @@
       },
       "TEMPLE": {
         "name": "Templo Olímpico",
-        "desc": "Transforma la devoción en Fe por hora y amplía tu reserva de favor divino."
+        "desc": "Eleva la Devoción por hora y amplía tu reserva de favor divino."
       },
       "AMPHITHEATER": {
         "name": "Anfiteatro",

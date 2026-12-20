@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ArrowLeft } from 'lucide-react';
-import { BrandCrest } from '@/components/BrandCrest';
+import { DelosSigil } from '@/components/ds';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { getCurrentUser } from '@/lib/auth';
 import { getServerStatus } from '@/lib/game/server-state';
@@ -26,38 +26,38 @@ export default async function AdminLayout({
   if (user.role !== 'ADMIN') redirect('/game');
 
   return (
-    <div className="relative min-h-screen bg-[#0f1115]">
+    <div className="relative min-h-screen bg-[var(--ds-canvas)]">
       <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
         <img
           src="/art/hero_aegean.jpg"
           alt=""
-          className="w-full h-full object-cover opacity-20 blur-md"
+          className="w-full h-full object-cover opacity-18 blur-md"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(12,14,18,0.75) 0%, #0f1115 100%)',
+              'linear-gradient(180deg, rgba(8,10,15,0.75) 0%, var(--ds-canvas) 100%)',
           }}
         />
       </div>
 
-      <header className="relative z-10 border-b border-white/10 bg-[#0f1115]/80 backdrop-blur-md">
+      <header className="relative z-10 border-b border-[var(--ds-border-hairline)] bg-[var(--ds-rail)]/88 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <BrandCrest className="w-9 h-9" />
-            <span className="font-crest text-xl font-bold tracking-[0.14em] text-[#f3d98b]">
-              DELOS · ARCHON
+          <Link href="/game" className="flex items-center gap-3">
+            <DelosSigil className="w-8 h-8" />
+            <span className="ds-title text-xl tracking-[0.14em] text-[var(--ds-gold-bright)]">
+              DELOS · ARCONTE
             </span>
-          </div>
+          </Link>
 
           <div className="flex items-center gap-2.5">
             <LanguageToggle compact />
             <Link
               href="/game"
-              className="glass-btn px-3.5 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2"
+              className="ds-btn ds-btn-secondary h-9 px-3.5 text-xs"
             >
-              <ArrowLeft className="w-4 h-4 text-[#d9b664]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[var(--ds-gold)]" />
               <span>{tAdmin('returnToPolis')}</span>
             </Link>
           </div>

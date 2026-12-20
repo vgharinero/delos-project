@@ -1,4 +1,4 @@
-import type { BuildingType } from '@/db/schema';
+import type { BuildingType, GodType } from '@/db/schema';
 
 export type ResourceArtKey =
   | 'wood'
@@ -23,6 +23,35 @@ export const RESOURCE_ART: Record<
   joy: { src: '/art/resources/joy.jpg', objectPosition: '50% 50%' },
   faith: { src: '/art/resources/faith.jpg', objectPosition: '50% 50%' },
 };
+
+export const GOD_PORTRAITS: Record<GodType, string> = {
+  ZEUS: '/art/gods/zeus.jpg',
+  POSEIDON: '/art/gods/poseidon.jpg',
+  HADES: '/art/gods/hades.jpg',
+  HERA: '/art/gods/hera.jpg',
+  DEMETER: '/art/gods/demeter.jpg',
+  HESTIA: '/art/gods/hestia.jpg',
+};
+
+export function getGodPortraitPath(god: GodType): string {
+  return GOD_PORTRAITS[god];
+}
+
+// Future 5–6 mortal strategist/devotee avatars per God will live in /art/avatars/{god}_1.jpg..6.jpg.
+// Until those are generated, players fall back to their Patron God's portrait.
+export const PLAYER_AVATARS: Record<GodType, readonly string[]> = {
+  ZEUS: [GOD_PORTRAITS.ZEUS],
+  POSEIDON: [GOD_PORTRAITS.POSEIDON],
+  HADES: [GOD_PORTRAITS.HADES],
+  HERA: [GOD_PORTRAITS.HERA],
+  DEMETER: [GOD_PORTRAITS.DEMETER],
+  HESTIA: [GOD_PORTRAITS.HESTIA],
+};
+
+export function getPlayerAvatarPath(god: GodType, index = 0): string {
+  const list = PLAYER_AVATARS[god];
+  return list[index % list.length] ?? GOD_PORTRAITS[god];
+}
 
 const BUILDING_ART_MAP: Record<BuildingType, string> = {
   LUMBER_MILL: '/art/buildings/lumber_mill.jpg',

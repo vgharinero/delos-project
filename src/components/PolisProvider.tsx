@@ -9,11 +9,13 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { BuildingType, UserRole } from '@/db/schema';
+import type { BuildingType, RealmType, UserRole } from '@/db/schema';
 import type { CoreResourceKey, ResourceKey } from '@/lib/game/constants';
 import type { PolisSnapshot } from '@/lib/game/sync';
-import type { ResourcePopupEvent } from '@/components/game/ResourcePlaque';
+import type { PlayerRankingSummary } from '@/lib/game/server-state';
+import type { EconomyDeltaPopup, EconomyPreview } from '@/components/ds';
 
 export type FeedbackToast = {
   id: number;
@@ -21,20 +23,37 @@ export type FeedbackToast = {
   tone: 'success' | 'info' | 'warning';
 };
 
+export type PolisSummary = {
+  id: string;
+  name: string;
+  isCapital: boolean;
+  realm: RealmType;
+  q: number;
+  r: number;
+};
+
 const CORE_KEYS: CoreResourceKey[] = ['wood', 'stone', 'grain', 'gold'];
 
 type PolisContextValue = {
   snapshot: PolisSnapshot;
+  allPolises: PolisSummary[];
   liveResources: Record<ResourceKey, number>;
-  resourcePopups: ResourcePopupEvent[];
+  resourcePopups: EconomyDeltaPopup[];
   nowMs: number;
   userRole: UserRole;
   username: string;
+  playerStats: PlayerRankingSummary;
+  nightTruceEnabled: boolean;
+  hoverPreview: EconomyPreview | null;
+  setHoverPreview: (preview: EconomyPreview | null) => void;
   busyAction: boolean;
+  switchingPolis: boolean;
   errorMsg: string | null;
   feedbackToast: FeedbackToast | null;
+  pushToast: (text: string, tone?: FeedbackToast['tone']) => void;
   clearError: () => void;
-  refreshSnapshot: () => Promise<void>;
+  refreshSnapshot: (polisId?: string) => Promise<void>;
+  selectPolis: (polisId: string) => Promise<void>;
   upgradeBuilding: (buildingType: BuildingType) => Promise<void>;
   cancelQueueItem: (queueId: string) => Promise<void>;
 };
@@ -43,33 +62,41 @@ const PolisContext = createContext<PolisContextValue | null>(null);
 
 export function PolisProvider({
   initialSnapshot,
+  initialPolises,
+  initialPlayerStats,
+  nightTruceEnabled,
   userRole,
   username,
   children,
 }: {
   initialSnapshot: PolisSnapshot;
+  initialPolises: PolisSummary[];
+  initialPlayerStats: PlayerRankingSummary;
+  nightTruceEnabled: boolean;
   userRole: UserRole;
   username: string;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const tToasts = useTranslations('toasts');
   const tBld = useTranslations('buildings');
 
   const [localSnapshot, setLocalSnapshot] = useState<PolisSnapshot | null>(null);
-  const snapshot =
-    localSnapshot && localSnapshot.lastSyncedAt >= initialSnapshot.lastSyncedAt
-      ? localSnapshot
-      : initialSnapshot;
+  const snapshot = localSnapshot ?? initialSnapshot;
 
   const [nowMs, setNowMs] = useState<number>(() =>
     new Date(initialSnapshot.lastSyncedAt).getTime()
   );
   const [busyAction, setBusyAction] = useState(false);
+  const [switchingPolis, setSwitchingPolis] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<FeedbackToast | null>(null);
-  const [resourcePopups, setResourcePopups] = useState<ResourcePopupEvent[]>([]);
+  const [resourcePopups, setResourcePopups] = useState<EconomyDeltaPopup[]>([]);
+  const [hoverPreview, setHoverPreview] = useState<EconomyPreview | null>(null);
   const syncedCompletionRef = useRef<string | null>(null);
   const popupSeqRef = useRef(1);
+
+  const playerStats = initialPlayerStats;
 
   const pushToast = useCallback(
     (text: string, tone: FeedbackToast['tone'] = 'info') => {
@@ -78,7 +105,7 @@ export function PolisProvider({
     []
   );
 
-  const emitPopups = useCallback((events: Omit<ResourcePopupEvent, 'id'>[]) => {
+  const emitPopups = useCallback((events: Omit<EconomyDeltaPopup, 'id'>[]) => {
     if (events.length === 0) return;
     const stamped = events.map((ev) => ({
       ...ev,
@@ -99,19 +126,42 @@ export function PolisProvider({
     return () => window.clearTimeout(timer);
   }, [feedbackToast]);
 
-  const refreshSnapshot = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/polis/${snapshot.id}`, {
-        cache: 'no-store',
-      });
-      if (!res.ok) return;
-      const next = (await res.json()) as PolisSnapshot;
-      setLocalSnapshot(next);
-      setNowMs(Date.now());
-    } catch {
-      // Ignore transient refresh errors
-    }
-  }, [snapshot.id]);
+  const refreshSnapshot = useCallback(
+    async (polisId?: string) => {
+      const targetId = polisId ?? snapshot.id;
+      try {
+        const res = await fetch(`/api/polis/${targetId}`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return;
+        const next = (await res.json()) as PolisSnapshot;
+        setLocalSnapshot(next);
+        setNowMs(Date.now());
+      } catch {
+        // Ignore transient refresh errors
+      }
+    },
+    [snapshot.id]
+  );
+
+  const selectPolis = useCallback(
+    async (polisId: string) => {
+      if (polisId === snapshot.id || switchingPolis) return;
+      setSwitchingPolis(true);
+      setErrorMsg(null);
+      setHoverPreview(null);
+      try {
+        await refreshSnapshot(polisId);
+        const target = initialPolises.find((p) => p.id === polisId);
+        if (target) {
+          pushToast(`Polis activa: ${target.name}`, 'info');
+        }
+      } finally {
+        setSwitchingPolis(false);
+      }
+    },
+    [initialPolises, pushToast, refreshSnapshot, snapshot.id, switchingPolis]
+  );
 
   // Tick every second for smooth tabular counters and countdown timers
   useEffect(() => {
@@ -134,13 +184,15 @@ export function PolisProvider({
             }),
             'success'
           );
-          void refreshSnapshot();
+          void refreshSnapshot().then(() => {
+            router.refresh();
+          });
         }
       }
     }, 1000);
 
     return () => window.clearInterval(id);
-  }, [pushToast, refreshSnapshot, snapshot.queue, tBld, tToasts]);
+  }, [pushToast, refreshSnapshot, router, snapshot.queue, tBld, tToasts]);
 
   const liveResources = useMemo<Record<ResourceKey, number>>(() => {
     const syncedAtMs = new Date(snapshot.lastSyncedAt).getTime();
@@ -181,12 +233,17 @@ export function PolisProvider({
         const updated = payload as PolisSnapshot;
         setLocalSnapshot(updated);
         setNowMs(Date.now());
+        setHoverPreview(null);
 
-        const spendPopups: Omit<ResourcePopupEvent, 'id'>[] = [];
+        const spendPopups: Omit<EconomyDeltaPopup, 'id'>[] = [];
         for (const key of CORE_KEYS) {
           const delta = Math.round(prevResources[key] - updated.resources[key]);
           if (delta >= 1) {
-            spendPopups.push({ key, amount: delta, isSpend: true });
+            spendPopups.push({
+              key,
+              text: `−${delta.toLocaleString('es-ES')}`,
+              isSpend: true,
+            });
           }
         }
         emitPopups(spendPopups);
@@ -230,11 +287,15 @@ export function PolisProvider({
         setLocalSnapshot(updated);
         setNowMs(Date.now());
 
-        const refundPopups: Omit<ResourcePopupEvent, 'id'>[] = [];
+        const refundPopups: Omit<EconomyDeltaPopup, 'id'>[] = [];
         for (const key of CORE_KEYS) {
           const delta = Math.round(updated.resources[key] - prevResources[key]);
           if (delta >= 1) {
-            refundPopups.push({ key, amount: delta, isSpend: false });
+            refundPopups.push({
+              key,
+              text: `+${delta.toLocaleString('es-ES')}`,
+              isSpend: false,
+            });
           }
         }
         emitPopups(refundPopups);
@@ -251,16 +312,24 @@ export function PolisProvider({
   const value = useMemo<PolisContextValue>(
     () => ({
       snapshot,
+      allPolises: initialPolises,
       liveResources,
       resourcePopups,
       nowMs,
       userRole,
       username,
+      playerStats,
+      nightTruceEnabled,
+      hoverPreview,
+      setHoverPreview,
       busyAction,
+      switchingPolis,
       errorMsg,
       feedbackToast,
+      pushToast,
       clearError: () => setErrorMsg(null),
       refreshSnapshot,
+      selectPolis,
       upgradeBuilding,
       cancelQueueItem,
     }),
@@ -269,11 +338,18 @@ export function PolisProvider({
       cancelQueueItem,
       errorMsg,
       feedbackToast,
+      hoverPreview,
+      initialPolises,
       liveResources,
+      nightTruceEnabled,
       nowMs,
+      playerStats,
+      pushToast,
       refreshSnapshot,
       resourcePopups,
+      selectPolis,
       snapshot,
+      switchingPolis,
       upgradeBuilding,
       userRole,
       username,

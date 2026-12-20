@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { BrandCrest } from '@/components/BrandCrest';
+import { DelosSigil } from '@/components/ds';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { SignupForm } from '@/components/SignupForm';
 import { getCurrentUser } from '@/lib/auth';
@@ -18,26 +18,26 @@ export default async function SignupPage() {
   if (user) redirect('/game');
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#0f1115]">
+    <div className="relative min-h-screen flex flex-col bg-[var(--ds-canvas)]">
       <div className="fixed inset-0 z-0 pointer-events-none" aria-hidden="true">
         <img
           src="/art/hero_aegean.jpg"
           alt=""
-          className="w-full h-full object-cover opacity-28 blur-sm"
+          className="w-full h-full object-cover opacity-26 blur-sm"
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(12,14,18,0.68) 0%, #0f1115 100%)',
+              'linear-gradient(180deg, rgba(8,10,15,0.68) 0%, var(--ds-canvas) 100%)',
           }}
         />
       </div>
 
       <header className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-        <Link href="/" className="inline-flex items-center gap-3 min-h-11">
-          <BrandCrest className="w-9 h-9" />
-          <span className="font-crest text-xl font-bold tracking-[0.14em] text-[#f3d98b]">
+        <Link href="/" className="inline-flex items-center gap-3 min-h-10">
+          <DelosSigil className="w-8 h-8" />
+          <span className="ds-title text-xl tracking-[0.14em] text-[var(--ds-gold-bright)]">
             DELOS
           </span>
         </Link>
