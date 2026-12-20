@@ -18,6 +18,7 @@ import type {
   MapIslandView,
   MapTerritoryView,
   OracleMovementView,
+  WorldTitanView,
 } from './military-types';
 
 export type MapPolisItem = {
@@ -72,6 +73,7 @@ type HexMapCanvasProps = {
   polises?: MapPolisItem[];
   pois?: MapPoiItem[];
   territories?: MapTerritoryView[];
+  titan?: WorldTitanView | null;
   islands?: MapIslandView[];
   expeditions?: MapExpeditionView[];
   oracleOverlay?: OracleOverlayData | null;
@@ -198,6 +200,7 @@ export function HexMapCanvas({
   polises = [],
   pois = [],
   territories = [],
+  titan = null,
   islands = [],
   expeditions = [],
   oracleOverlay = null,
@@ -628,6 +631,67 @@ export function HexMapCanvas({
         }
       }
 
+      // Draw World Titan Monumental Sigil (Antique Bronze & Terracotta — Zero Neon)
+      if (titan && titan.realm === realm && (titan.status === 'ACTIVE' || titan.status === 'ANNOUNCED')) {
+        const { col, row } = axialToOffset(titan.q, titan.r);
+        const { x, y } = tileCenter(col, row, radius);
+
+        ctx.save();
+        // Outer monumental bronze halo hex
+        drawHexPath(ctx, x, y, radius - 0.8);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = titan.status === 'ACTIVE' ? MINERAL_COLORS.terracotta : MINERAL_COLORS.ochre;
+        ctx.stroke();
+
+        // Subtle recessed dark wash behind sigil
+        drawHexPath(ctx, x, y, radius * 0.78);
+        ctx.fillStyle = 'rgba(17, 22, 32, 0.55)';
+        ctx.fill();
+
+        // Inner bronze 8-point colossus star
+        const outerR = radius * 0.56;
+        const innerR = radius * 0.28;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const angle = (Math.PI / 4) * i - Math.PI / 2;
+          const px = x + r * Math.cos(angle);
+          const py = y + r * Math.sin(angle);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fillStyle = titan.status === 'ACTIVE' ? '#8E3E39' : '#8C6834';
+        ctx.strokeStyle = MINERAL_COLORS.goldBright;
+        ctx.lineWidth = 1.8;
+        ctx.fill();
+        ctx.stroke();
+
+        // Central antique-gold core
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(3, radius * 0.14), 0, Math.PI * 2);
+        ctx.fillStyle = MINERAL_COLORS.goldBright;
+        ctx.strokeStyle = MINERAL_COLORS.obsidian;
+        ctx.lineWidth = 1.4;
+        ctx.fill();
+        ctx.stroke();
+
+        // Minimal HP bar beneath marker
+        if (radius >= 18) {
+          const barW = Math.max(24, radius * 1.1);
+          const barH = 4;
+          const hpPct = Math.max(0, Math.min(1, titan.currentHp / Math.max(1, titan.maxHp)));
+          const barY = y + radius * 0.58;
+          ctx.fillStyle = 'rgba(17, 22, 32, 0.92)';
+          ctx.fillRect(x - barW / 2 - 1, barY - 1, barW + 2, barH + 2);
+          ctx.fillStyle = '#3C2224';
+          ctx.fillRect(x - barW / 2, barY, barW, barH);
+          ctx.fillStyle = titan.status === 'ACTIVE' ? MINERAL_COLORS.terracotta : MINERAL_COLORS.ochre;
+          ctx.fillRect(x - barW / 2, barY, barW * hpPct, barH);
+        }
+        ctx.restore();
+      }
+
       // Draw Live Interpolated Expeditions (land march vs naval voyage)
       if (filters.expeditions && expeditions.length > 0) {
         for (const exp of expeditions) {
@@ -763,6 +827,7 @@ export function HexMapCanvas({
     size.height,
     size.width,
     territories,
+    titan,
     zoom,
   ]);
 

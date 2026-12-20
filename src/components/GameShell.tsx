@@ -23,7 +23,9 @@ import {
   type PolisPulseStatus,
   type QueueChannel,
 } from '@/components/ds';
+import { AmbrosiaWardrobeModal } from './AmbrosiaWardrobeModal';
 import { LanguageToggle } from './LanguageToggle';
+import { LeaderboardProfileModal } from './LeaderboardProfileModal';
 import { usePolis } from './PolisProvider';
 
 type NavSectionId =
@@ -117,6 +119,8 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   } = usePolis();
 
   const [radialOpen, setRadialOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const activeNavId: NavSectionId = pathname.startsWith('/game/research')
@@ -442,6 +446,10 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       router.push('/game/alliance');
       return;
     }
+    if (id === 'forum') {
+      router.push('/game/forum');
+      return;
+    }
     const labels: Record<NavSectionId, string> = {
       build: tNav('buildings'),
       research: tNav('research'),
@@ -615,6 +623,34 @@ export function GameShell({ children }: { children: React.ReactNode }) {
             ambrosia={snapshot.ambrosia}
             avatarSrc={getPlayerAvatarPath(snapshot.god)}
             breakdown={playerStats.breakdown}
+            onOpenProfile={() => setLeaderboardOpen(true)}
+            onOpenWardrobe={() => setWardrobeOpen(true)}
+            labels={{
+              buildings: tShell('playerCard.buildings'),
+              research: tShell('playerCard.research'),
+              army: tShell('playerCard.army'),
+              fleet: tShell('playerCard.fleet'),
+              defense: tShell('playerCard.defense'),
+              leader: tShell('playerCard.leader'),
+              leaderOf: (count) => tShell('playerCard.leaderOf', { count }),
+              tiedWith: (r) => tShell('playerCard.tiedWith', { rank: r }),
+              gapToNext: (pts, r) =>
+                tShell('playerCard.gapToNext', { points: pts, rank: r }),
+              patronDeity: tShell('playerCard.patronDeity'),
+              pointsBreakdown: tShell('playerCard.pointsBreakdown'),
+              total: tShell('playerCard.total'),
+              pts: tShell('playerCard.pts'),
+              ambrosia: tShell('ambrosiaLabel'),
+              stored: tShell('playerCard.stored'),
+              capacity: tShell('playerCard.capacity'),
+              unlimited: tShell('playerCard.unlimited'),
+              source: tShell('playerCard.source'),
+              sourceValue: tShell('playerCard.sourceValue'),
+              openRankingAria: tShell('openLeaderboardAria'),
+              openWardrobeAria: tShell('openWardrobeAria'),
+              openWardrobeHint: tShell('playerCard.openWardrobeHint'),
+              openRankingHint: tShell('playerCard.openRankingHint'),
+            }}
           />
         }
         polisSlot={
@@ -770,6 +806,16 @@ export function GameShell({ children }: { children: React.ReactNode }) {
           void selectPolis(id);
         }}
         onClose={() => setRadialOpen(false)}
+      />
+
+      <LeaderboardProfileModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+      />
+
+      <AmbrosiaWardrobeModal
+        open={wardrobeOpen}
+        onClose={() => setWardrobeOpen(false)}
       />
 
       {feedbackToast && (

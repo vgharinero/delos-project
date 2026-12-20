@@ -405,7 +405,8 @@
       "otherPolis": "Rival Polis",
       "poi": "PvE Encounter",
       "shrine": "Sacred Shrine",
-      "bastion": "Realm Bastion"
+      "bastion": "Realm Bastion",
+      "titan": "World Titan"
     },
     "inspector": {
       "emptyPrompt": "Select any hex on the map to inspect its terrain, coordinates, travel distance, and inhabitants.",
@@ -484,7 +485,8 @@
       "captureTerritory": "Capture Territory",
       "garrison": "Garrison",
       "attackSac": "Attack SAC",
-      "defendSac": "Defend SAC"
+      "defendSac": "Defend SAC",
+      "attackTitan": "Attack Titan"
     },
     "respawningLabel": "Respawning",
     "respawningIn": "Regenerates in {time}",
@@ -620,7 +622,25 @@
     "marketMinRatio": "Min P2P Trade Ratio",
     "marketMaxRatio": "Max P2P Trade Ratio",
     "npcDailyCapPerMarketLevel": "NPC Daily Cap / Market Level",
-    "antiPushingMaxDailyGift": "Anti-Pushing Max Daily Gift"
+    "antiPushingMaxDailyGift": "Anti-Pushing Max Daily Gift",
+    "universeModeTitle": "Universe Lifecycle Mode",
+    "universeModeHint": "Choose between persistent Continuous play or bounded Season rounds.",
+    "universeModes": {
+      "CONTINUOUS": "Continuous Universe (Open-Ended)",
+      "SEASON": "Season Mode (Victory Round)"
+    },
+    "titanSectionTitle": "World Titan Event Spawner",
+    "titanSectionHint": "Schedule a zero-cron World Titan event in any realm. Lifecycle and rewards resolve deterministically by UTC timestamp.",
+    "titanKey": "Titan Archetype",
+    "titanRealm": "Realm",
+    "titanMaxHp": "Max HP",
+    "titanStartsAt": "Starts At (UTC)",
+    "titanEndsAt": "Ends At (UTC)",
+    "spawnTitanCta": "Spawn World Titan",
+    "spawningTitan": "Spawning…",
+    "titanSpawnSuccess": "World Titan scheduled at {realm} ({q}, {r}).",
+    "titanSpawnError": "Unable to schedule World Titan.",
+    "invalidTitanWindow": "End time must be after start time."
   },
   "shell": {
     "joyAmphitheater": "Amphitheater Lvl {level}",
@@ -659,7 +679,33 @@
     "doctrineUpdated": "Defensive doctrine updated: {doctrine}",
     "unitQueueCompleted": "Recruitment completed: {name}",
     "expeditionCompleted": "Expedition returned to {polis}",
-    "dispatchAction": "Expedition"
+    "dispatchAction": "Expedition",
+    "openLeaderboardAria": "Open rankings and profile",
+    "openWardrobeAria": "Open Ambrosia wardrobe",
+    "ambrosiaLabel": "Ambrosia",
+    "ambrosiaTooltip": "Sacred account nectar — prestige cosmetics & non-competitive QoL only. Click to open wardrobe.",
+    "playerCard": {
+      "buildings": "Works",
+      "research": "Lore",
+      "army": "Army",
+      "fleet": "Fleet",
+      "defense": "Defense",
+      "leader": "Universe Leader",
+      "leaderOf": "Leader · {count}",
+      "tiedWith": "Tied with #{rank}",
+      "gapToNext": "−{points} to #{rank}",
+      "patronDeity": "Patron Deity",
+      "pointsBreakdown": "Points Breakdown",
+      "total": "Total",
+      "pts": "pts",
+      "stored": "Stored",
+      "capacity": "Capacity",
+      "unlimited": "Unlimited",
+      "source": "Origin",
+      "sourceValue": "POIs, Shrines & Titans",
+      "openWardrobeHint": "Click to open Wardrobe",
+      "openRankingHint": "Click for Rankings"
+    }
   },
   "toasts": {
     "queued": "{building} (Lvl {level}) queued",
@@ -1206,7 +1252,8 @@
       "dispatching": "Dispatching...",
       "max": "Max",
       "clear": "Clear",
-      "refresh": "Refresh"
+      "refresh": "Refresh",
+      "publishToForum": "Publish to Forum"
     },
     "prereqs": {
       "era": "Era {era}",
@@ -1468,7 +1515,8 @@
         "ATTACK_SAC": "SAC Attack",
         "DEFEND_SAC": "SAC Defense",
         "TRANSPORT": "Transport Convoy",
-        "TRADE": "Trade Convoy"
+        "TRADE": "Trade Convoy",
+        "ATTACK_TITAN": "Titan Siege"
       }
     },
     "simulator": {
@@ -1530,7 +1578,8 @@
         "CAPTURE_TERRITORY": "Capture Territory",
         "ATTACK_SAC": "Joint Attack (SAC)",
         "DEFEND_SAC": "Joint Defense (SAC)",
-        "TRANSPORT": "Merchant Transport"
+        "TRANSPORT": "Merchant Transport",
+        "ATTACK_TITAN": "Titan Siege"
       },
       "routeIntercept": "Interception Course",
       "interceptTargetTitle": "Intercept: {owner}",
@@ -1554,7 +1603,8 @@
       "cargoUsed": "Cargo: {used} / {total}",
       "sacLinkedLabel": "Linked SAC Operation",
       "sacWindowLabel": "Window: {time}",
-      "sacGroupPlaceholder": "Optional SAC Group ID (or join from Alliance tab)"
+      "sacGroupPlaceholder": "Optional SAC Group ID (or join from Alliance tab)",
+      "titanTargetHint": "Siege strike against a monumental World Titan. Siege and mythic units excel against colossi."
     },
     "reportModal": {
       "eyebrow": "Deterministic Battle Chronicle",
@@ -1656,7 +1706,9 @@
       "SAC_WINDOW_MISSED": "Arrival time falls outside the SAC coordination window.",
       "ALLIANCE_REQUIRED": "You must belong to an alliance for this action.",
       "INVALID_TERRITORY": "Invalid target territory.",
-      "TERRITORY_NOT_FOUND": "Target territory was not found."
+      "TERRITORY_NOT_FOUND": "Target territory was not found.",
+      "TITAN_NOT_FOUND": "World Titan not found.",
+      "TITAN_NOT_ACTIVE": "This World Titan is not currently active for siege."
     },
     "espionageModal": {
       "eyebrow": "Oracle & Scouts",
@@ -1945,5 +1997,382 @@
       "SAME_POLIS": "Origin and destination polis cannot be the same.",
       "GENERIC": "Market action failed."
     }
+  },
+  "forum": {
+    "eyebrow": "Agora & Chronicles",
+    "title": "Forum & Chronicles",
+    "subtitle": "Universe dispatches, diplomacy treaties, battle epics, trade routes, and alliance councils.",
+    "categoriesAria": "Forum categories",
+    "categories": {
+      "ANNOUNCEMENTS": "Announcements",
+      "DIPLOMACY": "Diplomacy & Wars",
+      "HALL_OF_BATTLES": "Hall of Battles",
+      "MARKET": "Market & Routes",
+      "TAVERN": "Tavern",
+      "ALLIANCE_PRIVATE": "Alliance Board",
+      "REPORTS_ARCHIVE": "Report Archive"
+    },
+    "categoryHints": {
+      "ANNOUNCEMENTS": "Official universe notices published by Archon administrators.",
+      "DIPLOMACY": "Treaties, pacts, war declarations, and regional negotiations.",
+      "HALL_OF_BATTLES": "Share combat chronicles and legendary sieges with native report cards.",
+      "MARKET": "Trade contracts, bulk resource exchanges, and caravan routes.",
+      "TAVERN": "Open discussion across the Aegean community.",
+      "ALLIANCE_PRIVATE": "Private council chamber visible solely to members of your alliance.",
+      "REPORTS_ARCHIVE": "Your personal archive of combat and espionage dispatches ready to share."
+    },
+    "actions": {
+      "newThread": "New Thread",
+      "cancelComposer": "Cancel",
+      "publishThread": "Publish Thread",
+      "publishing": "Publishing…",
+      "backToList": "Back to Threads",
+      "replyCta": "Post Reply",
+      "replying": "Posting…",
+      "edit": "Edit",
+      "saveEdit": "Save Changes",
+      "cancelEdit": "Cancel",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "hide": "Hide",
+      "unhide": "Unhide",
+      "preview": "Preview",
+      "write": "Write",
+      "embedReport": "Embed Report",
+      "embedCoord": "Embed Coord",
+      "postToHall": "Post to Hall of Battles",
+      "openReport": "Open Report",
+      "prevPage": "Previous",
+      "nextPage": "Next",
+      "refresh": "Refresh"
+    },
+    "badges": {
+      "pinned": "Pinned",
+      "locked": "Locked",
+      "hidden": "Hidden",
+      "edited": "Edited",
+      "adminOnly": "Admin Only",
+      "victory": "Victory",
+      "defeat": "Defeat",
+      "draw": "Draw",
+      "espionageSuccess": "Success",
+      "espionageFailed": "Intercepted"
+    },
+    "threadList": {
+      "emptyTitle": "No chronicles inscribed yet",
+      "emptyBody": "Start the first thread in this chamber to rally commanders across the realm.",
+      "repliesCount": "{count} replies",
+      "singleReply": "1 reply",
+      "noReplies": "No replies",
+      "byAuthor": "by {author}",
+      "pageLabel": "Page {page}",
+      "loading": "Loading chronicles…"
+    },
+    "composer": {
+      "title": "Inscribe New Thread",
+      "categoryLabel": "Category",
+      "threadTitleLabel": "Thread Title",
+      "threadTitlePlaceholder": "e.g. Battle for the Northern Shrine",
+      "bodyLabel": "Chronicle Body (Markdown)",
+      "bodyPlaceholder": "Write your message using Markdown. Use [[report:ID]] or [[coord:1:04:(12,8)]] for interactive cards.",
+      "helperHint": "Supports headings, bold, italic, lists, quotes, safe links, [[report:ID]], [[espionage:ID]], and [[coord:Realm:Island:(q,r)]].",
+      "embedPickerTitle": "Insert Embed Token",
+      "noReportsToEmbed": "No combat reports available yet.",
+      "coordInsertedLabel": "Active Polis Coord",
+      "prefilledBanner": "Pre-filled with report embed token. Add a headline and commentary before publishing.",
+      "announcementsAdminOnly": "Only administrators may open threads in Announcements.",
+      "allianceRequired": "Join an alliance to participate in the private board."
+    },
+    "detail": {
+      "loading": "Opening thread…",
+      "notFound": "Thread not found or no longer accessible.",
+      "lockedBanner": "This thread is locked by moderation. New replies are disabled.",
+      "announcementsLockedBanner": "Only administrators may reply in Announcements.",
+      "replyTitle": "Inscribe Reply",
+      "replyPlaceholder": "Share your counsel or embed [[report:ID]] / [[coord:1:01:(5,5)]]…",
+      "moderationTitle": "Moderation",
+      "postHiddenNotice": "This post is hidden from players (visible only to administrators).",
+      "originalPost": "Opening Chronicle",
+      "replyNumber": "Reply #{num}"
+    },
+    "archive": {
+      "combatTitle": "Combat Reports",
+      "espionageTitle": "Espionage Dispatches",
+      "emptyCombat": "No combat reports recorded yet.",
+      "emptyEspionage": "No espionage reports recorded yet.",
+      "loading": "Loading report archive…",
+      "tierLabel": "Intel Tier {tier}",
+      "gloryGain": "+{glory} Glory"
+    },
+    "toasts": {
+      "threadCreated": "Chronicle published.",
+      "replyPosted": "Reply inscribed.",
+      "postUpdated": "Post updated.",
+      "threadUpdated": "Thread moderation status updated.",
+      "postVisibilityUpdated": "Post visibility updated."
+    },
+    "errors": {
+      "INVALID_TITLE": "Title must be between 3 and 120 characters.",
+      "EMPTY_BODY": "Post body cannot be empty.",
+      "ANNOUNCEMENTS_ADMIN_ONLY": "Only administrators can post in Announcements.",
+      "ALLIANCE_MEMBERSHIP_REQUIRED": "You must belong to an alliance to access this board.",
+      "ALLIANCE_MISMATCH": "Cannot post to another alliance private board.",
+      "THREAD_LOCKED": "This thread is locked.",
+      "THREAD_NOT_FOUND": "Thread not found.",
+      "POST_NOT_FOUND": "Post not found.",
+      "FORBIDDEN": "You do not have permission for this action.",
+      "GENERIC": "Unable to complete forum action."
+    }
+  },
+  "leaderboard": {
+    "eyebrow": "Hall of Prestige",
+    "title": "Universe Rankings",
+    "subtitle": "Public standings across economy, military might, glory, and alliances.",
+    "tabsAria": "Leaderboard categories",
+    "tabs": {
+      "overall": "Overall",
+      "economy": "Economy",
+      "military": "Military",
+      "glory": "Glory",
+      "alliances": "Alliances"
+    },
+    "columns": {
+      "rank": "Rank",
+      "commander": "Commander",
+      "alliance": "Alliance",
+      "god": "Patron",
+      "polises": "Polises",
+      "territories": "Territories",
+      "members": "Members",
+      "glory": "Glory",
+      "score": "Score"
+    },
+    "loading": "Loading standings…",
+    "empty": "No entries ranked yet.",
+    "profileError": "Unable to load public profile.",
+    "clickHint": "Select any commander to inspect their public Pantheon and holdings.",
+    "profile": {
+      "backCta": "Back to Rankings",
+      "eyebrow": "Public Dossier",
+      "rankLabel": "Rank #{rank} of {total}",
+      "noAlliance": "Independent",
+      "pantheonTitle": "Pantheon",
+      "majorGod": "Major God",
+      "minorGods": "Minor Gods",
+      "noMinorGods": "No Minor Gods chosen yet.",
+      "eraLabel": "Era {era}",
+      "pointsTitle": "Score Breakdown",
+      "overallPoints": "Overall",
+      "economyPoints": "Economy",
+      "militaryPoints": "Military",
+      "gloryLabel": "Glory",
+      "equippedFrame": "Portrait Frame",
+      "equippedTitle": "Honorific Title",
+      "polisesTitle": "Public Polises ({count})",
+      "capitalBadge": "Capital",
+      "colonyBadge": "Colony",
+      "territoriesTitle": "Territories Held ({count})",
+      "noTerritories": "No sacred shrines or bastions held.",
+      "privacyNote": "Public ledger only — resources, armies, defenses, and tactical doctrines remain concealed.",
+      "viewOnMap": "Locate"
+    }
+  },
+  "cosmetics": {
+    "eyebrow": "Prestige & Aesthetics",
+    "title": "Ambrosia Wardrobe",
+    "pledgeTitle": "Zero Pay-to-Win Guarantee",
+    "pledgeBody": "Prestige, Cosmetics & Non-Competitive QoL Only — Never Resources, Speedups, Slots, or Combat Stats.",
+    "balanceLabel": "Ambrosia Balance",
+    "tabsAria": "Wardrobe sections",
+    "tabs": {
+      "wardrobe": "Wardrobe",
+      "qol": "Polis QoL"
+    },
+    "categoriesAria": "Cosmetic categories",
+    "categories": {
+      "polis_skin": "Polis Skins",
+      "portrait_frame": "Portrait Frames",
+      "title": "Honorific Titles",
+      "alliance_banner": "Alliance Banners",
+      "ui_theme": "UI Themes"
+    },
+    "badges": {
+      "owned": "Owned",
+      "equipped": "Equipped",
+      "earnableOnly": "Earnable Only",
+      "default": "Default"
+    },
+    "unlockSources": {
+      "default": "Included by default",
+      "shop": "Available with Ambrosia",
+      "titan": "Earned by defeating World Titans",
+      "poi": "Earned from Ancient Ruins & POIs"
+    },
+    "actions": {
+      "purchase": "Acquire ({price})",
+      "purchasing": "Acquiring…",
+      "equip": "Equip",
+      "unequip": "Unequip",
+      "applying": "Applying…",
+      "selectPolisLabel": "Target Polis"
+    },
+    "loading": "Loading wardrobe…",
+    "bannerNote": "Equipping an Alliance Banner requires Founder or Leader rank in your alliance.",
+    "qol": {
+      "polisSelectLabel": "Select Owned Polis",
+      "renameTitle": "Rename Polis",
+      "renameHint": "Personalize your polis name across the world map and chronicles (2–32 characters).",
+      "renameLabel": "New Polis Name",
+      "renameCta": "Save Name",
+      "renameSuccess": "Polis renamed to \"{name}\".",
+      "notesTitle": "Private Tactical Notes",
+      "notesHint": "Private command ledger visible only to you — never shared on public profiles.",
+      "notesLabel": "Tactical Notes",
+      "notesPlaceholder": "Record scouting timings, trade partners, or defense reminders…",
+      "notesCta": "Save Notes",
+      "notesSuccess": "Tactical notes saved.",
+      "saving": "Saving…",
+      "charCount": "{count} / 2000"
+    },
+    "toasts": {
+      "purchased": "Acquired {name}.",
+      "equipped": "Equipped {name}.",
+      "unequipped": "Cosmetic unequipped."
+    },
+    "errors": {
+      "INVALID_COSMETIC": "Unknown cosmetic item.",
+      "EARNABLE_ONLY": "This prestige item must be earned in-game.",
+      "ALREADY_OWNED": "You already own this cosmetic.",
+      "INSUFFICIENT_AMBROSIA": "Insufficient Ambrosia.",
+      "COSMETIC_NOT_OWNED": "You must acquire this cosmetic before equipping it.",
+      "POLIS_REQUIRED": "Select a polis first.",
+      "POLIS_NOT_FOUND": "Polis not found.",
+      "FORBIDDEN": "Only alliance founders or leaders can change the alliance banner.",
+      "INVALID_POLIS_NAME": "Polis name must be between 2 and 32 characters.",
+      "NOTES_TOO_LONG": "Notes must be at most 2000 characters.",
+      "GENERIC": "Unable to update cosmetic item."
+    },
+    "skin_marble_acropolis": {
+      "name": "Marble Acropolis",
+      "desc": "Pale Pentelic marble terraces and sunlit columns crowning your polis crest on the map."
+    },
+    "skin_gilded_citadel": {
+      "name": "Gilded Citadel",
+      "desc": "Antique gold battlements signifying an illustrious urban stronghold."
+    },
+    "skin_obsidian_sanctum": {
+      "name": "Obsidian Sanctum",
+      "desc": "Dark volcanic ashlar stonework suited to austere Aegean fortresses."
+    },
+    "skin_aegean_harbor": {
+      "name": "Aegean Harbor",
+      "desc": "Salt-weathered lapis breakwaters celebrating maritime tradition."
+    },
+    "frame_bronze_laurel": {
+      "name": "Bronze Laurel",
+      "desc": "A modest wreath of forged bronze framing your commander portrait."
+    },
+    "frame_olympian_gold": {
+      "name": "Olympian Gold",
+      "desc": "Gilded laurel border awarded to patrons of the high sanctuaries."
+    },
+    "frame_oracle_ivory": {
+      "name": "Oracle Ivory",
+      "desc": "Carved ivory bezel inspired by the halls of Delphi."
+    },
+    "frame_titan_ember": {
+      "name": "Titan Ember",
+      "desc": "Ash-and-terracotta crest forged exclusively from World Titan victories."
+    },
+    "title_patron_of_delos": {
+      "name": "Patron of Delos",
+      "desc": "Honorific displayed beside your name in rankings and forum chronicles."
+    },
+    "title_archon_of_marble": {
+      "name": "Archon of Marble",
+      "desc": "Civic distinction honoring enduring architectural taste."
+    },
+    "title_relic_chronicler": {
+      "name": "Relic Chronicler",
+      "desc": "In-game title earned through exploration of ancient ruins and sacred sites."
+    },
+    "title_slayer_of_kronos": {
+      "name": "Slayer of Kronos",
+      "desc": "Legendary honor awarded to the top contributor against Kronos."
+    },
+    "title_slayer_of_typhon": {
+      "name": "Slayer of Typhon",
+      "desc": "Legendary honor awarded to the top contributor against Typhon."
+    },
+    "title_slayer_of_atlas": {
+      "name": "Slayer of Atlas",
+      "desc": "Legendary honor awarded to the top contributor against Atlas."
+    },
+    "banner_olive_crest": {
+      "name": "Olive Crest Banner",
+      "desc": "Desaturated olive standard symbolizing diplomatic poise and endurance."
+    },
+    "banner_crimson_hoplite": {
+      "name": "Crimson Hoplite Banner",
+      "desc": "Muted terracotta war standard inspired by classical phalanx shields."
+    },
+    "banner_star_of_delos": {
+      "name": "Star of Delos Banner",
+      "desc": "Antique gold sunburst emblem for prestigious alliances."
+    },
+    "theme_aegean_obsidian": {
+      "name": "Aegean Obsidian",
+      "desc": "Default sober dark obsidian palette with antique gold trim."
+    },
+    "theme_delphic_alabaster": {
+      "name": "Delphic Alabaster",
+      "desc": "Warm parchment-stone accent motif inspired by classical temples."
+    },
+    "theme_tartarus_slate": {
+      "name": "Tartarus Slate",
+      "desc": "Deep iron-and-plum mineral palette drawn from chthonic reliefs."
+    }
+  },
+  "titans": {
+    "kronos": {
+      "name": "Kronos, Lord of Time",
+      "desc": "An ancient colossus rising from the depths of Tartarus."
+    },
+    "typhon": {
+      "name": "Typhon, Stormborne",
+      "desc": "Tempest-wreathed giant looming across the high winds of the Sky."
+    },
+    "atlas": {
+      "name": "Atlas, Worldbearer",
+      "desc": "Monumental stone-bound Titan awakened near the ridges of Olympus."
+    },
+    "bannerEyebrow": "World Titan Event",
+    "status": {
+      "ANNOUNCED": "Announced",
+      "ACTIVE": "Active Siege",
+      "DEFEATED": "Defeated",
+      "EXPIRED": "Expired"
+    },
+    "hpLabel": "Colossus HP",
+    "startsIn": "Emerges in {time}",
+    "endsIn": "Closes in {time}",
+    "focusCta": "Focus Titan",
+    "attackCta": "Launch Titan Siege",
+    "leadersTitle": "Siege Contribution",
+    "playerLeaders": "Commanders",
+    "allianceLeaders": "Alliances",
+    "rewardsTitle": "Reward Pool Preview",
+    "relicsReward": "{count} Relics",
+    "ambrosiaReward": "{count} Ambrosia",
+    "gloryReward": "{count} Glory",
+    "titleReward": "Top Slayer Title",
+    "myContribution": "Your Damage: {damage} ({attacks} strikes)",
+    "noContributions": "No siege strikes have landed yet.",
+    "notActiveHint": "The Titan is not yet vulnerable to siege expeditions.",
+    "eraScaleHint": "Era IV recommended (Era I–III deal scaled damage).",
+    "claimedReward": "Claimed: {relics} Relics · {ambrosia} Ambrosia",
+    "damageLabel": "{damage} dmg"
   }
 }

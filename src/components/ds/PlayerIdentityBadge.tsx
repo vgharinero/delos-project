@@ -17,6 +17,32 @@ export type PlayerPointsBreakdown = {
   defense: number;
 };
 
+export type PlayerIdentityLabels = {
+  buildings: string;
+  research: string;
+  army: string;
+  fleet: string;
+  defense: string;
+  leader: string;
+  leaderOf: (count: number) => string;
+  tiedWith: (rank: number) => string;
+  gapToNext: (points: string, rank: number) => string;
+  patronDeity: string;
+  pointsBreakdown: string;
+  total: string;
+  pts: string;
+  ambrosia: string;
+  stored: string;
+  capacity: string;
+  unlimited: string;
+  source: string;
+  sourceValue: string;
+  openRankingAria: string;
+  openWardrobeAria: string;
+  openWardrobeHint?: string;
+  openRankingHint?: string;
+};
+
 type PlayerIdentityBadgeProps = {
   username: string;
   allianceTag?: string;
@@ -30,6 +56,9 @@ type PlayerIdentityBadgeProps = {
   avatarSrc?: string;
   breakdown: PlayerPointsBreakdown;
   layout?: 'header' | 'sidebar';
+  onOpenProfile?: () => void;
+  onOpenWardrobe?: () => void;
+  labels?: PlayerIdentityLabels;
 };
 
 export function PlayerIdentityBadge({
@@ -45,6 +74,9 @@ export function PlayerIdentityBadge({
   avatarSrc = '/art/gods/zeus.jpg',
   breakdown,
   layout = 'header',
+  onOpenProfile,
+  onOpenWardrobe,
+  labels,
 }: PlayerIdentityBadgeProps) {
   const [open, setOpen] = useState(false);
   const [ambrosiaHovered, setAmbrosiaHovered] = useState(false);
@@ -90,37 +122,63 @@ export function PlayerIdentityBadge({
     };
   }, [isSidebar, open]);
 
+  const lbl = labels ?? {
+    buildings: 'Obras',
+    research: 'Saber',
+    army: 'Ejército',
+    fleet: 'Flota',
+    defense: 'Defensa',
+    leader: 'Líder del universo',
+    leaderOf: (count: number) => `Líder · ${count}`,
+    tiedWith: (r: number) => `Empatado con #${r}`,
+    gapToNext: (pts: string, r: number) => `−${pts} a #${r}`,
+    patronDeity: 'Deidad patrona',
+    pointsBreakdown: 'Desglose de puntos',
+    total: 'Total',
+    pts: 'pts',
+    ambrosia: 'Ambrosía',
+    stored: 'Almacenado',
+    capacity: 'Capacidad',
+    unlimited: 'Sin límite',
+    source: 'Origen',
+    sourceValue: 'Misiones y expediciones',
+    openRankingAria: `Perfil de ${username}`,
+    openWardrobeAria: 'Ambrosía',
+  };
+
   const rows = [
-    { label: 'Obras', value: breakdown.buildings },
-    { label: 'Ejército', value: breakdown.army },
-    { label: 'Flota', value: breakdown.fleet },
-    { label: 'Defensa', value: breakdown.defense },
+    { label: lbl.buildings, value: breakdown.buildings },
+    { label: lbl.army, value: breakdown.army },
+    { label: lbl.fleet, value: breakdown.fleet },
+    { label: lbl.defense, value: breakdown.defense },
   ];
 
   const fullBreakdownRows = [
-    { label: 'Obras', value: breakdown.buildings },
-    { label: 'Saber', value: breakdown.research },
-    { label: 'Ejército', value: breakdown.army },
-    { label: 'Flota', value: breakdown.fleet },
-    { label: 'Defensa', value: breakdown.defense },
+    { label: lbl.buildings, value: breakdown.buildings },
+    { label: lbl.research, value: breakdown.research },
+    { label: lbl.army, value: breakdown.army },
+    { label: lbl.fleet, value: breakdown.fleet },
+    { label: lbl.defense, value: breakdown.defense },
   ];
 
   const rankGapText =
     rank <= 1
       ? totalPlayers && totalPlayers > 1
-        ? `Líder · ${totalPlayers}`
-        : 'Líder del universo'
+        ? lbl.leaderOf(totalPlayers)
+        : lbl.leader
       : pointsToNextRank !== null && pointsToNextRank > 0
-      ? `−${pointsToNextRank.toLocaleString('es-ES')} a #${rank - 1}`
-      : `Empatado con #${rank - 1}`;
+      ? lbl.gapToNext(pointsToNextRank.toLocaleString(), rank - 1)
+      : lbl.tiedWith(rank - 1);
 
   /* Always-Expanded Full-Bleed Strategist Profile Card for Sidebar */
   if (isSidebar) {
     return (
       <div className="w-full overflow-hidden bg-[var(--ds-surface)]">
         {/* Prominent Full-Bleed Portrait Header */}
-        <div
-          tabIndex={godName ? 0 : undefined}
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          aria-label={lbl.openRankingAria}
           onMouseEnter={(e) => {
             if (!godName) return;
             setGodHovered(true);
@@ -139,7 +197,13 @@ export function PlayerIdentityBadge({
             setGodHovered(false);
             setGodTipCoords(null);
           }}
-          className={`ds-art-vignette relative h-[132px] w-full ${godName ? 'cursor-help focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)]' : ''}`}
+          className={`ds-art-vignette relative h-[132px] w-full text-left block ${
+            onOpenProfile
+              ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)]'
+              : godName
+              ? 'cursor-help focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)]'
+              : ''
+          }`}
         >
           <img
             src={avatarSrc}
@@ -172,12 +236,14 @@ export function PlayerIdentityBadge({
               #{rank}
             </span>
           </div>
-        </div>
+        </button>
 
         {/* Prominent Points Readout + Always-Visible 2x2 Breakdown */}
         <div className="px-3 py-2.5 space-y-2.5 border-t border-[var(--ds-border-hairline)]">
-          <div
-            tabIndex={0}
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            aria-label={lbl.openRankingAria}
             onMouseEnter={(e) => {
               setPointsHovered(true);
               setPointsTipCoords(calcSideTip(e.currentTarget, 232, 204));
@@ -194,7 +260,9 @@ export function PlayerIdentityBadge({
               setPointsHovered(false);
               setPointsTipCoords(null);
             }}
-            className="flex items-baseline justify-between gap-2 cursor-help rounded-[2px] focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)]"
+            className={`w-full flex items-baseline justify-between gap-2 rounded-[2px] text-left focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)] ${
+              onOpenProfile ? 'cursor-pointer' : 'cursor-help'
+            }`}
           >
             <div className="flex items-baseline gap-1 min-w-0">
               <span
@@ -202,16 +270,16 @@ export function PlayerIdentityBadge({
                   pointsHovered ? 'text-[var(--ds-ink)]' : 'text-[var(--ds-gold-bright)]'
                 }`}
               >
-                {points.toLocaleString('es-ES')}
+                {points.toLocaleString()}
               </span>
               <span className="text-[11px] font-medium text-[var(--ds-ink-subtle)]">
-                pts
+                {lbl.pts}
               </span>
             </div>
             <span className="ds-num text-[10px] text-[var(--ds-ink-subtle)] whitespace-nowrap">
               {rankGapText}
             </span>
-          </div>
+          </button>
 
           <div className="ds-surface-recessed border border-[var(--ds-border-hairline)] rounded-[2px] grid grid-cols-2 divide-x divide-y divide-[var(--ds-border-hairline)]">
             {rows.map((r) => (
@@ -231,8 +299,10 @@ export function PlayerIdentityBadge({
 
           {/* Full-Width Illustrated Ambrosía Plaque (exact geometry match to TopEconomyBar) */}
           <div className="pt-0.5">
-            <div
-              tabIndex={0}
+            <button
+              type="button"
+              onClick={onOpenWardrobe}
+              aria-label={lbl.openWardrobeAria}
               onMouseEnter={(e) => {
                 setAmbrosiaHovered(true);
                 openAmbrosiaTip(e.currentTarget);
@@ -249,7 +319,9 @@ export function PlayerIdentityBadge({
                 setAmbrosiaHovered(false);
                 setAmbrosiaTipCoords(null);
               }}
-              className="group relative w-full rounded-[3px] border cursor-help transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)] focus-visible:outline-offset-1"
+              className={`group relative w-full rounded-[3px] border transition-colors text-left focus-visible:outline-2 focus-visible:outline-[var(--ds-gold-bright)] focus-visible:outline-offset-1 ${
+                onOpenWardrobe ? 'cursor-pointer' : 'cursor-help'
+              }`}
               style={{
                 borderColor: ambrosiaHovered
                   ? 'rgba(188, 161, 209, 0.68)'
@@ -262,15 +334,15 @@ export function PlayerIdentityBadge({
               <div className="ds-art-plaque relative h-[54px] w-full rounded-[2px] flex flex-col justify-between">
                 <img
                   src={RESOURCE_ART.ambrosia.src}
-                  alt="Ambrosía"
+                  alt={lbl.ambrosia}
                   className="ds-art-zoom absolute inset-0 w-full h-full object-cover object-center"
                 />
                 <div className="relative z-10 flex-1 pl-2 pr-2.5 pt-1.5 pb-1 flex flex-col justify-center items-end text-right leading-tight min-w-0">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--ds-ink-muted)] truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                    Ambrosía
+                    {lbl.ambrosia}
                   </span>
                   <span className="ds-num text-[15px] font-bold tracking-[0.01em] text-[var(--ds-tyrian-soft)] mt-0.5 whitespace-nowrap drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-                    {ambrosia.toLocaleString('es-ES')}
+                    {ambrosia.toLocaleString()}
                   </span>
                 </div>
                 <div className="relative z-10 px-1.5 pb-1">
@@ -288,7 +360,7 @@ export function PlayerIdentityBadge({
                   </div>
                 </div>
               </div>
-            </div>
+            </button>
           </div>
 
           {isClient &&
@@ -309,7 +381,7 @@ export function PlayerIdentityBadge({
                   />
                   <div className="p-3 space-y-1.5">
                     <div className="ds-eyebrow text-[var(--ds-gold)]">
-                      Deidad patrona
+                      {lbl.patronDeity}
                     </div>
                     <div className="ds-title text-[20px] text-[var(--ds-ink)] leading-none">
                       {godName}
@@ -317,6 +389,11 @@ export function PlayerIdentityBadge({
                     {godBonus && (
                       <p className="text-[11px] text-[var(--ds-ink-muted)] pt-1 leading-snug">
                         {godBonus}
+                      </p>
+                    )}
+                    {lbl.openRankingHint && (
+                      <p className="text-[10px] text-[var(--ds-gold-bright)]/80 pt-1">
+                        {lbl.openRankingHint}
                       </p>
                     )}
                   </div>
@@ -343,7 +420,7 @@ export function PlayerIdentityBadge({
                   <div className="p-3 space-y-2">
                     <div className="flex items-center justify-between pb-1.5 border-b border-[var(--ds-border-hairline)]">
                       <span className="ds-eyebrow text-[var(--ds-gold-bright)]">
-                        Desglose de puntos
+                        {lbl.pointsBreakdown}
                       </span>
                       <span className="ds-num text-[11px] font-semibold text-[var(--ds-ink-subtle)]">
                         #{rank}{totalPlayers ? ` / ${totalPlayers}` : ''}
@@ -357,14 +434,14 @@ export function PlayerIdentityBadge({
                         >
                           <span>{r.label}</span>
                           <span className="ds-num font-semibold text-[var(--ds-ink)]">
-                            {r.value.toLocaleString('es-ES')}
+                            {r.value.toLocaleString()}
                           </span>
                         </div>
                       ))}
                       <div className="flex items-center justify-between pt-1.5 border-t border-[var(--ds-border-hairline)] font-semibold">
-                        <span className="text-[var(--ds-gold-bright)]">Total</span>
+                        <span className="text-[var(--ds-gold-bright)]">{lbl.total}</span>
                         <span className="ds-num text-[var(--ds-gold-bright)]">
-                          {points.toLocaleString('es-ES')} pts
+                          {points.toLocaleString()} {lbl.pts}
                         </span>
                       </div>
                     </div>
@@ -404,30 +481,30 @@ export function PlayerIdentityBadge({
                           className="ds-title text-[17px] leading-none"
                           style={{ color: 'var(--ds-tyrian-soft)' }}
                         >
-                          Ambrosía
+                          {lbl.ambrosia}
                         </div>
                         <p className="text-[11px] text-[var(--ds-ink-subtle)] mt-1 leading-snug">
-                          Néctar sagrado vinculado a tu cuenta.
+                          {lbl.openWardrobeHint ?? lbl.openWardrobeAria}
                         </p>
                       </div>
                     </div>
                     <div className="space-y-1.5 text-xs">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-[var(--ds-ink-muted)]">Almacenado</span>
+                        <span className="text-[var(--ds-ink-muted)]">{lbl.stored}</span>
                         <span className="ds-num font-semibold text-[var(--ds-tyrian-soft)]">
-                          {ambrosia.toLocaleString('es-ES')}
+                          {ambrosia.toLocaleString()}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-[var(--ds-ink-muted)]">Capacidad</span>
+                        <span className="text-[var(--ds-ink-muted)]">{lbl.capacity}</span>
                         <span className="ds-num font-semibold text-[var(--ds-ink)]">
-                          Sin límite
+                          {lbl.unlimited}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-3">
-                        <span className="text-[var(--ds-ink-muted)]">Origen</span>
+                        <span className="text-[var(--ds-ink-muted)]">{lbl.source}</span>
                         <span className="font-semibold text-[var(--ds-ink)]">
-                          Misiones y expediciones
+                          {lbl.sourceValue}
                         </span>
                       </div>
                     </div>

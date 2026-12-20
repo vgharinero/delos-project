@@ -9,6 +9,7 @@ import {
   Crosshair,
   Eye,
   Flag,
+  Flame,
   Footprints,
   MapPin,
   Moon,
@@ -29,16 +30,21 @@ import type {
   ColonizationSummaryView,
   ColonizationTier,
   ExpeditionMissionType,
+  TitanKeyView,
+  TitanStatusView,
 } from './military-types';
 
 const CARGO_KEYS: CoreResourceKey[] = ['wood', 'stone', 'grain', 'gold'];
 
 export type DispatchTargetInfo = {
-  kind: 'poi' | 'polis' | 'empty_hex' | 'expedition' | 'territory';
+  kind: 'poi' | 'polis' | 'empty_hex' | 'expedition' | 'territory' | 'titan';
   poiId?: string;
   poiType?: PoiType;
   territoryId?: string;
   territoryType?: 'SACRED_SHRINE' | 'REALM_BASTION';
+  titanId?: string;
+  titanKey?: TitanKeyView;
+  titanStatus?: TitanStatusView;
   sacGroupId?: string;
   sacWindowArrivesAt?: string;
   nameKey?: string;
@@ -81,6 +87,8 @@ function getAvailableMissions(target: DispatchTargetInfo): ExpeditionMissionType
         return ['ATTACK_SAC', 'DEFEND_SAC'];
       }
       return ['CAPTURE_TERRITORY', 'GARRISON', 'ATTACK_SAC', 'DEFEND_SAC'];
+    case 'titan':
+      return ['ATTACK_TITAN'];
   }
 }
 
@@ -101,6 +109,7 @@ export function DispatchExpeditionModal({
   const tMap = useTranslations('map');
   const tRealms = useTranslations('realms');
   const tRes = useTranslations('resources');
+  const tTitans = useTranslations('titans');
   const tCommon = useTranslations('common');
 
   const {
@@ -113,7 +122,7 @@ export function DispatchExpeditionModal({
   } = usePolis();
 
   const targetIdentity = target
-    ? `${target.kind}:${target.territoryId ?? target.poiId ?? target.polisId ?? target.expeditionId ?? `${target.realm}:${target.q}:${target.r}`}:${target.sacGroupId ?? ''}`
+    ? `${target.kind}:${target.titanId ?? target.territoryId ?? target.poiId ?? target.polisId ?? target.expeditionId ?? `${target.realm}:${target.q}:${target.r}`}:${target.sacGroupId ?? ''}`
     : 'none';
   const resetKey = target ? `${targetIdentity}:${initialMission}:${open}` : 'closed';
 
@@ -227,7 +236,11 @@ export function DispatchExpeditionModal({
   });
 
   const displayName =
-    target.kind === 'polis'
+    target.kind === 'titan'
+      ? target.titanKey && tTitans.has(`${target.titanKey}.name`)
+        ? tTitans(`${target.titanKey}.name`)
+        : canonicalCoord
+      : target.kind === 'polis'
       ? target.polisName ?? canonicalCoord
       : target.kind === 'territory'
       ? target.nameKey && tMap.has(`poiNames.${target.nameKey}`)
@@ -373,6 +386,8 @@ export function DispatchExpeditionModal({
       payload.targetPolisId = target.polisId;
     } else if (target.kind === 'territory' && target.territoryId) {
       payload.targetTerritoryId = target.territoryId;
+    } else if (target.kind === 'titan' && target.titanId) {
+      payload.targetTitanId = target.titanId;
     } else if (target.kind === 'empty_hex') {
       payload.targetRealm = target.realm;
       payload.targetQ = target.q;
@@ -427,6 +442,8 @@ export function DispatchExpeditionModal({
         return <Truck className="w-4 h-4 shrink-0" />;
       case 'INTERCEPT':
         return <Crosshair className="w-4 h-4 shrink-0" />;
+      case 'ATTACK_TITAN':
+        return <Flame className="w-4 h-4 shrink-0" />;
     }
   };
 
@@ -508,6 +525,13 @@ export function DispatchExpeditionModal({
         <div className="px-3.5 py-2.5 rounded-[3px] border border-[var(--ds-terracotta)]/60 bg-[var(--ds-terracotta)]/12 text-xs text-[var(--ds-terracotta-soft)] flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>{tMil('errors.INTERCEPT_CROSS_REALM_UNSUPPORTED')}</span>
+        </div>
+      )}
+
+      {missionType === 'ATTACK_TITAN' && (
+        <div className="px-3.5 py-2.5 rounded-[3px] border border-[var(--ds-terracotta)]/55 bg-[var(--ds-terracotta)]/12 text-xs text-[var(--ds-terracotta-soft)] flex items-start gap-2">
+          <Flame className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{tMil('dispatchModal.titanTargetHint')}</span>
         </div>
       )}
 

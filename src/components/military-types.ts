@@ -131,7 +131,69 @@ export type ExpeditionMissionType =
   | 'CAPTURE_TERRITORY'
   | 'ATTACK_SAC'
   | 'DEFEND_SAC'
-  | 'TRANSPORT';
+  | 'TRANSPORT'
+  | 'ATTACK_TITAN';
+
+export type TitanKeyView = 'kronos' | 'typhon' | 'atlas';
+export type TitanStatusView = 'ANNOUNCED' | 'ACTIVE' | 'DEFEATED' | 'EXPIRED';
+
+export type WorldTitanView = {
+  id: string;
+  titanKey: TitanKeyView;
+  nameKey: string;
+  realm: RealmType;
+  q: number;
+  r: number;
+  maxHp: number;
+  currentHp: number;
+  startsAt: string;
+  endsAt: string;
+  status: TitanStatusView;
+  rewardsDistributedAt: string | null;
+  titleCosmeticId: string | null;
+  rewardPool: {
+    relics: number;
+    ambrosia: number;
+    glory: number;
+  };
+  createdAt: string;
+};
+
+export type TitanPlayerLeaderView = {
+  rank: number;
+  userId: string;
+  username: string;
+  god: GodType;
+  equippedTitle: string | null;
+  allianceTag: string | null;
+  damage: number;
+  attacksCount: number;
+  updatedAt: string;
+};
+
+export type TitanAllianceLeaderView = {
+  rank: number;
+  allianceId: string;
+  allianceTag: string;
+  allianceName: string;
+  totalDamage: number;
+  attacksCount: number;
+  membersCount: number;
+};
+
+export type TitansOverviewResponse = {
+  currentTitan: WorldTitanView | null;
+  recentTitans: WorldTitanView[];
+  playerLeaderboard: TitanPlayerLeaderView[];
+  allianceLeaderboard: TitanAllianceLeaderView[];
+  myContribution: TitanPlayerLeaderView | null;
+  myClaimedReward: {
+    relicsAwarded: number;
+    ambrosiaAwarded: number;
+    titleUnlocked: string | null;
+    claimedAt: string;
+  } | null;
+};
 
 export type ExpeditionCargoInput = {
   wood?: number;
@@ -357,6 +419,7 @@ export type MapApiResponse = {
   pois: MapPoiView[];
   territories?: MapTerritoryView[];
   hegemon?: MapHegemonView | null;
+  titan?: WorldTitanView | null;
   expeditions: MapExpeditionView[];
 };
 

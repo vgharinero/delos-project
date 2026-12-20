@@ -114,6 +114,7 @@ type PolisContextValue = {
     targetPolisId?: string;
     targetTerritoryId?: string;
     targetExpeditionId?: string;
+    targetTitanId?: string;
     sacGroupId?: string;
     targetRealm?: RealmType;
     targetQ?: number;
@@ -1076,6 +1077,7 @@ export function PolisProvider({
       targetPolisId?: string;
       targetTerritoryId?: string;
       targetExpeditionId?: string;
+      targetTitanId?: string;
       sacGroupId?: string;
       targetRealm?: RealmType;
       targetQ?: number;
