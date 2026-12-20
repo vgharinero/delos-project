@@ -47,7 +47,7 @@ type CosmeticsCatalogResponse = {
     title: string | null;
     ui_theme: string | null;
   };
-  polises: Array<{ id: string; name: string; skinId: string | null }>;
+  polises: Array<{ id: string; name: string; skinId: string | null; notes: string }>;
   items: CosmeticCatalogItem[];
 };
 
@@ -130,7 +130,13 @@ export function AmbrosiaWardrobeModal({
           );
           return;
         }
-        setCatalog(data as CosmeticsCatalogResponse);
+        const parsed = data as CosmeticsCatalogResponse;
+        setCatalog(parsed);
+        const currentPolis =
+          parsed.polises.find((p) => p.id === snapshot.id) ?? parsed.polises[0];
+        if (currentPolis) {
+          setNotesValue(currentPolis.notes ?? '');
+        }
       })
       .catch(() => {
         if (active) setErrorMsg(t('errors.GENERIC'));
@@ -138,7 +144,7 @@ export function AmbrosiaWardrobeModal({
     return () => {
       active = false;
     };
-  }, [open, t]);
+  }, [open, snapshot.id, t]);
 
   const selectedPolis = useMemo(() => {
     return (
@@ -555,8 +561,12 @@ export function AmbrosiaWardrobeModal({
                   const id = e.target.value;
                   setTargetPolisId(id);
                   const found = catalog.polises.find((p) => p.id === id);
-                  if (found) setRenameValue(found.name);
-                  setNotesValue('');
+                  if (found) {
+                    setRenameValue(found.name);
+                    setNotesValue(found.notes ?? '');
+                  } else {
+                    setNotesValue('');
+                  }
                 }}
                 className="w-full min-h-[44px] px-3 rounded-[2px] ds-surface-recessed border border-[var(--ds-border-frame)] text-xs text-[var(--ds-ink)] outline-none focus:border-[var(--ds-border-gilded)]"
               >
