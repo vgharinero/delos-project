@@ -205,8 +205,10 @@ export function ResourceIcon({
 export type GameNavIconKind =
   | 'polis'
   | 'build'
+  | 'research'
   | 'military'
   | 'map'
+  | 'market'
   | 'alliance'
   | 'forum';
 
@@ -232,6 +234,23 @@ export function NavIcon({
           <path d="M6.5 4.2H13.5M7.5 6.2V14.5M12.5 6.2V14.5M5.5 16.2H14.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
           <path d="M5 4.2C5 3.4 5.7 3 6.5 3H13.5C14.3 3 15 3.4 15 4.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
           <path d="M7.5 10.2H12.5" stroke="currentColor" strokeWidth="1.1" strokeOpacity="0.6" />
+        </svg>
+      );
+    case 'research':
+      return (
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
+          {/* Classical owl-star / academy flame scroll */}
+          <path d="M10 2.6L11.6 6.4L15.6 7L12.6 9.8L13.3 13.8L10 11.9L6.7 13.8L7.4 9.8L4.4 7L8.4 6.4L10 2.6Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+          <path d="M4.5 16.4H15.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      );
+    case 'market':
+      return (
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={`shrink-0 ${className}`}>
+          {/* Classical balance scales */}
+          <path d="M10 3.2V16.2M6.2 16.2H13.8M4 6.6H16" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+          <path d="M4 6.6L2.2 11H5.8L4 6.6Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M16 6.6L14.2 11H17.8L16 6.6Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
         </svg>
       );
     case 'military':

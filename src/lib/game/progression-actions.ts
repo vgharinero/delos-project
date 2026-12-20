@@ -228,6 +228,7 @@ export async function getProgressionState(
       minEra: def.minEra,
       requiredAcademyLevel: def.requiredAcademyLevel,
       prerequisites: def.prerequisites,
+      modifiersPerLevel: def.modifiersPerLevel,
       nextCost: getTechCost(def.id, targetLevel),
       nextDurationSeconds: getTechDurationSeconds(
         def.id,
@@ -261,6 +262,7 @@ export async function getProgressionState(
       minEra: def.minEra,
       requiredTempleLevel: def.requiredTempleLevel,
       prerequisites: def.prerequisites,
+      modifiersPerLevel: def.modifiersPerLevel,
       unlocksInterRealmCrossing: Boolean(def.unlocksInterRealmCrossing),
       nextFaithCost: getDevotionFaithCost(def.id, targetLevel),
       nextDurationSeconds: getDevotionDurationSeconds(
@@ -333,6 +335,10 @@ export async function getProgressionState(
     templeLevel,
   };
 }
+
+export type ProgressionStateSnapshot = Awaited<
+  ReturnType<typeof getProgressionState>
+>;
 
 export async function ascendPolisEra(
   db: DelosDatabase,

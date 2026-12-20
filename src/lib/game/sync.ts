@@ -36,6 +36,7 @@ import {
   getUpgradeDurationSeconds,
   type BuildingLevelMap,
   type PolisConstraintsSummary,
+  type PolisEconomyBreakdowns,
   type PolisEconomyOptions,
   type ResourcePoolState,
 } from './engine';
@@ -134,6 +135,7 @@ export type PolisSnapshot = {
   protectedStorage: Record<CoreResourceKey, number>;
   protectedStorageRatio: number;
   constraints: PolisConstraintsSummary;
+  economyBreakdowns: PolisEconomyBreakdowns;
   buildings: BuildingSnapshot[];
   queue: QueueItemSnapshot[];
   researchQueue: ResearchQueueItemSnapshot[];
@@ -723,6 +725,7 @@ export async function syncPolisState(
     protectedStorage: updatedEconomy.protectedStorage,
     protectedStorageRatio: updatedEconomy.protectedStorageRatio,
     constraints: updatedEconomy.constraints,
+    economyBreakdowns: updatedEconomy.breakdowns,
     buildings: buildingSnapshots,
     queue: remainingQueue.map((q) => ({
       id: q.id,
