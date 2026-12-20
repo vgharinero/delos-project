@@ -126,7 +126,12 @@ export type ExpeditionMissionType =
   | 'SPY'
   | 'COLONIZE'
   | 'DEPLOY'
-  | 'INTERCEPT';
+  | 'INTERCEPT'
+  | 'GARRISON'
+  | 'CAPTURE_TERRITORY'
+  | 'ATTACK_SAC'
+  | 'DEFEND_SAC'
+  | 'TRANSPORT';
 
 export type ExpeditionCargoInput = {
   wood?: number;
@@ -282,6 +287,65 @@ export type MapPoiView = {
   respawnsAt?: string | null;
 };
 
+export type TerritoryType = 'SACRED_SHRINE' | 'REALM_BASTION';
+
+export type TerritoryBonusView = {
+  faithProductionMul?: number;
+  woodProductionMul?: number;
+  stoneProductionMul?: number;
+  grainProductionMul?: number;
+  goldProductionMul?: number;
+  expeditionAttackMul?: number;
+  wallDefenseMul?: number;
+  shrineDefenseBonus?: number;
+  isHegemon?: boolean;
+};
+
+export type MapTerritoryView = {
+  id: string;
+  realm: RealmType;
+  q: number;
+  r: number;
+  type: TerritoryType;
+  nameKey: string;
+  ownerUserId: string | null;
+  ownerUsername: string | null;
+  ownerAllianceId: string | null;
+  ownerAllianceName: string | null;
+  ownerAllianceTag: string | null;
+  isHegemonBastion: boolean;
+  bonus: TerritoryBonusView;
+  garrisonCount: number;
+  capturedAt: string | null;
+};
+
+export type TerritoryDetailView = {
+  id: string;
+  realm: RealmType;
+  q: number;
+  r: number;
+  type: TerritoryType;
+  nameKey: string;
+  ownerUserId: string | null;
+  ownerUsername: string | null;
+  ownerAllianceId: string | null;
+  ownerAllianceName: string | null;
+  ownerAllianceTag: string | null;
+  defensiveDoctrine: DoctrineId | null;
+  canManageDoctrine: boolean;
+  bonus: TerritoryBonusView;
+  garrisonTotal: number;
+  garrisonUnits: Record<string, number> | null;
+  neutralGarrisonUnits: Record<string, number> | null;
+  capturedAt: string | null;
+};
+
+export type MapHegemonView = {
+  allianceId: string;
+  name: string;
+  tag: string;
+};
+
 export type MapApiResponse = {
   realm: RealmType;
   mapSeed: string;
@@ -291,6 +355,8 @@ export type MapApiResponse = {
   islands: MapIslandView[];
   polises: MapPolisView[];
   pois: MapPoiView[];
+  territories?: MapTerritoryView[];
+  hegemon?: MapHegemonView | null;
   expeditions: MapExpeditionView[];
 };
 

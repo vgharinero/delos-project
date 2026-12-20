@@ -34,9 +34,13 @@ import type {
 const CARGO_KEYS: CoreResourceKey[] = ['wood', 'stone', 'grain', 'gold'];
 
 export type DispatchTargetInfo = {
-  kind: 'poi' | 'polis' | 'empty_hex' | 'expedition';
+  kind: 'poi' | 'polis' | 'empty_hex' | 'expedition' | 'territory';
   poiId?: string;
   poiType?: PoiType;
+  territoryId?: string;
+  territoryType?: 'SACRED_SHRINE' | 'REALM_BASTION';
+  sacGroupId?: string;
+  sacWindowArrivesAt?: string;
   nameKey?: string;
   tier?: number;
   polisId?: string;
@@ -72,6 +76,11 @@ function getAvailableMissions(target: DispatchTargetInfo): ExpeditionMissionType
       return ['COLONIZE'];
     case 'expedition':
       return ['INTERCEPT'];
+    case 'territory':
+      if (target.sacGroupId) {
+        return ['ATTACK_SAC', 'DEFEND_SAC'];
+      }
+      return ['CAPTURE_TERRITORY', 'GARRISON', 'ATTACK_SAC', 'DEFEND_SAC'];
   }
 }
 
@@ -104,7 +113,7 @@ export function DispatchExpeditionModal({
   } = usePolis();
 
   const targetIdentity = target
-    ? `${target.kind}:${target.poiId ?? target.polisId ?? target.expeditionId ?? `${target.realm}:${target.q}:${target.r}`}`
+    ? `${target.kind}:${target.territoryId ?? target.poiId ?? target.polisId ?? target.expeditionId ?? `${target.realm}:${target.q}:${target.r}`}:${target.sacGroupId ?? ''}`
     : 'none';
   const resetKey = target ? `${targetIdentity}:${initialMission}:${open}` : 'closed';
 
@@ -113,6 +122,9 @@ export function DispatchExpeditionModal({
     useState<ExpeditionMissionType>(initialMission);
   const [doctrine, setDoctrine] = useState<DoctrineId>('PHALANX');
   const [selectedUnits, setSelectedUnits] = useState<Record<string, number>>({});
+  const [sacGroupIdInput, setSacGroupIdInput] = useState<string>(
+    target?.sacGroupId ?? ''
+  );
   const [cargo, setCargo] = useState<Record<CoreResourceKey, number>>({
     wood: 0,
     stone: 0,
@@ -127,6 +139,7 @@ export function DispatchExpeditionModal({
       const allowed = getAvailableMissions(target);
       setMissionType(allowed.includes(initialMission) ? initialMission : allowed[0]);
       setSelectedUnits({});
+      setSacGroupIdInput(target.sacGroupId ?? '');
       setCargo({ wood: 0, stone: 0, grain: 0, gold: 0 });
       setLocalError(null);
     }
@@ -188,12 +201,20 @@ export function DispatchExpeditionModal({
   const isIntercept = missionType === 'INTERCEPT';
   const isColonize = missionType === 'COLONIZE';
   const isDeploy = missionType === 'DEPLOY';
+  const isSacMission =
+    missionType === 'ATTACK_SAC' || missionType === 'DEFEND_SAC';
   const isHostilePvp =
     missionType === 'ATTACK_PVP' ||
     missionType === 'RAID_PVP' ||
     missionType === 'SPY' ||
-    missionType === 'INTERCEPT';
-  const isPvpAttack = missionType === 'ATTACK_PVP' || missionType === 'RAID_PVP';
+    missionType === 'INTERCEPT' ||
+    missionType === 'CAPTURE_TERRITORY' ||
+    missionType === 'ATTACK_SAC';
+  const isPvpAttack =
+    missionType === 'ATTACK_PVP' ||
+    missionType === 'RAID_PVP' ||
+    missionType === 'CAPTURE_TERRITORY' ||
+    missionType === 'ATTACK_SAC';
   const showCargoSection = isDeploy || isColonize;
 
   const requiresNaval =
@@ -208,6 +229,12 @@ export function DispatchExpeditionModal({
   const displayName =
     target.kind === 'polis'
       ? target.polisName ?? canonicalCoord
+      : target.kind === 'territory'
+      ? target.nameKey && tMap.has(`poiNames.${target.nameKey}`)
+        ? tMap(`poiNames.${target.nameKey}`)
+        : target.territoryType
+        ? tMap(`poiTypes.${target.territoryType}`)
+        : canonicalCoord
       : target.kind === 'expedition'
       ? tMil('dispatchModal.interceptTargetTitle', {
           owner:
@@ -344,12 +371,19 @@ export function DispatchExpeditionModal({
       payload.targetPoiId = target.poiId;
     } else if (target.kind === 'polis' && target.polisId) {
       payload.targetPolisId = target.polisId;
+    } else if (target.kind === 'territory' && target.territoryId) {
+      payload.targetTerritoryId = target.territoryId;
     } else if (target.kind === 'empty_hex') {
       payload.targetRealm = target.realm;
       payload.targetQ = target.q;
       payload.targetR = target.r;
     } else if (target.kind === 'expedition' && target.expeditionId) {
       payload.targetExpeditionId = target.expeditionId;
+    }
+
+    const trimmedSacId = (target.sacGroupId ?? sacGroupIdInput).trim();
+    if (isSacMission && trimmedSacId) {
+      payload.sacGroupId = trimmedSacId;
     }
 
     if (showCargoSection && totalCargoSelected > 0) {
@@ -374,15 +408,21 @@ export function DispatchExpeditionModal({
     switch (m) {
       case 'ATTACK_PVE':
       case 'ATTACK_PVP':
+      case 'ATTACK_SAC':
         return <Swords className="w-4 h-4 shrink-0" />;
       case 'RAID_PVP':
+      case 'TRANSPORT':
         return <Package className="w-4 h-4 shrink-0" />;
       case 'EXPLORE_RUINS':
         return <Compass className="w-4 h-4 shrink-0" />;
       case 'SPY':
         return <Eye className="w-4 h-4 shrink-0" />;
       case 'COLONIZE':
+      case 'CAPTURE_TERRITORY':
         return <Flag className="w-4 h-4 shrink-0" />;
+      case 'GARRISON':
+      case 'DEFEND_SAC':
+        return <Shield className="w-4 h-4 shrink-0" />;
       case 'DEPLOY':
         return <Truck className="w-4 h-4 shrink-0" />;
       case 'INTERCEPT':
@@ -611,7 +651,7 @@ export function DispatchExpeditionModal({
         <div className="ds-eyebrow text-[var(--ds-ink-subtle)]">
           {tMil('dispatchModal.missionLabel')}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {availableMissions.map((m) => (
             <button
               key={m}
@@ -629,6 +669,37 @@ export function DispatchExpeditionModal({
           ))}
         </div>
       </div>
+
+      {/* SAC Group Coordination Banner / Optional Link */}
+      {isSacMission && (
+        <Surface tier="gilded" elevation="recessed" className="p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="ds-eyebrow text-[var(--ds-gold-bright)]">
+              {tMil('dispatchModal.sacLinkedLabel')}
+            </span>
+            {target.sacWindowArrivesAt && (
+              <Badge tone="lapis">
+                {tMil('dispatchModal.sacWindowLabel', {
+                  time: new Date(target.sacWindowArrivesAt).toISOString().slice(11, 16) + ' UTC',
+                })}
+              </Badge>
+            )}
+          </div>
+          {target.sacGroupId ? (
+            <div className="ds-num text-xs text-[var(--ds-ink-muted)] truncate">
+              {target.sacGroupId}
+            </div>
+          ) : (
+            <input
+              type="text"
+              value={sacGroupIdInput}
+              onChange={(e) => setSacGroupIdInput(e.target.value)}
+              placeholder={tMil('dispatchModal.sacGroupPlaceholder')}
+              className="w-full min-h-[44px] sm:min-h-[36px] px-3 rounded-[2px] border border-[var(--ds-border-frame)] bg-[var(--ds-canvas)] text-xs text-[var(--ds-ink)] placeholder:text-[var(--ds-ink-subtle)] ds-num focus:outline-none focus:border-[var(--ds-gold)]"
+            />
+          )}
+        </Surface>
+      )}
 
       {/* Fleet-Save Hint & Preset for DEPLOY */}
       {isDeploy && (

@@ -16,6 +16,7 @@ import {
 import type {
   MapExpeditionView,
   MapIslandView,
+  MapTerritoryView,
   OracleMovementView,
 } from './military-types';
 
@@ -61,6 +62,7 @@ export type MapLayerFilters = {
   islands: boolean;
   pois: boolean;
   polises: boolean;
+  territories: boolean;
   expeditions: boolean;
 };
 
@@ -69,6 +71,7 @@ type HexMapCanvasProps = {
   realm: RealmType;
   polises?: MapPolisItem[];
   pois?: MapPoiItem[];
+  territories?: MapTerritoryView[];
   islands?: MapIslandView[];
   expeditions?: MapExpeditionView[];
   oracleOverlay?: OracleOverlayData | null;
@@ -103,6 +106,7 @@ const DEFAULT_FILTERS: MapLayerFilters = {
   islands: true,
   pois: true,
   polises: true,
+  territories: true,
   expeditions: true,
 };
 
@@ -193,6 +197,7 @@ export function HexMapCanvas({
   realm,
   polises = [],
   pois = [],
+  territories = [],
   islands = [],
   expeditions = [],
   oracleOverlay = null,
@@ -432,8 +437,12 @@ export function HexMapCanvas({
       }
 
       // Draw PvE POIs (classic restrained mineral markers)
+      const territoryCoordKeys = new Set(
+        territories.map((t) => hexKey(t.q, t.r))
+      );
       if (filters.pois) {
         for (const poi of pois) {
+          if (territoryCoordKeys.has(hexKey(poi.q, poi.r))) continue;
           const { col, row } = axialToOffset(poi.q, poi.r);
           const { x, y } = tileCenter(col, row, radius);
           const isRespawning = Boolean(
@@ -493,6 +502,88 @@ export function HexMapCanvas({
             ctx.fill();
             ctx.stroke();
           }
+          ctx.restore();
+        }
+      }
+
+      // Draw Contestable Territories: SACRED_SHRINE & REALM_BASTION (Antique Gold / Restrained Mineral)
+      if (filters.territories && territories.length > 0) {
+        for (const terr of territories) {
+          const { col, row } = axialToOffset(terr.q, terr.r);
+          const { x, y } = tileCenter(col, row, radius);
+          const isBastion = terr.type === 'REALM_BASTION';
+          const isOwned = Boolean(terr.ownerAllianceId || terr.ownerUserId);
+
+          ctx.save();
+          // Subtle hex border framing the strategic sanctuary/bastion
+          drawHexPath(ctx, x, y, radius - 1.6);
+          ctx.lineWidth = isBastion ? 2.6 : 1.9;
+          ctx.strokeStyle = isBastion
+            ? MINERAL_COLORS.goldBright
+            : isOwned
+            ? MINERAL_COLORS.gold
+            : MINERAL_COLORS.lapisSoft;
+          ctx.stroke();
+
+          if (isBastion) {
+            // Double-framed antique gold citadel hex
+            drawHexPath(ctx, x, y, radius * 0.46);
+            ctx.fillStyle = isOwned ? MINERAL_COLORS.gold : '#6C5936';
+            ctx.strokeStyle = MINERAL_COLORS.obsidian;
+            ctx.lineWidth = 2;
+            ctx.fill();
+            ctx.stroke();
+
+            // Inner alabaster-gold diamond emblem (crown/fortress core)
+            ctx.fillStyle = MINERAL_COLORS.alabaster;
+            ctx.beginPath();
+            ctx.moveTo(x, y - radius * 0.22);
+            ctx.lineTo(x + radius * 0.18, y);
+            ctx.lineTo(x, y + radius * 0.22);
+            ctx.lineTo(x - radius * 0.18, y);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            // Sacred Shrine: restrained lapis diamond framed in antique gold
+            ctx.fillStyle = isOwned ? MINERAL_COLORS.lapis : '#426179';
+            ctx.strokeStyle = MINERAL_COLORS.goldBright;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(x, y - radius * 0.4);
+            ctx.lineTo(x + radius * 0.34, y);
+            ctx.lineTo(x, y + radius * 0.4);
+            ctx.lineTo(x - radius * 0.34, y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = MINERAL_COLORS.goldBright;
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(2.2, radius * 0.1), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Alliance TAG pill under owned territory
+          if (radius >= 20 && terr.ownerAllianceTag) {
+            const tagLabel = `[${terr.ownerAllianceTag}]`;
+            ctx.font = '700 9px "Manrope", sans-serif';
+            const textW = ctx.measureText(tagLabel).width;
+            const pillW = textW + 8;
+            const pillH = 13;
+            const pillY = y + radius * 0.42;
+            ctx.fillStyle = 'rgba(17, 22, 32, 0.88)';
+            ctx.strokeStyle = isBastion
+              ? MINERAL_COLORS.goldBright
+              : MINERAL_COLORS.gold;
+            ctx.lineWidth = 1;
+            ctx.fillRect(x - pillW / 2, pillY, pillW, pillH);
+            ctx.strokeRect(x - pillW / 2, pillY, pillW, pillH);
+            ctx.fillStyle = MINERAL_COLORS.goldBright;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(tagLabel, x, pillY + pillH / 2 + 0.5);
+          }
+
           ctx.restore();
         }
       }
@@ -659,6 +750,7 @@ export function HexMapCanvas({
     filters.islands,
     filters.pois,
     filters.polises,
+    filters.territories,
     grid,
     islands,
     oracleOverlay,
@@ -670,6 +762,7 @@ export function HexMapCanvas({
     selectedCoord,
     size.height,
     size.width,
+    territories,
     zoom,
   ]);
 

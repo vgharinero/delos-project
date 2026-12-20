@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { CheckCircle2, Flag, Save, ServerCog, Shield } from 'lucide-react';
+import { CheckCircle2, Flag, Save, Scale, ServerCog, Shield } from 'lucide-react';
 import { SPEED_PRESETS, type SpeedPresetId } from '@/lib/game/constants';
 import type { NightTruceMode } from '@/db/schema';
 import { Button, Surface, TextInput } from '@/components/ds';
@@ -24,6 +24,10 @@ export default function AdminConsolePage() {
   const [antiBashingMaxAttacksPerDay, setAntiBashingMaxAttacksPerDay] = useState(6);
   const [basePolisCap, setBasePolisCap] = useState(2);
   const [maxPolisCap, setMaxPolisCap] = useState(8);
+  const [marketMinRatio, setMarketMinRatio] = useState(0.5);
+  const [marketMaxRatio, setMarketMaxRatio] = useState(2.0);
+  const [npcDailyCapPerMarketLevel, setNpcDailyCapPerMarketLevel] = useState(500);
+  const [antiPushingMaxDailyGift, setAntiPushingMaxDailyGift] = useState(2000);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -62,6 +66,18 @@ export default function AdminConsolePage() {
           }
           if (typeof data.maxPolisCap === 'number') {
             setMaxPolisCap(data.maxPolisCap);
+          }
+          if (typeof data.marketMinRatio === 'number') {
+            setMarketMinRatio(data.marketMinRatio);
+          }
+          if (typeof data.marketMaxRatio === 'number') {
+            setMarketMaxRatio(data.marketMaxRatio);
+          }
+          if (typeof data.npcDailyCapPerMarketLevel === 'number') {
+            setNpcDailyCapPerMarketLevel(data.npcDailyCapPerMarketLevel);
+          }
+          if (typeof data.antiPushingMaxDailyGift === 'number') {
+            setAntiPushingMaxDailyGift(data.antiPushingMaxDailyGift);
           }
         }
       })
@@ -111,6 +127,16 @@ export default function AdminConsolePage() {
           ),
           basePolisCap: clampedBase,
           maxPolisCap: clampedMax,
+          marketMinRatio: Math.max(0.1, Math.min(1, Number(marketMinRatio) || 0.5)),
+          marketMaxRatio: Math.max(1, Math.min(10, Number(marketMaxRatio) || 2.0)),
+          npcDailyCapPerMarketLevel: Math.max(
+            50,
+            Math.min(100000, Math.floor(npcDailyCapPerMarketLevel))
+          ),
+          antiPushingMaxDailyGift: Math.max(
+            0,
+            Math.min(1000000, Math.floor(antiPushingMaxDailyGift))
+          ),
         }),
       });
       if (res.ok) {
@@ -356,6 +382,78 @@ export default function AdminConsolePage() {
             value={maxPolisCap}
             onChange={(e) =>
               setMaxPolisCap(Math.max(1, Math.min(50, Number(e.target.value) || 8)))
+            }
+            className="ds-num"
+          />
+        </div>
+      </Surface>
+
+      {/* Market & Anti-Pushing */}
+      <Surface tier="frame" elevation="surface" className="p-5 sm:p-6 space-y-4">
+        <div className="flex items-center gap-2">
+          <Scale className="w-4 h-4 text-[var(--ds-gold)]" />
+          <h2 className="ds-eyebrow text-[var(--ds-gold)]">
+            {t('marketTitle')}
+          </h2>
+        </div>
+        <p className="text-xs text-[var(--ds-ink-subtle)]">
+          {t('marketHint')}
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <TextInput
+            label={t('marketMinRatio')}
+            type="number"
+            min={0.1}
+            max={1}
+            step={0.1}
+            value={marketMinRatio}
+            onChange={(e) =>
+              setMarketMinRatio(
+                Math.max(0.1, Math.min(1, Number(e.target.value) || 0.5))
+              )
+            }
+            className="ds-num"
+          />
+          <TextInput
+            label={t('marketMaxRatio')}
+            type="number"
+            min={1}
+            max={10}
+            step={0.1}
+            value={marketMaxRatio}
+            onChange={(e) =>
+              setMarketMaxRatio(
+                Math.max(1, Math.min(10, Number(e.target.value) || 2.0))
+              )
+            }
+            className="ds-num"
+          />
+          <TextInput
+            label={t('npcDailyCapPerMarketLevel')}
+            type="number"
+            min={50}
+            max={100000}
+            step={50}
+            value={npcDailyCapPerMarketLevel}
+            onChange={(e) =>
+              setNpcDailyCapPerMarketLevel(
+                Math.max(50, Math.min(100000, Number(e.target.value) || 500))
+              )
+            }
+            className="ds-num"
+          />
+          <TextInput
+            label={t('antiPushingMaxDailyGift')}
+            type="number"
+            min={0}
+            max={1000000}
+            step={100}
+            value={antiPushingMaxDailyGift}
+            onChange={(e) =>
+              setAntiPushingMaxDailyGift(
+                Math.max(0, Math.min(1000000, Number(e.target.value) || 0))
+              )
             }
             className="ds-num"
           />
