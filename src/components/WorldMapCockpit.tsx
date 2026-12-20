@@ -8,6 +8,7 @@ import {
   Crosshair,
   Crown,
   Eye,
+  Flame,
   Footprints,
   Minus,
   Plus,
@@ -24,7 +25,7 @@ import {
   type HexTile,
 } from '@/lib/game/map-generator';
 import { getRealmByCode, REALM_IDS, REALM_REGISTRY } from '@/lib/game/registries';
-import { Badge, Button, Surface } from '@/components/ds';
+import { Badge, Button, Gauge, Surface } from '@/components/ds';
 import {
   DispatchExpeditionModal,
   type DispatchTargetInfo,
@@ -46,6 +47,8 @@ import type {
   OracleMovementView,
   OracleScanResponse,
   TerritoryDetailView,
+  TitansOverviewResponse,
+  WorldTitanView,
 } from './military-types';
 
 function parseCoordParam(
@@ -76,6 +79,7 @@ export function WorldMapCockpit() {
   const tMap = useTranslations('map');
   const tMil = useTranslations('military');
   const tRealms = useTranslations('realms');
+  const tTitans = useTranslations('titans');
 
   const { snapshot, nowMs, pushToast } = usePolis();
 
@@ -88,6 +92,8 @@ export function WorldMapCockpit() {
     initialCoord?.realm ?? snapshot.realm
   );
   const [mapData, setMapData] = useState<MapApiResponse | null>(null);
+  const [titanOverview, setTitanOverview] =
+    useState<TitansOverviewResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [zoom, setZoom] = useState(1.05);
   const [focusCoord, setFocusCoord] = useState<{ q: number; r: number } | null>(
@@ -121,6 +127,17 @@ export function WorldMapCockpit() {
     target: DispatchTargetInfo;
     mission: ExpeditionMissionType;
   } | null>(null);
+
+  const fetchTitans = useCallback(async () => {
+    try {
+      const res = await fetch('/api/titans', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as TitansOverviewResponse;
+      setTitanOverview(data);
+    } catch {
+      // Ignore transient network errors
+    }
+  }, []);
 
   const fetchMap = useCallback(async (targetRealm: RealmType) => {
     setLoading(true);
@@ -161,6 +178,22 @@ export function WorldMapCockpit() {
       setOracleLoading(false);
     }
   }, [tMap]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/titans', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as TitansOverviewResponse;
+        if (active) setTitanOverview(data);
+      })
+      .catch(() => {
+        // Ignore transient network errors
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -263,6 +296,31 @@ export function WorldMapCockpit() {
       ) ?? null
     );
   }, [mapData, effectiveSelectedTile]);
+
+  const activeWorldTitan = useMemo(() => {
+    const t = titanOverview?.currentTitan;
+    if (t && (t.status === 'ACTIVE' || t.status === 'ANNOUNCED')) return t;
+    return mapData?.titan ?? null;
+  }, [mapData?.titan, titanOverview?.currentTitan]);
+
+  const realmTitan = useMemo(() => {
+    if (mapData?.titan) return mapData.titan;
+    if (activeWorldTitan && activeWorldTitan.realm === realm) {
+      return activeWorldTitan;
+    }
+    return null;
+  }, [activeWorldTitan, mapData?.titan, realm]);
+
+  const selectedTitan = useMemo(() => {
+    if (!effectiveSelectedTile || !realmTitan) return null;
+    if (
+      realmTitan.q === effectiveSelectedTile.q &&
+      realmTitan.r === effectiveSelectedTile.r
+    ) {
+      return realmTitan;
+    }
+    return null;
+  }, [effectiveSelectedTile, realmTitan]);
 
   const selectedTerritory = useMemo(() => {
     if (!effectiveSelectedTile || !mapData?.territories) return null;
@@ -516,6 +574,48 @@ export function WorldMapCockpit() {
     });
   };
 
+  const handleOpenDispatchTitan = (titan: WorldTitanView) => {
+    const tile =
+      currentGrid?.find((t) => t.q === titan.q && t.r === titan.r) ?? null;
+    const isCrossRealm = titan.realm !== snapshot.realm;
+    const isSameIsland =
+      !isCrossRealm &&
+      originIslandId !== null &&
+      tile !== null &&
+      tile.islandId !== '00' &&
+      tile.islandId === originIslandId;
+
+    setDispatchState({
+      mission: 'ATTACK_TITAN',
+      target: {
+        kind: 'titan',
+        titanId: titan.id,
+        titanKey: titan.titanKey,
+        titanStatus: titan.status,
+        realm: titan.realm,
+        islandId: tile?.islandId ?? '00',
+        islandName: tile?.islandName ?? null,
+        q: titan.q,
+        r: titan.r,
+        terrain: tile?.terrain ?? 'MOUNTAIN',
+        isSameIslandAsOrigin: isSameIsland,
+        isCrossRealm,
+      },
+    });
+  };
+
+  const handleFocusTitan = (titan: WorldTitanView) => {
+    setRealm(titan.realm);
+    setFocusCoord({ q: titan.q, r: titan.r });
+    if (titan.realm === realm && currentGrid) {
+      const tile = currentGrid.find((t) => t.q === titan.q && t.r === titan.r);
+      if (tile) {
+        setSelectedTile(tile);
+        setDrawerOpen(true);
+      }
+    }
+  };
+
   const handleUpdateTerritoryDoctrine = async (
     territoryId: string,
     doctrine: DoctrineId
@@ -626,6 +726,7 @@ export function WorldMapCockpit() {
               disabled={loading}
               onClick={() => {
                 void fetchMap(realm);
+                void fetchTitans();
                 if (oracleActive) void runOracleScan(snapshot.id);
               }}
               aria-label={tMap('refresh')}
@@ -741,6 +842,86 @@ export function WorldMapCockpit() {
           </div>
         </div>
       </Surface>
+
+      {/* World Titan Event Banner */}
+      {activeWorldTitan && (activeWorldTitan.status === 'ACTIVE' || activeWorldTitan.status === 'ANNOUNCED') && (
+        <Surface
+          tier="gilded"
+          elevation="surface"
+          className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 shrink-0"
+        >
+          <div className="flex items-start gap-2.5 min-w-0 flex-1">
+            <div className="w-8 h-8 rounded-[2px] border border-[var(--ds-terracotta)]/60 bg-[var(--ds-recessed)] flex items-center justify-center shrink-0 mt-0.5">
+              <Flame className="w-4 h-4 text-[var(--ds-terracotta-soft)]" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="ds-eyebrow text-[var(--ds-terracotta-soft)]">
+                  {tTitans('bannerEyebrow')}
+                </span>
+                <span className="ds-title text-base text-[var(--ds-ink)] truncate leading-none">
+                  {tTitans.has(`${activeWorldTitan.titanKey}.name`)
+                    ? tTitans(`${activeWorldTitan.titanKey}.name`)
+                    : activeWorldTitan.titanKey}
+                </span>
+                <Badge
+                  tone={activeWorldTitan.status === 'ACTIVE' ? 'terracotta' : 'ochre'}
+                  dot
+                >
+                  {tTitans(`status.${activeWorldTitan.status}`)}
+                </Badge>
+                <span className="ds-num text-[11px] text-[var(--ds-ink-subtle)]">
+                  {tRealms(activeWorldTitan.realm)} ({activeWorldTitan.q}, {activeWorldTitan.r})
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="w-40 sm:w-56">
+                  <Gauge
+                    percent={(activeWorldTitan.currentHp / Math.max(1, activeWorldTitan.maxHp)) * 100}
+                    tone={activeWorldTitan.status === 'ACTIVE' ? 'terracotta' : 'ochre'}
+                    size="sm"
+                  />
+                </div>
+                <span className="ds-num text-[11px] font-semibold text-[var(--ds-ink-muted)]">
+                  {activeWorldTitan.currentHp.toLocaleString()} / {activeWorldTitan.maxHp.toLocaleString()}
+                </span>
+                <span className="ds-num text-[11px] text-[var(--ds-gold-bright)]">
+                  {activeWorldTitan.status === 'ANNOUNCED'
+                    ? tTitans('startsIn', {
+                        time: fmtDuration(
+                          Math.max(0, Math.round((new Date(activeWorldTitan.startsAt).getTime() - nowMs) / 1000))
+                        ),
+                      })
+                    : tTitans('endsIn', {
+                        time: fmtDuration(
+                          Math.max(0, Math.round((new Date(activeWorldTitan.endsAt).getTime() - nowMs) / 1000))
+                        ),
+                      })}
+                </span>
+                {titanOverview && titanOverview.playerLeaderboard.length > 0 && (
+                  <span className="ds-num text-[11px] text-[var(--ds-ink-subtle)] hidden md:inline">
+                    #1 {titanOverview.playerLeaderboard[0].username} (
+                    {tTitans('damageLabel', {
+                      damage: titanOverview.playerLeaderboard[0].damage.toLocaleString(),
+                    })}
+                    )
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => handleFocusTitan(activeWorldTitan)}
+            className="min-h-[44px] sm:min-h-[36px] shrink-0"
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+            <span>{tTitans('focusCta')}</span>
+          </Button>
+        </Surface>
+      )}
 
       {/* Realm Hegemon Banner */}
       {mapData?.hegemon && (
@@ -922,6 +1103,7 @@ export function WorldMapCockpit() {
             polises={mapData.polises}
             pois={mapData.pois}
             territories={mapData.territories ?? []}
+            titan={realmTitan}
             islands={mapData.islands}
             expeditions={mapData.expeditions}
             oracleOverlay={oracleOverlay}
@@ -984,6 +1166,12 @@ export function WorldMapCockpit() {
             <span className="w-2.5 h-2.5 bg-[var(--ds-gold)] border border-[var(--ds-ink)]" />
             <span>{tMap('legend.bastion')}</span>
           </span>
+          {realmTitan && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rotate-45 bg-[var(--ds-terracotta)] border border-[var(--ds-gold-bright)]" />
+              <span>{tMap('legend.titan')}</span>
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rotate-45 bg-[var(--ds-gold-bright)]" />
             <span>{tMap('expeditionsLegend.land')}</span>
@@ -1023,6 +1211,8 @@ export function WorldMapCockpit() {
         territory={selectedTerritory}
         territoryDetail={activeTerritoryDetail}
         territoryLoading={territoryLoading}
+        titan={selectedTitan}
+        titanOverview={titanOverview}
         nearbyExpeditions={nearbyExpeditions}
         oracleMovements={selectedOracleMovements}
         colonizationSummary={mapData?.colonization ?? null}
@@ -1032,6 +1222,7 @@ export function WorldMapCockpit() {
         onDispatch={handleOpenDispatch}
         onDispatchPolis={handleOpenDispatchPolis}
         onDispatchTerritory={handleOpenDispatchTerritory}
+        onDispatchTitan={handleOpenDispatchTitan}
         onUpdateTerritoryDoctrine={handleUpdateTerritoryDoctrine}
         onDispatchColonize={handleOpenDispatchColonize}
         onDispatchIntercept={handleOpenDispatchIntercept}
@@ -1045,6 +1236,7 @@ export function WorldMapCockpit() {
         onClose={() => setDispatchState(null)}
         onDispatched={() => {
           void fetchMap(realm);
+          void fetchTitans();
           if (oracleActive) void runOracleScan(snapshot.id);
         }}
       />

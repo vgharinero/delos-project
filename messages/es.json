@@ -405,7 +405,8 @@
       "otherPolis": "Polis Rival",
       "poi": "Encuentro PvE",
       "shrine": "Santuario Sagrado",
-      "bastion": "Bastión de Reino"
+      "bastion": "Bastión de Reino",
+      "titan": "Titán Mundial"
     },
     "inspector": {
       "emptyPrompt": "Pulsa cualquier hexágono del mapa para inspeccionar su terreno, coordenadas, distancia y habitantes.",
@@ -484,7 +485,8 @@
       "captureTerritory": "Capturar Territorio",
       "garrison": "Guarnecer",
       "attackSac": "Ataque SAC",
-      "defendSac": "Defensa SAC"
+      "defendSac": "Defensa SAC",
+      "attackTitan": "Atacar Titán"
     },
     "respawningLabel": "Regenerando",
     "respawningIn": "Se regenera en {time}",
@@ -620,7 +622,25 @@
     "marketMinRatio": "Ratio P2P Mínimo",
     "marketMaxRatio": "Ratio P2P Máximo",
     "npcDailyCapPerMarketLevel": "Tope Diario NPC / Nivel Mercado",
-    "antiPushingMaxDailyGift": "Límite Diario Anti-Pushing"
+    "antiPushingMaxDailyGift": "Límite Diario Anti-Pushing",
+    "universeModeTitle": "Modo de Ciclo del Universo",
+    "universeModeHint": "Elige entre universo Continuo persistente o Temporada con cierre.",
+    "universeModes": {
+      "CONTINUOUS": "Universo Continuo (Persistente)",
+      "SEASON": "Modo Temporada (Ronda con Victoria)"
+    },
+    "titanSectionTitle": "Generador de Titán Mundial",
+    "titanSectionHint": "Programa un evento de Titán Mundial zero-cron en cualquier reino. Su ciclo y reparto se evalúan por UTC.",
+    "titanKey": "Arquetipo de Titán",
+    "titanRealm": "Reino",
+    "titanMaxHp": "Vida Máxima",
+    "titanStartsAt": "Inicio (UTC)",
+    "titanEndsAt": "Fin (UTC)",
+    "spawnTitanCta": "Invocar Titán Mundial",
+    "spawningTitan": "Invocando…",
+    "titanSpawnSuccess": "Titán Mundial programado en {realm} ({q}, {r}).",
+    "titanSpawnError": "No se pudo invocar al Titán Mundial.",
+    "invalidTitanWindow": "La fecha de fin debe ser posterior a la de inicio."
   },
   "shell": {
     "joyAmphitheater": "Anfiteatro Niv. {level}",
@@ -659,7 +679,33 @@
     "doctrineUpdated": "Doctrina defensiva actualizada: {doctrine}",
     "unitQueueCompleted": "Reclutamiento completado: {name}",
     "expeditionCompleted": "Expedición regresó a {polis}",
-    "dispatchAction": "Expedición"
+    "dispatchAction": "Expedición",
+    "openLeaderboardAria": "Abrir clasificación y perfil",
+    "openWardrobeAria": "Abrir guardarropa de Ambrosía",
+    "ambrosiaLabel": "Ambrosía",
+    "ambrosiaTooltip": "Néctar sagrado de cuenta: solo cosméticos de prestigio y QoL no competitivo. Pulsa para abrir el guardarropa.",
+    "playerCard": {
+      "buildings": "Obras",
+      "research": "Saber",
+      "army": "Ejército",
+      "fleet": "Flota",
+      "defense": "Defensa",
+      "leader": "Líder del universo",
+      "leaderOf": "Líder · {count}",
+      "tiedWith": "Empatado con #{rank}",
+      "gapToNext": "−{points} a #{rank}",
+      "patronDeity": "Deidad patrona",
+      "pointsBreakdown": "Desglose de puntos",
+      "total": "Total",
+      "pts": "pts",
+      "stored": "Almacenado",
+      "capacity": "Capacidad",
+      "unlimited": "Sin límite",
+      "source": "Origen",
+      "sourceValue": "POIs, Santuarios y Titanes",
+      "openWardrobeHint": "Pulsa para abrir Guardarropa",
+      "openRankingHint": "Pulsa para ver Ranking"
+    }
   },
   "toasts": {
     "queued": "{building} (Niv. {level}) en cola",
@@ -1206,7 +1252,8 @@
       "dispatching": "Despachando...",
       "max": "Máx",
       "clear": "Limpiar",
-      "refresh": "Actualizar"
+      "refresh": "Actualizar",
+      "publishToForum": "Publicar en Foro"
     },
     "prereqs": {
       "era": "Era {era}",
@@ -1468,7 +1515,8 @@
         "ATTACK_SAC": "Ataque SAC",
         "DEFEND_SAC": "Defensa SAC",
         "TRANSPORT": "Convoy de Transporte",
-        "TRADE": "Convoy Comercial"
+        "TRADE": "Convoy Comercial",
+        "ATTACK_TITAN": "Asedio a Titán"
       }
     },
     "simulator": {
@@ -1530,7 +1578,8 @@
         "CAPTURE_TERRITORY": "Capturar Territorio",
         "ATTACK_SAC": "Ataque Conjunto (SAC)",
         "DEFEND_SAC": "Defensa Conjunta (SAC)",
-        "TRANSPORT": "Transporte Mercante"
+        "TRANSPORT": "Transporte Mercante",
+        "ATTACK_TITAN": "Asedio a Titán"
       },
       "routeIntercept": "Curso de Intercepción",
       "interceptTargetTitle": "Interceptar: {owner}",
@@ -1554,7 +1603,8 @@
       "cargoUsed": "Carga: {used} / {total}",
       "sacLinkedLabel": "Operación SAC Vinculada",
       "sacWindowLabel": "Ventana: {time}",
-      "sacGroupPlaceholder": "ID opcional del grupo SAC (o únete desde Alianza)"
+      "sacGroupPlaceholder": "ID opcional del grupo SAC (o únete desde Alianza)",
+      "titanTargetHint": "Asalto de asedio contra un Titán Mundial. Las unidades de asedio y míticas destacan frente a colosos."
     },
     "reportModal": {
       "eyebrow": "Crónica Determinista de Batalla",
@@ -1656,7 +1706,9 @@
       "SAC_WINDOW_MISSED": "La llegada cae fuera de la ventana de coordinación SAC.",
       "ALLIANCE_REQUIRED": "Debes pertenecer a una alianza para esta acción.",
       "INVALID_TERRITORY": "Territorio objetivo no válido.",
-      "TERRITORY_NOT_FOUND": "No se encontró el territorio objetivo."
+      "TERRITORY_NOT_FOUND": "No se encontró el territorio objetivo.",
+      "TITAN_NOT_FOUND": "Titán Mundial no encontrado.",
+      "TITAN_NOT_ACTIVE": "Este Titán Mundial no está activo para asedio en este momento."
     },
     "espionageModal": {
       "eyebrow": "Oráculo y Exploradores",
@@ -1945,5 +1997,382 @@
       "SAME_POLIS": "El origen y destino no pueden ser la misma polis.",
       "GENERIC": "Error en la operación de mercado."
     }
+  },
+  "forum": {
+    "eyebrow": "Ágora y Crónicas",
+    "title": "Foro y Crónicas",
+    "subtitle": "Anuncios del universo, tratados diplomáticos, gestas de batalla, rutas comerciales y consejo de alianza.",
+    "categoriesAria": "Categorías del foro",
+    "categories": {
+      "ANNOUNCEMENTS": "Anuncios",
+      "DIPLOMACY": "Diplomacia y Guerras",
+      "HALL_OF_BATTLES": "Salón de Batallas",
+      "MARKET": "Mercado y Rutas",
+      "TAVERN": "Taberna",
+      "ALLIANCE_PRIVATE": "Tablón de Alianza",
+      "REPORTS_ARCHIVE": "Archivo de Reportes"
+    },
+    "categoryHints": {
+      "ANNOUNCEMENTS": "Avisos oficiales del universo publicados por administradores Archon.",
+      "DIPLOMACY": "Tratados, pactos, declaraciones de guerra y negociaciones regionales.",
+      "HALL_OF_BATTLES": "Comparte crónicas de combate y asedios legendarios con tarjetas interactivas.",
+      "MARKET": "Contratos comerciales, intercambios a escala y rutas de caravanas.",
+      "TAVERN": "Conversación abierta de la comunidad del Egeo.",
+      "ALLIANCE_PRIVATE": "Cámara privada visible únicamente para los miembros de tu alianza.",
+      "REPORTS_ARCHIVE": "Tu archivo personal de partes de combate y espionaje listos para compartir."
+    },
+    "actions": {
+      "newThread": "Nuevo Hilo",
+      "cancelComposer": "Cancelar",
+      "publishThread": "Publicar Hilo",
+      "publishing": "Publicando…",
+      "backToList": "Volver a Hilos",
+      "replyCta": "Publicar Respuesta",
+      "replying": "Publicando…",
+      "edit": "Editar",
+      "saveEdit": "Guardar Cambios",
+      "cancelEdit": "Cancelar",
+      "pin": "Fijar",
+      "unpin": "Desfijar",
+      "lock": "Cerrar",
+      "unlock": "Reabrir",
+      "hide": "Ocultar",
+      "unhide": "Mostrar",
+      "preview": "Vista Previa",
+      "write": "Escribir",
+      "embedReport": "Insertar Reporte",
+      "embedCoord": "Insertar Coord",
+      "postToHall": "Publicar en Salón de Batallas",
+      "openReport": "Abrir Reporte",
+      "prevPage": "Anterior",
+      "nextPage": "Siguiente",
+      "refresh": "Actualizar"
+    },
+    "badges": {
+      "pinned": "Fijado",
+      "locked": "Cerrado",
+      "hidden": "Oculto",
+      "edited": "Editado",
+      "adminOnly": "Solo Admin",
+      "victory": "Victoria",
+      "defeat": "Derrota",
+      "draw": "Empate",
+      "espionageSuccess": "Éxito",
+      "espionageFailed": "Interceptado"
+    },
+    "threadList": {
+      "emptyTitle": "Aún no hay crónicas inscritas",
+      "emptyBody": "Abre el primer hilo en esta cámara para convocar a los comandantes del reino.",
+      "repliesCount": "{count} respuestas",
+      "singleReply": "1 respuesta",
+      "noReplies": "Sin respuestas",
+      "byAuthor": "por {author}",
+      "pageLabel": "Página {page}",
+      "loading": "Cargando crónicas…"
+    },
+    "composer": {
+      "title": "Inscribir Nuevo Hilo",
+      "categoryLabel": "Categoría",
+      "threadTitleLabel": "Título del Hilo",
+      "threadTitlePlaceholder": "p. ej. Batalla por el Santuario del Norte",
+      "bodyLabel": "Cuerpo de la Crónica (Markdown)",
+      "bodyPlaceholder": "Redacta tu mensaje en Markdown. Usa [[report:ID]] o [[coord:1:04:(12,8)]] para tarjetas interactivas.",
+      "helperHint": "Admite títulos, negrita, cursiva, listas, citas, enlaces seguros, [[report:ID]], [[espionage:ID]] y [[coord:Reino:Isla:(q,r)]].",
+      "embedPickerTitle": "Insertar Token",
+      "noReportsToEmbed": "Aún no tienes reportes de combate disponibles.",
+      "coordInsertedLabel": "Coord. de Polis Activa",
+      "prefilledBanner": "Pre-rellenado con el token del reporte. Añade un título y comentario antes de publicar.",
+      "announcementsAdminOnly": "Solo los administradores pueden abrir hilos en Anuncios.",
+      "allianceRequired": "Únete a una alianza para participar en el tablón privado."
+    },
+    "detail": {
+      "loading": "Abriendo hilo…",
+      "notFound": "Hilo no encontrado o sin acceso disponible.",
+      "lockedBanner": "Este hilo está cerrado por moderación. Las nuevas respuestas están deshabilitadas.",
+      "announcementsLockedBanner": "Solo los administradores pueden responder en Anuncios.",
+      "replyTitle": "Escribir Respuesta",
+      "replyPlaceholder": "Comparte tu consejo o inserta [[report:ID]] / [[coord:1:01:(5,5)]]…",
+      "moderationTitle": "Moderación",
+      "postHiddenNotice": "Esta publicación está oculta para jugadores (visible solo para administradores).",
+      "originalPost": "Crónica Inicial",
+      "replyNumber": "Respuesta #{num}"
+    },
+    "archive": {
+      "combatTitle": "Reportes de Combate",
+      "espionageTitle": "Informes de Espionaje",
+      "emptyCombat": "Aún no hay reportes de combate registrados.",
+      "emptyEspionage": "Aún no hay informes de espionaje registrados.",
+      "loading": "Cargando archivo de reportes…",
+      "tierLabel": "Intel Nivel {tier}",
+      "gloryGain": "+{glory} Gloria"
+    },
+    "toasts": {
+      "threadCreated": "Crónica publicada.",
+      "replyPosted": "Respuesta publicada.",
+      "postUpdated": "Publicación actualizada.",
+      "threadUpdated": "Estado de moderación actualizado.",
+      "postVisibilityUpdated": "Visibilidad de publicación actualizada."
+    },
+    "errors": {
+      "INVALID_TITLE": "El título debe tener entre 3 y 120 caracteres.",
+      "EMPTY_BODY": "El cuerpo del mensaje no puede estar vacío.",
+      "ANNOUNCEMENTS_ADMIN_ONLY": "Solo los administradores pueden publicar en Anuncios.",
+      "ALLIANCE_MEMBERSHIP_REQUIRED": "Debes pertenecer a una alianza para acceder a este tablón.",
+      "ALLIANCE_MISMATCH": "No puedes publicar en el tablón privado de otra alianza.",
+      "THREAD_LOCKED": "Este hilo está cerrado.",
+      "THREAD_NOT_FOUND": "Hilo no encontrado.",
+      "POST_NOT_FOUND": "Publicación no encontrada.",
+      "FORBIDDEN": "No tienes permiso para realizar esta acción.",
+      "GENERIC": "No se pudo completar la acción en el foro."
+    }
+  },
+  "leaderboard": {
+    "eyebrow": "Salón de Prestigio",
+    "title": "Clasificación del Universo",
+    "subtitle": "Tabla pública de economía, poder militar, gloria y alianzas.",
+    "tabsAria": "Categorías de clasificación",
+    "tabs": {
+      "overall": "General",
+      "economy": "Economía",
+      "military": "Militar",
+      "glory": "Gloria",
+      "alliances": "Alianzas"
+    },
+    "columns": {
+      "rank": "Puesto",
+      "commander": "Comandante",
+      "alliance": "Alianza",
+      "god": "Deidad",
+      "polises": "Polis",
+      "territories": "Territorios",
+      "members": "Miembros",
+      "glory": "Gloria",
+      "score": "Puntos"
+    },
+    "loading": "Cargando clasificación…",
+    "empty": "Aún no hay registros en la clasificación.",
+    "profileError": "No se pudo cargar el perfil público.",
+    "clickHint": "Pulsa en cualquier comandante para consultar su Panteón y dominios públicos.",
+    "profile": {
+      "backCta": "Volver al Ranking",
+      "eyebrow": "Perfil Público",
+      "rankLabel": "Puesto #{rank} de {total}",
+      "noAlliance": "Independiente",
+      "pantheonTitle": "Panteón",
+      "majorGod": "Dios Mayor",
+      "minorGods": "Dioses Menores",
+      "noMinorGods": "Aún no ha elegido Dioses Menores.",
+      "eraLabel": "Era {era}",
+      "pointsTitle": "Desglose de Puntos",
+      "overallPoints": "General",
+      "economyPoints": "Economía",
+      "militaryPoints": "Militar",
+      "gloryLabel": "Gloria",
+      "equippedFrame": "Marco de Retrato",
+      "equippedTitle": "Título Honorífico",
+      "polisesTitle": "Polis Públicas ({count})",
+      "capitalBadge": "Capital",
+      "colonyBadge": "Colonia",
+      "territoriesTitle": "Territorios ({count})",
+      "noTerritories": "No controla santuarios ni bastiones actualmente.",
+      "privacyNote": "Registro público: recursos, ejércitos, defensas y doctrinas tácticas permanecen ocultos.",
+      "viewOnMap": "Ubicar"
+    }
+  },
+  "cosmetics": {
+    "eyebrow": "Prestigio y Estética",
+    "title": "Guardarropa de Ambrosía",
+    "pledgeTitle": "Garantía Cero Pay-to-Win",
+    "pledgeBody": "Solo prestigio, cosméticos y QoL no competitivo — jamás recursos, aceleradores, ranuras ni estadísticas de combate.",
+    "balanceLabel": "Saldo de Ambrosía",
+    "tabsAria": "Secciones del guardarropa",
+    "tabs": {
+      "wardrobe": "Guardarropa",
+      "qol": "QoL de Polis"
+    },
+    "categoriesAria": "Categorías cosméticas",
+    "categories": {
+      "polis_skin": "Skins de Polis",
+      "portrait_frame": "Marcos de Retrato",
+      "title": "Títulos Honoríficos",
+      "alliance_banner": "Estandartes de Alianza",
+      "ui_theme": "Temas Visuales"
+    },
+    "badges": {
+      "owned": "Obtenido",
+      "equipped": "Equipado",
+      "earnableOnly": "Solo In-Game",
+      "default": "Base"
+    },
+    "unlockSources": {
+      "default": "Incluido por defecto",
+      "shop": "Disponible con Ambrosía",
+      "titan": "Se obtiene derrotando Titanes Mundiales",
+      "poi": "Se obtiene en Ruinas Antiguas y POIs"
+    },
+    "actions": {
+      "purchase": "Adquirir ({price})",
+      "purchasing": "Adquiriendo…",
+      "equip": "Equipar",
+      "unequip": "Desequipar",
+      "applying": "Aplicando…",
+      "selectPolisLabel": "Polis Destino"
+    },
+    "loading": "Cargando guardarropa…",
+    "bannerNote": "Equipar un estandarte de alianza requiere rango de Fundador o Líder.",
+    "qol": {
+      "polisSelectLabel": "Seleccionar Polis Propia",
+      "renameTitle": "Renombrar Polis",
+      "renameHint": "Personaliza el nombre de tu polis en el mapa y las crónicas (2–32 caracteres).",
+      "renameLabel": "Nuevo Nombre de Polis",
+      "renameCta": "Guardar Nombre",
+      "renameSuccess": "Polis renombrada a «{name}».",
+      "notesTitle": "Notas Tácticas Privadas",
+      "notesHint": "Cuaderno privado visible únicamente para ti — nunca se muestra en perfiles públicos.",
+      "notesLabel": "Notas Tácticas",
+      "notesPlaceholder": "Registra horarios de espionaje, pactos comerciales o recordatorios defensivos…",
+      "notesCta": "Guardar Notas",
+      "notesSuccess": "Notas tácticas guardadas.",
+      "saving": "Guardando…",
+      "charCount": "{count} / 2000"
+    },
+    "toasts": {
+      "purchased": "Has adquirido {name}.",
+      "equipped": "Has equipado {name}.",
+      "unequipped": "Cosmético desequipado."
+    },
+    "errors": {
+      "INVALID_COSMETIC": "Cosmético desconocido.",
+      "EARNABLE_ONLY": "Este artículo de prestigio solo puede obtenerse jugando.",
+      "ALREADY_OWNED": "Ya posees este cosmético.",
+      "INSUFFICIENT_AMBROSIA": "Ambrosía insuficiente.",
+      "COSMETIC_NOT_OWNED": "Debes adquirir este cosmético antes de equiparlo.",
+      "POLIS_REQUIRED": "Selecciona primero una polis.",
+      "POLIS_NOT_FOUND": "Polis no encontrada.",
+      "FORBIDDEN": "Solo fundadores o líderes pueden cambiar el estandarte de la alianza.",
+      "INVALID_POLIS_NAME": "El nombre de la polis debe tener entre 2 y 32 caracteres.",
+      "NOTES_TOO_LONG": "Las notas deben tener como máximo 2000 caracteres.",
+      "GENERIC": "No se pudo actualizar el cosmético."
+    },
+    "skin_marble_acropolis": {
+      "name": "Acrópolis de Mármol",
+      "desc": "Terrazas de mármol pentélico y columnatas que coronan tu emblema en el mapa."
+    },
+    "skin_gilded_citadel": {
+      "name": "Ciudadela Dorada",
+      "desc": "Murallas de oro antiguo que distinguen una fortaleza ilustre."
+    },
+    "skin_obsidian_sanctum": {
+      "name": "Santuario de Obsidiana",
+      "desc": "Sillería volcánica oscura para ciudadelas sobrias del Egeo."
+    },
+    "skin_aegean_harbor": {
+      "name": "Puerto del Egeo",
+      "desc": "Rompeolas en tono lapislázuli que honran la tradición marítima."
+    },
+    "frame_bronze_laurel": {
+      "name": "Laurel de Bronce",
+      "desc": "Modesta corona de bronce forjado alrededor de tu retrato."
+    },
+    "frame_olympian_gold": {
+      "name": "Oro Olímpico",
+      "desc": "Borde de laurel dorado reservado a mecenas de los altos santuarios."
+    },
+    "frame_oracle_ivory": {
+      "name": "Marfil del Oráculo",
+      "desc": "Bisel de marfil tallado inspirado en las salas de Delfos."
+    },
+    "frame_titan_ember": {
+      "name": "Ascua de Titán",
+      "desc": "Cresta de terracota y ceniza obtenida exclusivamente venciendo Titanes Mundiales."
+    },
+    "title_patron_of_delos": {
+      "name": "Mecenas de Delos",
+      "desc": "Título honorífico visible junto a tu nombre en el ranking y el foro."
+    },
+    "title_archon_of_marble": {
+      "name": "Arconte de Mármol",
+      "desc": "Distinción cívica que honra el legado arquitectónico."
+    },
+    "title_relic_chronicler": {
+      "name": "Cronista de Reliquias",
+      "desc": "Título obtenido in-game explorando ruinas antiguas y enclaves sagrados."
+    },
+    "title_slayer_of_kronos": {
+      "name": "Azote de Cronos",
+      "desc": "Honor legendario otorgado al mayor contribuyente contra Cronos."
+    },
+    "title_slayer_of_typhon": {
+      "name": "Azote de Tifón",
+      "desc": "Honor legendario otorgado al mayor contribuyente contra Tifón."
+    },
+    "title_slayer_of_atlas": {
+      "name": "Azote de Atlas",
+      "desc": "Honor legendario otorgado al mayor contribuyente contra Atlas."
+    },
+    "banner_olive_crest": {
+      "name": "Estandarte del Olivo",
+      "desc": "Enseña verde olivo desaturada que simboliza templaza y firmeza."
+    },
+    "banner_crimson_hoplite": {
+      "name": "Estandarte Hoplita Carmesí",
+      "desc": "Estandarte terracota inspirado en los escudos de la falange clásica."
+    },
+    "banner_star_of_delos": {
+      "name": "Estrella de Delos",
+      "desc": "Emblema solar en oro antiguo para alianzas de prestigio."
+    },
+    "theme_aegean_obsidian": {
+      "name": "Obsidiana del Egeo",
+      "desc": "Paleta oscura sobria por defecto con remates en oro antiguo."
+    },
+    "theme_delphic_alabaster": {
+      "name": "Alabastro Délfico",
+      "desc": "Matiz cálido de piedra y pergamino inspirado en los templos clásicos."
+    },
+    "theme_tartarus_slate": {
+      "name": "Pizarra del Tártaro",
+      "desc": "Paleta mineral profunda en hierro y ciruela inspirada en relieves ctónicos."
+    }
+  },
+  "titans": {
+    "kronos": {
+      "name": "Cronos, Señor del Tiempo",
+      "desc": "Coloso ancestral que emerge desde las simas del Tártaro."
+    },
+    "typhon": {
+      "name": "Tifón, Nacido de la Tormenta",
+      "desc": "Gigante envuelto en tempestades sobre los vientos del Cielo."
+    },
+    "atlas": {
+      "name": "Atlas, Portador del Mundo",
+      "desc": "Titán monumental despertado junto a las cumbres del Olimpo."
+    },
+    "bannerEyebrow": "Evento de Titán Mundial",
+    "status": {
+      "ANNOUNCED": "Anunciado",
+      "ACTIVE": "Asedio Activo",
+      "DEFEATED": "Derrotado",
+      "EXPIRED": "Expirado"
+    },
+    "hpLabel": "Vitalidad del Coloso",
+    "startsIn": "Emerge en {time}",
+    "endsIn": "Finaliza en {time}",
+    "focusCta": "Enfocar Titán",
+    "attackCta": "Lanzar Asedio al Titán",
+    "leadersTitle": "Contribución del Asedio",
+    "playerLeaders": "Comandantes",
+    "allianceLeaders": "Alianzas",
+    "rewardsTitle": "Botín de Recompensas",
+    "relicsReward": "{count} Reliquias",
+    "ambrosiaReward": "{count} Ambrosía",
+    "gloryReward": "{count} Gloria",
+    "titleReward": "Título al Mayor Daño",
+    "myContribution": "Tu daño: {damage} ({attacks} golpes)",
+    "noContributions": "Aún no se han registrado asaltos contra el Titán.",
+    "notActiveHint": "El Titán aún no es vulnerable a las expediciones.",
+    "eraScaleHint": "Era IV recomendada (Eras I–III infligen daño escalado).",
+    "claimedReward": "Reclamado: {relics} Reliquias · {ambrosia} Ambrosía",
+    "damageLabel": "{damage} daño"
   }
 }

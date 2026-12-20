@@ -9,6 +9,7 @@ import {
   Crown,
   Eye,
   Flag,
+  Flame,
   Footprints,
   Lock,
   MapPin,
@@ -29,7 +30,7 @@ import {
   type HexTile,
 } from '@/lib/game/map-generator';
 import { DOCTRINE_IDS } from '@/lib/game/registries';
-import { Badge, Button, ResourceIcon, Surface } from '@/components/ds';
+import { Badge, Button, Gauge, ResourceIcon, Surface } from '@/components/ds';
 import type {
   ColonizationSummaryView,
   ColonizationTier,
@@ -42,6 +43,8 @@ import type {
   OracleMovementView,
   TerritoryBonusView,
   TerritoryDetailView,
+  TitansOverviewResponse,
+  WorldTitanView,
 } from './military-types';
 
 function fmtDuration(sec: number): string {
@@ -65,6 +68,8 @@ export function HexInspectorDrawer({
   territory = null,
   territoryDetail = null,
   territoryLoading = false,
+  titan = null,
+  titanOverview = null,
   nearbyExpeditions,
   oracleMovements = [],
   colonizationSummary = null,
@@ -74,6 +79,7 @@ export function HexInspectorDrawer({
   onDispatch,
   onDispatchPolis,
   onDispatchTerritory,
+  onDispatchTitan,
   onUpdateTerritoryDoctrine,
   onDispatchColonize,
   onDispatchIntercept,
@@ -89,6 +95,8 @@ export function HexInspectorDrawer({
   territory?: MapTerritoryView | null;
   territoryDetail?: TerritoryDetailView | null;
   territoryLoading?: boolean;
+  titan?: WorldTitanView | null;
+  titanOverview?: TitansOverviewResponse | null;
   nearbyExpeditions: MapExpeditionView[];
   oracleMovements?: OracleMovementView[];
   colonizationSummary?: ColonizationSummaryView | null;
@@ -101,6 +109,7 @@ export function HexInspectorDrawer({
     mission: ExpeditionMissionType,
     territory: MapTerritoryView
   ) => void;
+  onDispatchTitan?: (titan: WorldTitanView) => void;
   onUpdateTerritoryDoctrine?: (
     territoryId: string,
     doctrine: DoctrineId
@@ -111,6 +120,8 @@ export function HexInspectorDrawer({
   const tMap = useTranslations('map');
   const tMil = useTranslations('military');
   const tGods = useTranslations('gods');
+  const tTitans = useTranslations('titans');
+  const tCos = useTranslations('cosmetics');
   const tCommon = useTranslations('common');
   const [savingDoctrine, setSavingDoctrine] = React.useState(false);
 
@@ -162,7 +173,7 @@ export function HexInspectorDrawer({
   const isOtherOwnPolis = Boolean(polis && polis.isOwn && polis.id !== originPolis.id);
   const isEnemyPolis = Boolean(polis && !polis.isOwn);
 
-  const isEmptyBuildable = !polis && !poi && !territory && tile.buildable;
+  const isEmptyBuildable = !polis && !poi && !territory && !titan && tile.buildable;
   const activeBonus: TerritoryBonusView = territoryDetail?.bonus ?? territory?.bonus ?? {};
   const bonusRows: Array<{ label: string; value: string }> = [];
   if (activeBonus.faithProductionMul && activeBonus.faithProductionMul > 1) {
@@ -234,7 +245,11 @@ export function HexInspectorDrawer({
               {tMap('drawer.eyebrow')}
             </div>
             <h2 className="ds-title text-2xl text-[var(--ds-ink)] leading-tight truncate">
-              {polis
+              {titan
+                ? tTitans.has(`${titan.titanKey}.name`)
+                  ? tTitans(`${titan.titanKey}.name`)
+                  : titan.titanKey
+                : polis
                 ? polis.name
                 : territory
                 ? tMap.has(`poiNames.${territory.nameKey}`)
@@ -305,6 +320,201 @@ export function HexInspectorDrawer({
               )}
             </div>
           </Surface>
+
+          {/* World Titan Details */}
+          {titan && (
+            <Surface tier="gilded" elevation="surface" className="p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge
+                  tone={
+                    titan.status === 'ACTIVE'
+                      ? 'terracotta'
+                      : titan.status === 'ANNOUNCED'
+                      ? 'ochre'
+                      : 'pewter'
+                  }
+                  dot
+                >
+                  {tTitans(`status.${titan.status}`)}
+                </Badge>
+                <span className="ds-num text-[11px] font-semibold text-[var(--ds-gold-bright)]">
+                  {titan.status === 'ANNOUNCED'
+                    ? tTitans('startsIn', {
+                        time: fmtDuration(
+                          Math.max(0, Math.round((new Date(titan.startsAt).getTime() - nowMs) / 1000))
+                        ),
+                      })
+                    : titan.status === 'ACTIVE'
+                    ? tTitans('endsIn', {
+                        time: fmtDuration(
+                          Math.max(0, Math.round((new Date(titan.endsAt).getTime() - nowMs) / 1000))
+                        ),
+                      })
+                    : ''}
+                </span>
+              </div>
+
+              <p className="text-xs text-[var(--ds-ink-muted)] leading-snug">
+                {tTitans.has(`${titan.titanKey}.desc`)
+                  ? tTitans(`${titan.titanKey}.desc`)
+                  : ''}
+              </p>
+
+              {/* HP Gauge */}
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs ds-num">
+                  <span className="text-[var(--ds-ink-subtle)]">
+                    {tTitans('hpLabel')}
+                  </span>
+                  <span className="font-bold text-[var(--ds-terracotta-soft)]">
+                    {titan.currentHp.toLocaleString()} / {titan.maxHp.toLocaleString()}
+                  </span>
+                </div>
+                <Gauge
+                  percent={(titan.currentHp / Math.max(1, titan.maxHp)) * 100}
+                  tone={titan.status === 'ACTIVE' ? 'terracotta' : 'ochre'}
+                  size="md"
+                />
+              </div>
+
+              {/* Reward Pool Preview */}
+              <div className="pt-2 border-t border-[var(--ds-border-hairline)] space-y-1.5">
+                <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--ds-gold)]">
+                  {tTitans('rewardsTitle')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge tone="ochre">
+                    {tTitans('relicsReward', { count: titan.rewardPool.relics })}
+                  </Badge>
+                  <Badge tone="tyrian">
+                    {tTitans('ambrosiaReward', { count: titan.rewardPool.ambrosia })}
+                  </Badge>
+                  <Badge tone="gold">
+                    {tTitans('gloryReward', { count: titan.rewardPool.glory })}
+                  </Badge>
+                </div>
+                {titan.titleCosmeticId && (
+                  <div className="text-[11px] text-[var(--ds-ink-subtle)]">
+                    {tTitans('titleReward')}:{' '}
+                    <strong className="text-[var(--ds-gold-bright)]">
+                      {tCos.has(`${titan.titleCosmeticId}.name`)
+                        ? tCos(`${titan.titleCosmeticId}.name`)
+                        : titan.titleCosmeticId}
+                    </strong>
+                  </div>
+                )}
+              </div>
+
+              {/* My Contribution / Claimed Reward */}
+              {titanOverview?.myContribution && (
+                <div className="p-2 rounded-[2px] border border-[var(--ds-border-hairline)] bg-[var(--ds-recessed)] text-xs ds-num text-[var(--ds-gold-bright)]">
+                  {tTitans('myContribution', {
+                    damage: titanOverview.myContribution.damage.toLocaleString(),
+                    attacks: titanOverview.myContribution.attacksCount,
+                  })}
+                </div>
+              )}
+              {titanOverview?.myClaimedReward && (
+                <div className="p-2 rounded-[2px] border border-[var(--ds-olive)]/50 bg-[var(--ds-olive)]/12 text-xs ds-num text-[var(--ds-olive-soft)]">
+                  {tTitans('claimedReward', {
+                    relics: titanOverview.myClaimedReward.relicsAwarded,
+                    ambrosia: titanOverview.myClaimedReward.ambrosiaAwarded,
+                  })}
+                </div>
+              )}
+
+              {/* Damage Leaderboards */}
+              {titanOverview && titanOverview.currentTitan?.id === titan.id && (
+                <div className="pt-2 border-t border-[var(--ds-border-hairline)] space-y-2.5">
+                  <div className="text-[10px] uppercase tracking-[0.08em] text-[var(--ds-ink-subtle)]">
+                    {tTitans('leadersTitle')}
+                  </div>
+
+                  {titanOverview.playerLeaderboard.length === 0 ? (
+                    <p className="text-[11px] text-[var(--ds-ink-subtle)]">
+                      {tTitans('noContributions')}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="space-y-1">
+                        <div className="text-[10px] text-[var(--ds-gold)] font-semibold">
+                          {tTitans('playerLeaders')}
+                        </div>
+                        {titanOverview.playerLeaderboard.slice(0, 5).map((entry) => (
+                          <div
+                            key={entry.userId}
+                            className="flex items-center justify-between text-[11px] ds-num px-2 py-1 rounded-[2px] bg-[var(--ds-recessed)] border border-[var(--ds-border-hairline)]"
+                          >
+                            <span className="truncate text-[var(--ds-ink)]">
+                              #{entry.rank}{' '}
+                              {entry.allianceTag ? `[${entry.allianceTag}] ` : ''}
+                              {entry.username}
+                            </span>
+                            <span className="font-semibold text-[var(--ds-terracotta-soft)] shrink-0">
+                              {tTitans('damageLabel', {
+                                damage: entry.damage.toLocaleString(),
+                              })}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {titanOverview.allianceLeaderboard.length > 0 && (
+                        <div className="space-y-1">
+                          <div className="text-[10px] text-[var(--ds-lapis-soft)] font-semibold">
+                            {tTitans('allianceLeaders')}
+                          </div>
+                          {titanOverview.allianceLeaderboard.slice(0, 3).map((entry) => (
+                            <div
+                              key={entry.allianceId}
+                              className="flex items-center justify-between text-[11px] ds-num px-2 py-1 rounded-[2px] bg-[var(--ds-recessed)] border border-[var(--ds-border-hairline)]"
+                            >
+                              <span className="truncate text-[var(--ds-ink)]">
+                                #{entry.rank} [{entry.allianceTag}] {entry.allianceName}
+                              </span>
+                              <span className="font-semibold text-[var(--ds-gold-bright)] shrink-0">
+                                {tTitans('damageLabel', {
+                                  damage: entry.totalDamage.toLocaleString(),
+                                })}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
+              <p className="text-[11px] text-[var(--ds-ink-subtle)] leading-snug">
+                {tTitans('eraScaleHint')}
+              </p>
+
+              {onDispatchTitan && (
+                titan.status === 'ACTIVE' && titan.currentHp > 0 ? (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() => onDispatchTitan(titan)}
+                    className="w-full min-h-[44px]"
+                  >
+                    <Flame className="w-4 h-4" />
+                    <span>{tTitans('attackCta')}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    variant="locked"
+                    size="md"
+                    disabled
+                    className="w-full min-h-[44px]"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>{tTitans('notActiveHint')}</span>
+                  </Button>
+                )
+              )}
+            </Surface>
+          )}
 
           {/* POLIS Entity Details & PvP / Fleet-Save Actions */}
           {polis && (
@@ -798,7 +1008,7 @@ export function HexInspectorDrawer({
             </Surface>
           )}
 
-          {!polis && !poi && !territory && !tile.buildable && (
+          {!polis && !poi && !territory && !titan && !tile.buildable && (
             <p className="text-xs text-[var(--ds-ink-subtle)] leading-relaxed">
               {tMap('drawer.noEntity')}
             </p>

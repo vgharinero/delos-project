@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   AlertTriangle,
   Anchor,
   Check,
   Copy,
+  ScrollText,
   Shield,
   Sparkles,
   Swords,
@@ -51,6 +53,7 @@ export function CombatReportModal({
   open: boolean;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const tMil = useTranslations('military');
   const tMap = useTranslations('map');
   const tRealms = useTranslations('realms');
@@ -193,6 +196,21 @@ export function CombatReportModal({
         <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
           {activeReport ? (
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="md"
+                onClick={() => {
+                  const id = activeReport.id;
+                  onClose();
+                  router.push(
+                    `/game/forum?category=HALL_OF_BATTLES&embed=${encodeURIComponent(`report:${id}`)}`
+                  );
+                }}
+                className="min-h-[44px]"
+              >
+                <ScrollText className="w-4 h-4" />
+                <span>{tMil('actions.publishToForum')}</span>
+              </Button>
               <Button
                 variant="secondary"
                 size="md"
