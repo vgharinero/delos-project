@@ -173,6 +173,69 @@ CREATE TABLE IF NOT EXISTS "world_pois" (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "world_pois_realm_q_r_uidx" ON "world_pois" ("realm", "q", "r");
 CREATE INDEX IF NOT EXISTS "world_pois_realm_idx" ON "world_pois" ("realm");
+
+CREATE TABLE IF NOT EXISTS "user_minor_gods" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "era" integer NOT NULL,
+  "minor_god_id" text NOT NULL,
+  "chosen_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "user_minor_gods_user_era_uidx" ON "user_minor_gods" ("user_id", "era");
+CREATE INDEX IF NOT EXISTS "user_minor_gods_user_id_idx" ON "user_minor_gods" ("user_id");
+
+CREATE TABLE IF NOT EXISTS "user_techs" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "tech_id" text NOT NULL,
+  "level" integer DEFAULT 0 NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "user_techs_user_tech_uidx" ON "user_techs" ("user_id", "tech_id");
+CREATE INDEX IF NOT EXISTS "user_techs_user_id_idx" ON "user_techs" ("user_id");
+
+CREATE TABLE IF NOT EXISTS "user_devotions" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "devotion_id" text NOT NULL,
+  "level" integer DEFAULT 0 NOT NULL,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "user_devotions_user_devotion_uidx" ON "user_devotions" ("user_id", "devotion_id");
+CREATE INDEX IF NOT EXISTS "user_devotions_user_id_idx" ON "user_devotions" ("user_id");
+
+CREATE TABLE IF NOT EXISTS "research_queues" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
+  "track" text NOT NULL,
+  "target_id" text NOT NULL,
+  "target_level" integer NOT NULL,
+  "started_at" timestamp with time zone NOT NULL,
+  "completes_at" timestamp with time zone NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "research_queues_user_track_uidx" ON "research_queues" ("user_id", "track");
+CREATE INDEX IF NOT EXISTS "research_queues_user_id_idx" ON "research_queues" ("user_id");
+
+CREATE TABLE IF NOT EXISTS "active_divine_powers" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "polis_id" text REFERENCES "polises"("id") ON DELETE CASCADE,
+  "power_id" text NOT NULL,
+  "started_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "expires_at" timestamp with time zone NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "active_divine_powers_user_id_idx" ON "active_divine_powers" ("user_id");
+CREATE INDEX IF NOT EXISTS "active_divine_powers_polis_id_idx" ON "active_divine_powers" ("polis_id");
+
+CREATE TABLE IF NOT EXISTS "divine_power_cooldowns" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "power_id" text NOT NULL,
+  "ready_at" timestamp with time zone NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "divine_power_cooldowns_user_power_uidx" ON "divine_power_cooldowns" ("user_id", "power_id");
+CREATE INDEX IF NOT EXISTS "divine_power_cooldowns_user_id_idx" ON "divine_power_cooldowns" ("user_id");
 `;
 
 export const MIGRATION_DDL = `
@@ -286,4 +349,13 @@ export async function ensureDatabaseReady(): Promise<DelosDatabase> {
 
 export function getDb(): DelosDatabase {
   return getDbState().db;
+}
+
+export async function withTransaction<T>(
+  db: DelosDatabase,
+  fn: (tx: DelosDatabase) => Promise<T>
+): Promise<T> {
+  return (db as PgliteDatabase<typeof schema>).transaction(async (tx) =>
+    fn(tx as unknown as DelosDatabase)
+  );
 }

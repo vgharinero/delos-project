@@ -5,11 +5,7 @@ import { ensureDatabaseReady } from '@/db';
 import { buildingQueues, polises, type BuildingType } from '@/db/schema';
 import { getCurrentUser } from '@/lib/auth';
 import { BUILDINGS, MAX_BUILDING_QUEUE_ITEMS } from '@/lib/game/constants';
-import {
-  canAffordCost,
-  getUpgradeCost,
-  getUpgradeDurationSeconds,
-} from '@/lib/game/engine';
+import { canAffordCost, getUpgradeCost } from '@/lib/game/engine';
 import { BuildingIdSchema } from '@/lib/game/registries';
 import { userOwnsPolis } from '@/lib/game/server-state';
 import { syncPolisState } from '@/lib/game/sync';
@@ -101,16 +97,7 @@ export async function POST(
     );
   }
 
-  const agoraLevel =
-    snapshot.buildings.find((b) => b.type === 'AGORA')?.level ?? 1;
-  const durationSeconds = getUpgradeDurationSeconds(
-    buildingType,
-    targetLevel,
-    snapshot.god,
-    snapshot.serverSpeed.buildSpeed,
-    agoraLevel,
-    { realm: snapshot.realm }
-  );
+  const durationSeconds = currentBuilding.nextDurationSeconds;
 
   const now = new Date();
   const lastCompletesAt =

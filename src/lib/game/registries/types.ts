@@ -80,6 +80,25 @@ export const ModifierTargetSchema = z.enum([
   'pve_reward',
   'oracle_range',
   'cargo_capacity',
+  'research_time',
+  'polis_cap',
+  'cavalry_attack',
+  'unit_armor',
+  'ship_hull',
+  'espionage_power',
+  'counter_espionage',
+  'hero_cap',
+  'hero_power',
+  'shrine_faith_bonus',
+  'shrine_defense',
+  'titan_damage',
+  'titan_relic_loot',
+  'upkeep_cost',
+  'damage_taken',
+  'expedition_attack',
+  'siege_burn',
+  'delphic_reveal',
+  'defensive_moral',
 ]);
 export type ModifierTarget = z.infer<typeof ModifierTargetSchema>;
 
@@ -90,3 +109,11 @@ export const ModifierSpecSchema = z.object({
   labelKey: z.string().optional(),
 });
 export type ModifierSpec = z.infer<typeof ModifierSpecSchema>;
+
+export const ScaledModifierSpecSchema = z.object({
+  target: ModifierTargetSchema,
+  operation: ModifierOperationSchema,
+  perLevel: z.number(),
+  labelKey: z.string().optional(),
+});
+export type ScaledModifierSpec = z.infer<typeof ScaledModifierSpecSchema>;

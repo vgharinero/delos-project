@@ -19,6 +19,7 @@ export type QueueEntry = {
   id: string;
   label: string;
   meta: string;
+  badge?: string;
   totalSec: number;
   remainingSec: number;
   artSrc?: string;
@@ -49,13 +50,30 @@ function fmtTime(sec: number): string {
   return `${h}h ${String(m % 60).padStart(2, '0')}m`;
 }
 
+export type QueueDockLabels = {
+  close?: string;
+  cancelRefund?: string;
+  idleSuffix?: string;
+  progressAriaPrefix?: string;
+};
+
 type QueueDockProps = {
   channels: QueueChannel[];
   onCancel?: (kind: QueueChannelKind, entryId: string) => void;
   onJumpIdle?: (kind: QueueChannelKind) => void;
+  labels?: QueueDockLabels;
 };
 
-export function QueueDock({ channels, onCancel, onJumpIdle }: QueueDockProps) {
+export function QueueDock({
+  channels,
+  onCancel,
+  onJumpIdle,
+  labels,
+}: QueueDockProps) {
+  const closeText = labels?.close ?? 'Cerrar';
+  const cancelText = labels?.cancelRefund ?? 'Cancelar (80%)';
+  const idleSuffix = labels?.idleSuffix ?? 'Libre';
+  const progressPrefix = labels?.progressAriaPrefix ?? 'Progreso de';
   const [openKind, setOpenKind] = useState<QueueChannelKind | null>(null);
   const openChannel = channels.find((c) => c.kind === openKind);
 
@@ -75,9 +93,9 @@ export function QueueDock({ channels, onCancel, onJumpIdle }: QueueDockProps) {
             <button
               type="button"
               onClick={() => setOpenKind(null)}
-              className="ds-btn ds-btn-ghost h-7 px-2 text-xs"
+              className="ds-btn ds-btn-ghost min-h-[36px] sm:min-h-[28px] px-2.5 text-xs"
             >
-              <span>Cerrar</span>
+              <span>{closeText}</span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -99,8 +117,15 @@ export function QueueDock({ channels, onCancel, onJumpIdle }: QueueDockProps) {
                     />
                   )}
                   <div className="min-w-0">
-                    <div className="font-semibold text-[var(--ds-ink)] truncate">
-                      {item.label}
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-[var(--ds-ink)] truncate">
+                        {item.label}
+                      </span>
+                      {item.badge && (
+                        <span className="text-[10px] uppercase tracking-[0.08em] font-semibold px-1.5 py-0.5 rounded-[2px] border border-[var(--ds-border-frame)] text-[var(--ds-lapis-soft)] bg-white/[0.03] shrink-0">
+                          {item.badge}
+                        </span>
+                      )}
                     </div>
                     <div className="text-[11px] text-[var(--ds-ink-subtle)] truncate">
                       {item.meta}
@@ -115,10 +140,10 @@ export function QueueDock({ channels, onCancel, onJumpIdle }: QueueDockProps) {
                     <button
                       type="button"
                       onClick={() => onCancel(openChannel.kind, item.id)}
-                      className="ds-btn ds-btn-danger h-7 px-2 text-[11px]"
+                      className="ds-btn ds-btn-danger min-h-[36px] sm:min-h-[28px] px-2.5 text-[11px]"
                     >
                       <X className="w-3 h-3" />
-                      <span>Cancelar (80%)</span>
+                      <span>{cancelText}</span>
                     </button>
                   )}
                 </div>
@@ -202,7 +227,7 @@ export function QueueDock({ channels, onCancel, onJumpIdle }: QueueDockProps) {
                           : 'font-medium text-[var(--ds-ink-subtle)] group-hover:text-[var(--ds-ink-muted)]'
                       }`}
                     >
-                      {active ? active.label : `${ch.title} · Libre`}
+                      {active ? active.label : `${ch.title} · ${idleSuffix}`}
                     </div>
                   </div>
                 </div>
@@ -218,7 +243,7 @@ export function QueueDock({ channels, onCancel, onJumpIdle }: QueueDockProps) {
                 percent={active ? pct : 0}
                 tone={ch.tone}
                 size="xs"
-                ariaLabel={`Progreso de ${ch.title}`}
+                ariaLabel={`${progressPrefix} ${ch.title}`}
               />
             </button>
           );

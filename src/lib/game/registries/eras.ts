@@ -3,6 +3,7 @@ import {
   CoreResourceCostSchema,
   EraIdSchema,
   EraNumberSchema,
+  ModifierSpecSchema,
   type EraId,
   type EraNumber,
 } from './types';
@@ -15,6 +16,8 @@ export const EraDefinitionSchema = z.object({
   unlocksSeaTravel: z.boolean(),
   unlocksInterRealmTravel: z.boolean(),
   unlocksTitans: z.boolean(),
+  ascendDurationSeconds: z.number().int().nonnegative(),
+  modifiers: z.array(ModifierSpecSchema),
   requirements: z.object({
     agoraLevel: z.number().int().nonnegative(),
     academyLevel: z.number().int().nonnegative(),
@@ -34,6 +37,8 @@ const RAW_ERAS: Record<EraId, EraDefinition> = {
     unlocksSeaTravel: false,
     unlocksInterRealmTravel: false,
     unlocksTitans: false,
+    ascendDurationSeconds: 0,
+    modifiers: [],
     requirements: {
       agoraLevel: 1,
       academyLevel: 0,
@@ -49,6 +54,11 @@ const RAW_ERAS: Record<EraId, EraDefinition> = {
     unlocksSeaTravel: true,
     unlocksInterRealmTravel: false,
     unlocksTitans: false,
+    ascendDurationSeconds: 180,
+    modifiers: [
+      { target: 'workers_cap', operation: 'add', value: 4 },
+      { target: 'storage_capacity', operation: 'mul', value: 1.05 },
+    ],
     requirements: {
       agoraLevel: 2,
       academyLevel: 0,
@@ -64,6 +74,12 @@ const RAW_ERAS: Record<EraId, EraDefinition> = {
     unlocksSeaTravel: true,
     unlocksInterRealmTravel: true,
     unlocksTitans: false,
+    ascendDurationSeconds: 600,
+    modifiers: [
+      { target: 'workers_cap', operation: 'add', value: 10 },
+      { target: 'storage_capacity', operation: 'mul', value: 1.1 },
+      { target: 'faith_capacity', operation: 'mul', value: 1.1 },
+    ],
     requirements: {
       agoraLevel: 5,
       academyLevel: 3,
@@ -79,6 +95,13 @@ const RAW_ERAS: Record<EraId, EraDefinition> = {
     unlocksSeaTravel: true,
     unlocksInterRealmTravel: true,
     unlocksTitans: true,
+    ascendDurationSeconds: 1800,
+    modifiers: [
+      { target: 'workers_cap', operation: 'add', value: 18 },
+      { target: 'storage_capacity', operation: 'mul', value: 1.15 },
+      { target: 'faith_capacity', operation: 'mul', value: 1.2 },
+      { target: 'faith_production', operation: 'mul', value: 1.1 },
+    ],
     requirements: {
       agoraLevel: 9,
       academyLevel: 6,

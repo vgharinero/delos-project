@@ -186,14 +186,15 @@
   },
   "nav": {
     "overview": "Resumen",
-    "buildings": "Edificios",
-    "research": "Investigación",
+    "buildings": "Polis y Obras",
+    "research": "Saber y Fe",
     "barracks": "Cuartel",
     "shipyard": "Astillero",
     "military": "Ejército y Flota",
     "militaryFull": "Ejército, Defensa y Flota",
     "polis": "Polis",
     "map": "Archipiélago",
+    "market": "Mercado",
     "alliance": "Alianza",
     "forum": "Foro Ágora",
     "admin": "Servidor",
@@ -238,6 +239,33 @@
     "favorRate": "Favor/Hora",
     "timeToMax": "Máximo en",
     "maxed": "Máximo",
+    "baseRate": "Base / hora",
+    "netRate": "Neto / hora",
+    "godBonus": "Bono {god}",
+    "civicJoy": "Júbilo cívico",
+    "laborEfficiency": "Eficiencia laboral",
+    "vaultFull": "Bóveda llena",
+    "serverSpeed": "Velocidad del universo",
+    "protectedVault": "Protección anti-saqueo",
+    "balance": "Balance",
+    "needsAmphitheater": "Requiere anfiteatro",
+    "civicStable": "Cívico estable",
+    "sourceLabels": {
+      "major_god": "Patrón {name}",
+      "minor_god": "Dios Menor {name}",
+      "realm": "Reino {name}",
+      "era": "Era {name}",
+      "tech": "Ciencia {name}",
+      "devotion": "Devoción {name}",
+      "divine_power": "Poder {name}",
+      "shrine": "Santuario",
+      "bastion": "Bastión",
+      "terrain": "Terreno",
+      "doctrine": "Doctrina",
+      "server_config": "Velocidad del universo",
+      "civic_joy": "Júbilo cívico",
+      "civic_workers": "Eficiencia laboral"
+    },
     "flavors": {
       "wood": "Cedro talado para naves y vigas",
       "stone": "Mármol pentélico para murallas",
@@ -444,9 +472,23 @@
     "queueChannelSoon": "Canal listo para el siguiente módulo de jugabilidad.",
     "truceActive": "Tregua",
     "truceOpen": "Abierto",
+    "eraShort": "Era {roman}",
+    "eraReadyBadge": "Lista",
+    "activePowerActive": "Activo",
+    "scienceTrack": "Ciencia",
+    "devotionTrack": "Devoción",
+    "activePolisToast": "Polis activa: {name}",
+    "switchPolisAria": "Cambiar polis ({name}, {count} en tu imperio)",
+    "polisCount": "{count} polis",
+    "queueDock": {
+      "close": "Cerrar",
+      "cancelRefund": "Cancelar (80%)",
+      "idle": "Libre",
+      "progressOf": "Progreso de"
+    },
     "queues": {
       "build": "Obras",
-      "research": "Investigación",
+      "research": "Saber y Fe",
       "troops": "Ejército",
       "fleets": "Flota"
     }
@@ -455,5 +497,456 @@
     "queued": "{building} (Niv. {level}) en cola",
     "canceled": "Obra cancelada · 80% reembolsado",
     "completed": "¡{building} alcanzó el Niv. {level}!"
+  },
+  "progression": {
+    "eras": {
+      "ARCHAIC": {
+        "roman": "I",
+        "name": "Era Arcaica",
+        "tagline": "Cimientos en tu isla natal",
+        "unlocks": [
+          "Extracción base, Viviendas y Bóvedas",
+          "Cimientos de Academia y Templo",
+          "Cuartel inicial e incursiones en la isla"
+        ]
+      },
+      "CLASSICAL": {
+        "roman": "II",
+        "name": "Era Clásica",
+        "tagline": "Alcance marítimo en tu archipiélago",
+        "unlocks": [
+          "Astillero, Mercado, Anfiteatro y Muralla",
+          "Árboles plenos de Academia y Templo",
+          "1.er pacto de Dios Menor (cuenta)"
+        ]
+      },
+      "HEROIC": {
+        "roman": "III",
+        "name": "Era Heroica",
+        "tagline": "Viajes entre Reinos y grandes héroes",
+        "unlocks": [
+          "Rito de Cruce de Reinos e Ingeniería de Asedio",
+          "Héroes y Unidades Míticas de Era III",
+          "2.º pacto de Dios Menor (cuenta)"
+        ]
+      },
+      "MYTHIC": {
+        "roman": "IV",
+        "name": "Era Mítica",
+        "tagline": "Grandes ritos y Titanes Mundiales",
+        "unlocks": [
+          "Unidades Míticas supremas de Era IV",
+          "Ritos Mata-Titanes y botín de reliquias",
+          "3.er pacto de Dios Menor (cuenta)"
+        ]
+      }
+    },
+    "minorGods": {
+      "ATHENA": {
+        "name": "Atenea",
+        "title": "Diosa de la Estrategia",
+        "passive": "+15% defensa de Muralla y +10% defensa de infantería",
+        "mythicUnit": "Minotauro",
+        "mythicRole": "Ruptura y choque frontal"
+      },
+      "HERMES": {
+        "name": "Hermes",
+        "title": "Mensajero de los Vientos",
+        "passive": "+15% velocidad naval y +20% capacidad de carga",
+        "mythicUnit": "Centauro",
+        "mythicRole": "Hostigador veloz y exploración"
+      },
+      "ARES": {
+        "name": "Ares",
+        "title": "Señor de la Batalla",
+        "passive": "+12% ataque de infantería",
+        "mythicUnit": "Cíclope",
+        "mythicRole": "Daño pesado contra estructuras"
+      },
+      "PERSEPHONE": {
+        "name": "Perséfone",
+        "title": "Reina de la Primavera",
+        "passive": "+12% producción de grano y +5% protección de almacén",
+        "mythicUnit": "Sátiro",
+        "mythicRole": "Guerrero ágil de apoyo en bosque"
+      },
+      "APOLLO": {
+        "name": "Apolo",
+        "title": "Oráculo de la Luz",
+        "passive": "+15% ataque a distancia y +2 alcance de Oráculo",
+        "mythicUnit": "Esfinge",
+        "mythicRole": "Exploración mítica y control"
+      },
+      "DIONYSUS": {
+        "name": "Dioniso",
+        "title": "Señor de las Fiestas",
+        "passive": "+5 Júbilo cívico y +12% defensa de caballería",
+        "mythicUnit": "Hidra",
+        "mythicRole": "Mítico pesado con regeneración"
+      },
+      "APHRODITE": {
+        "name": "Afrodita",
+        "title": "Musa de la Concordia",
+        "passive": "+12 capacidad de trabajadores y +15% carga",
+        "mythicUnit": "Sirena",
+        "mythicRole": "Apoyo naval mítico"
+      },
+      "ARTEMIS": {
+        "name": "Artemisa",
+        "title": "Cazadora Lunar",
+        "passive": "+20% botín PvE y +10% ataque a distancia",
+        "mythicUnit": "Quimera",
+        "mythicRole": "Cazadora versátil de asalto"
+      },
+      "HEPHAESTUS": {
+        "name": "Hefesto",
+        "title": "Maestro de la Forja",
+        "passive": "+15% producción de dracmas y +15% defensa de infantería",
+        "mythicUnit": "Coloso de Bronce",
+        "mythicRole": "Tanque acorazado de élite"
+      },
+      "HECATE": {
+        "name": "Hécate",
+        "title": "Guardiana de Encrucijadas",
+        "passive": "+20% tasa de Fe y +15% potencia mítica",
+        "mythicUnit": "Empusa",
+        "mythicRole": "Terror mítico anti-humano"
+      },
+      "HELIOS": {
+        "name": "Helios",
+        "title": "Auriga del Sol",
+        "passive": "+3 alcance de Oráculo y +18% daño de asedio",
+        "mythicUnit": "Fénix",
+        "mythicRole": "Impacto solar de largo alcance"
+      },
+      "NIKE": {
+        "name": "Niké",
+        "title": "Victoria Alada",
+        "passive": "+15% ataque de infantería y +10% potencia mítica",
+        "mythicUnit": "Pegaso Alado",
+        "mythicRole": "Choque supremo e intercepción"
+      }
+    },
+    "techBranches": {
+      "economy_logistics": {
+        "name": "Economía y Logística",
+        "desc": "Tiempo de obra, cosechas, minería, capacidad de convoyes y tope de polis."
+      },
+      "warfare": {
+        "name": "Guerra",
+        "desc": "Metalurgia de bronce, falange, arco compuesto, caballería e ingeniería de asedio."
+      },
+      "sea_watch": {
+        "name": "Mar y Vigilancia",
+        "desc": "Cartografía naval, cascos reforzados, espionaje y alcance del Oráculo."
+      }
+    },
+    "techs": {
+      "ARCHITECTURE": {
+        "name": "Arquitectura",
+        "desc": "Ingeniería y andamiaje refinado que aceleran la construcción de obras.",
+        "effect": "−4% tiempo de obra por nivel"
+      },
+      "AGRONOMY": {
+        "name": "Agronomía",
+        "desc": "Rotación de cultivos y riego para impulsar grano y soporte laboral.",
+        "effect": "+6% Grano y +2 Trabajadores por nivel"
+      },
+      "MINING": {
+        "name": "Minería",
+        "desc": "Galerías profundas y cantería que elevan dracmas y mármol.",
+        "effect": "+6% Dracmas y +5% Mármol por nivel"
+      },
+      "LOGISTICS": {
+        "name": "Logística y Carga",
+        "desc": "Ánforas estandarizadas y carros que aumentan la carga comercial y botín.",
+        "effect": "+10% capacidad de carga por nivel"
+      },
+      "COLONIZATION": {
+        "name": "Colonización",
+        "desc": "Cartas cívicas que permiten gobernar polis adicionales en tu imperio.",
+        "effect": "+1 polis máxima por nivel"
+      },
+      "BRONZE_METALLURGY": {
+        "name": "Metalurgia de Bronce",
+        "desc": "Aleaciones endurecidas que mejoran lanzas, corazas y escudos.",
+        "effect": "+5% ataque de infantería y +5% armadura por nivel"
+      },
+      "PHALANX_TACTICS": {
+        "name": "Táctica de Falange",
+        "desc": "Formaciones cerradas de hoplitas que refuerzan la línea frontal.",
+        "effect": "+6% defensa y +3% ataque de infantería por nivel"
+      },
+      "COMPOSITE_ARCHERY": {
+        "name": "Tiro Compuesto",
+        "desc": "Arcos laminados que aumentan la potencia de las descargas a distancia.",
+        "effect": "+7% ataque a distancia por nivel"
+      },
+      "EQUESTRIAN_BREEDING": {
+        "name": "Cría Ecuestre",
+        "desc": "Líneas selectas de monta que potencian carga y resistencia de caballería.",
+        "effect": "+6% ataque y +5% defensa de caballería por nivel"
+      },
+      "SIEGE_ENGINEERING": {
+        "name": "Ingeniería de Asedio",
+        "desc": "Arietes y catapultas equilibradas para derribar murallas fortificadas.",
+        "effect": "+8% daño de asedio por nivel"
+      },
+      "NAVAL_CARTOGRAPHY": {
+        "name": "Cartografía Naval",
+        "desc": "Cartas estelares y corrientes del Egeo que aceleran cada flota.",
+        "effect": "+6% velocidad naval por nivel"
+      },
+      "NAVAL_HULL": {
+        "name": "Casco Naval",
+        "desc": "Quillas reforzadas en bronce que elevan casco y capacidad de transporte.",
+        "effect": "+7% casco naval y +5% carga por nivel"
+      },
+      "ESPIONAGE": {
+        "name": "Espionaje",
+        "desc": "Redes discretas que revelan información rival y frenan espías.",
+        "effect": "+1 espionaje y +1 contraespionaje por nivel"
+      },
+      "WATCHTOWER_ORACLE": {
+        "name": "Oráculo de Vigilancia",
+        "desc": "Atalayas de señal que detectan flotas en tránsito por hexágonos vecinos.",
+        "effect": "+1 alcance de Oráculo por nivel"
+      }
+    },
+    "devotions": {
+      "TEMPLE_MYSTERIES": {
+        "name": "Misterios del Templo",
+        "desc": "Liturgias sagradas que elevan la generación y capacidad máxima de Fe.",
+        "effect": "+8% tasa de Fe y +10% capacidad por nivel"
+      },
+      "SHRINE_ATTUNEMENT": {
+        "name": "Sintonía de Santuarios",
+        "desc": "Consagra Santuarios Sagrados para mayor rendimiento de Fe y defensa.",
+        "effect": "+10% Fe en Santuarios y +8% defensa por nivel"
+      },
+      "HEROIC_AWAKENING": {
+        "name": "Despertar Heroico",
+        "desc": "Convoca héroes semidioses y potencia su eficacia contra bestias míticas.",
+        "effect": "+1 Héroe máximo y +8% poder heroico por nivel"
+      },
+      "REALM_CROSSING_RITE": {
+        "name": "Rito de Cruce de Reinos",
+        "desc": "Llave sagrada obligatoria para enviar flotas y colonizar los otros 5 Reinos.",
+        "effect": "Desbloquea viaje entre Reinos y +5% velocidad naval"
+      },
+      "TITAN_SLAYER_RITES": {
+        "name": "Ritos Mata-Titanes",
+        "desc": "Invocaciones supremas forjadas contra Titanes Mundiales y sus reliquias.",
+        "effect": "+15% daño a Titanes y +12% reliquias por nivel"
+      }
+    },
+    "divinePowers": {
+      "AEGIS_SHIELD": {
+        "name": "Égida Protectora",
+        "desc": "Envuelve una polis bajo la égida defensiva de Atenea durante el asedio.",
+        "effect": "−25% daño recibido y +25% defensa de Muralla"
+      },
+      "FAVORABLE_WIND": {
+        "name": "Viento Favorable",
+        "desc": "Invoca vientos propicios tras una flota propia ya en tránsito.",
+        "effect": "+30% velocidad de flota en viaje"
+      },
+      "MARTIAL_FURY": {
+        "name": "Furia Marcial",
+        "desc": "Enciende el ardor bélico de una expedición terrestre en marcha.",
+        "effect": "+20% ataque de expedición y +15% infantería"
+      },
+      "SPRING_HARVEST": {
+        "name": "Cosecha de Primavera",
+        "desc": "Bendice una polis con la abundancia súbita de grano de Perséfone.",
+        "effect": "+35% producción de Grano"
+      },
+      "DELPHIC_VISION": {
+        "name": "Visión de Delfos",
+        "desc": "Descorre la niebla sobre un objetivo para revelar su doctrina defensiva.",
+        "effect": "Revela doctrina e inteligencia adicional"
+      },
+      "DIONYSIAN_FEAST": {
+        "name": "Fiesta Dionisíaca",
+        "desc": "Desata celebraciones sagradas elevando el Júbilo y la moral defensiva.",
+        "effect": "+12 Júbilo cívico y +15% moral defensiva"
+      },
+      "CIVIC_CONCORD": {
+        "name": "Concordia Cívica",
+        "desc": "Armoniza artesanos y hogares para reducir mantenimiento y acelerar obras.",
+        "effect": "−25% mantenimiento, −15% obra y +10 Trabajadores"
+      },
+      "LUNAR_AMBUSH": {
+        "name": "Emboscada Lunar",
+        "desc": "Cubre defensores en bosques y Santuarios bajo el arco de Artemisa.",
+        "effect": "+25% defensa de Santuario y +15% distancia"
+      },
+      "DIVINE_FORGE": {
+        "name": "Forja Divina",
+        "desc": "Templa corazas de bronce y enriquece la acuñación de dracmas.",
+        "effect": "+25% armadura y +20% producción de Dracmas"
+      },
+      "VEIL_OF_CROSSROADS": {
+        "name": "Velo de la Encrucijada",
+        "desc": "Oculta la composición ante espías rivales mientras aviva la devoción.",
+        "effect": "+5 contraespionaje y +20% tasa de Fe"
+      },
+      "SOLAR_FIRE": {
+        "name": "Fuego Solar",
+        "desc": "Invoca el resplandor de Helios para calcinar defensas fijas enemigas.",
+        "effect": "+15% quema de defensas fijas"
+      },
+      "TRIUMPHAL_MARCH": {
+        "name": "Marcha Triunfal",
+        "desc": "Corona una expedición decisiva o SAC sobre Bastión o Titán.",
+        "effect": "+25% ataque de expedición y +20% daño a Titanes"
+      }
+    },
+    "powerScopes": {
+      "polis": "Buff de Polis",
+      "fleet": "Flota",
+      "expedition": "Expedición",
+      "target_polis": "Polis Objetivo",
+      "shrine": "Santuario Sagrado"
+    },
+    "powerCategories": {
+      "economy": "Economía",
+      "civic": "Cívico",
+      "defense": "Defensa",
+      "combat": "Combate",
+      "map": "Mapa e Inteligencia"
+    },
+    "eraBanner": {
+      "eyebrow": "Progresión de Era del Ágora",
+      "currentLabel": "Era {roman} · {name}",
+      "nextLabel": "Siguiente: Era {roman} · {name}",
+      "readyBadge": "Lista para ascender",
+      "needsReqs": "Requisitos pendientes",
+      "maxReached": "Cúspide mítica alcanzada",
+      "openModal": "Ascender de Era",
+      "viewEra": "Ver Era"
+    },
+    "eraModal": {
+      "eyebrow": "Rito del Gran Ágora",
+      "title": "Ascenso de Era",
+      "subtitle": "Haz evolucionar esta polis hacia una nueva etapa histórica y desbloquea mayores obras.",
+      "currentEra": "Era Actual",
+      "targetEra": "Siguiente Era",
+      "unlocksTitle": "Desbloqueos en esta Era",
+      "requirementsTitle": "Edificios y Recursos Requeridos",
+      "buildingReq": "{building} Niv. {required} (actual {current})",
+      "minorGodTitle": "Elige tu Pacto de Dios Menor",
+      "minorGodSubtitle": "Selecciona 1 de 2 deidades emparejadas con {majorGod} para la Era {roman}.",
+      "permanentWarning": "Decisión permanente de cuenta: este pacto de Dios Menor se aplica a todas las polis de tu imperio y no puede cambiarse después.",
+      "alreadyChosenNote": "Pacto ya sellado en tu cuenta para la Era {roman}: {minorGod}. Esta polis lo heredará automáticamente.",
+      "passiveLabel": "Pasiva",
+      "powerLabel": "Poder Divino",
+      "mythicLabel": "Unidad Mítica",
+      "faithCost": "{amount} Fe",
+      "cooldownLabel": "Recarga {duration}",
+      "confirmCta": "Ascender a Era {roman}",
+      "ascending": "Ascendiendo...",
+      "maxEraNotice": "Esta polis ya ha alcanzado la Era IV — Era Mítica."
+    },
+    "researchPage": {
+      "eyebrow": "Academia y Templo",
+      "title": "Saber y Fe",
+      "subtitle": "Investiga Ciencias de imperio con recursos físicos, completa ritos de Devoción con Fe e invoca los Poderes Divinos de tu Panteón.",
+      "tabs": {
+        "academy": "Academia · Ciencia",
+        "temple": "Templo · Devoción y Poderes"
+      },
+      "bridgeTitle": "Saber y Fe tiene su propio santuario",
+      "bridgeDesc": "Gestiona las 3 ramas de Ciencia, tu Panteón de Dioses Menores, los ritos de Devoción y los Poderes Divinos desde su sala dedicada.",
+      "bridgeCta": "Abrir Saber y Fe",
+      "accountWideBadge": "Nivel cuenta",
+      "faithOnlyBadge": "Solo Fe",
+      "academyLevel": "Academia Niv. {level}",
+      "templeLevel": "Templo Niv. {level}",
+      "activeScience": "Ciencia en Investigación",
+      "activeDevotion": "Rito de Devoción Activo",
+      "branchFilterLabel": "Filtrar rama de Ciencia",
+      "allBranches": "Todas las ramas",
+      "levelLabel": "Niv. {current} / {max}",
+      "requiresEra": "Era {era}",
+      "requiresAcademy": "Academia Niv. {level}",
+      "requiresTemple": "Templo Niv. {level}",
+      "requiresPrereq": "{name} Niv. {level}",
+      "researchCta": "Investigar",
+      "performRiteCta": "Celebrar Rito",
+      "queuedBadge": "En curso",
+      "maxedBadge": "Máximo",
+      "lockedBadge": "Bloqueado",
+      "pantheonTitle": "Tu Panteón Divino",
+      "pantheonSubtitle": "1 Dios Mayor permanente y hasta 3 Dioses Menores compartidos por cuenta al alcanzar Eras II, III y IV.",
+      "majorPatronLabel": "Patrón Mayor",
+      "minorSlotLabel": "Ranura Era {roman}",
+      "minorSlotLocked": "Bloqueado hasta Era {roman}",
+      "minorSlotChoices": "Opciones: {a} / {b}",
+      "ascendShortcut": "Ascender Era",
+      "devotionTitle": "Ritos de Devoción",
+      "devotionSubtitle": "Progreso espiritual del imperio pagado exclusivamente con Fe — nunca comprable con Ambrosía.",
+      "realmCrossingKey": "Llave entre Reinos",
+      "divinePowersTitle": "Poderes Divinos",
+      "divinePowersSubtitle": "Invoca bendiciones activas de tus Dioses Menores usando Fe. La recarga se comparte en toda tu cuenta.",
+      "ownedFilter": "Todos ({count})",
+      "ownedOnly": "Jurados ({count})",
+      "ownedBadge": "Jurado",
+      "unownedBadge": "No jurado",
+      "phase2Badge": "Objetivo Fase 2",
+      "activeBuffBadge": "Activo · {time}",
+      "cooldownBadge": "Recarga · {time}",
+      "invokeCta": "Invocar",
+      "inspectCta": "Ver detalle",
+      "durationLabel": "Duración {time}",
+      "cooldownLabel": "Recarga {time}",
+      "instantLabel": "Instantáneo"
+    },
+    "divinePowerModal": {
+      "eyebrow": "Invocación Sagrada",
+      "title": "Invocar Poder Divino",
+      "targetPolis": "Polis Objetivo",
+      "costLabel": "Coste de Fe",
+      "durationLabel": "Duración",
+      "cooldownLabel": "Recarga de Cuenta",
+      "effectLabel": "Efecto",
+      "scopeLabel": "Alcance",
+      "faithAvailable": "Disponible: {current} Fe",
+      "contractNotice": "Este poder afecta flotas, expediciones, santuarios o polis rivales y se habilitará en vivo junto al motor de mapa y combate de la Fase 2.",
+      "confirmCta": "Invocar {name}",
+      "invoking": "Invocando...",
+      "closeCta": "Cerrar"
+    },
+    "errors": {
+      "MAX_ERA_REACHED": "Esta polis ya se encuentra en la Era máxima.",
+      "BUILDING_REQUIREMENT_NOT_MET": "Aún faltan niveles de edificio requeridos.",
+      "INSUFFICIENT_RESOURCES": "Recursos insuficientes.",
+      "MINOR_GOD_CHOICE_REQUIRED": "Debes elegir uno de los dos Dioses Menores para ascender esta Era.",
+      "INVALID_MINOR_GOD_CHOICE": "Ese Dios Menor no corresponde al emparejamiento de tu Dios Mayor en esta Era.",
+      "MINOR_GOD_ALREADY_CHOSEN": "Ya has sellado un pacto permanente con un Dios Menor en esta Era.",
+      "QUEUE_FULL": "Esta rama ya tiene una investigación en curso.",
+      "MAX_LEVEL_REACHED": "Ya alcanzó el nivel máximo.",
+      "ERA_REQUIREMENT_NOT_MET": "Esta polis debe ascender primero a una Era superior.",
+      "ACADEMY_REQUIREMENT_NOT_MET": "Mejora primero la Academia.",
+      "TEMPLE_REQUIREMENT_NOT_MET": "Mejora primero el Templo.",
+      "PREREQUISITE_NOT_MET": "Faltan investigaciones previas requeridas.",
+      "INSUFFICIENT_FAITH": "No hay suficiente Fe en esta polis.",
+      "MINOR_GOD_NOT_OWNED": "Tu cuenta no tiene pacto con ese Dios Menor.",
+      "TARGET_SYSTEM_NOT_AVAILABLE": "Este poder requiere el sistema de objetivos de mapa/combate de la Fase 2.",
+      "ON_COOLDOWN": "Este Poder Divino está en recarga.",
+      "ALREADY_ACTIVE": "Este Poder Divino ya está activo en esta polis.",
+      "GENERIC": "No se pudo completar la acción."
+    },
+    "toasts": {
+      "eraAscended": "¡{polis} ascendió a {era}!",
+      "scienceQueued": "{name} (Niv. {level}) en investigación",
+      "scienceCanceled": "Ciencia cancelada · 80% reembolsado",
+      "scienceCompleted": "¡Ciencia {name} alcanzó el Niv. {level}!",
+      "devotionQueued": "Rito {name} (Niv. {level}) iniciado",
+      "devotionCanceled": "Devoción cancelada · 80% de Fe reembolsado",
+      "devotionCompleted": "¡Devoción {name} alcanzó el Niv. {level}!",
+      "powerCast": "¡{name} invocado en {polis}!",
+      "powerExpired": "{name} ha expirado."
+    }
   }
 }

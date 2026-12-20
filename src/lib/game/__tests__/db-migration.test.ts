@@ -180,6 +180,65 @@ describe('dual-DB schema bootstrap and idempotent migration', () => {
     expect(levelMap.get('MARKET')).toBe(0);
     expect(levelMap.get('WALL')).toBe(0);
 
+    // Phase 1 progression tables exist with text IDs and zero new pgEnums
+    const progressionTables = await client.query<{ table_name: string }>(`
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name IN (
+          'user_minor_gods',
+          'user_techs',
+          'user_devotions',
+          'research_queues',
+          'active_divine_powers',
+          'divine_power_cooldowns'
+        )
+      ORDER BY table_name;
+    `);
+    expect(progressionTables.rows.map((r) => r.table_name)).toEqual([
+      'active_divine_powers',
+      'divine_power_cooldowns',
+      'research_queues',
+      'user_devotions',
+      'user_minor_gods',
+      'user_techs',
+    ]);
+
+    const progressionColTypes = await client.query<{
+      table_name: string;
+      column_name: string;
+      udt_name: string;
+    }>(`
+      SELECT table_name, column_name, udt_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND (
+          (table_name = 'user_minor_gods' AND column_name = 'minor_god_id') OR
+          (table_name = 'user_techs' AND column_name = 'tech_id') OR
+          (table_name = 'user_devotions' AND column_name = 'devotion_id') OR
+          (table_name = 'research_queues' AND column_name IN ('track', 'target_id')) OR
+          (table_name = 'active_divine_powers' AND column_name = 'power_id') OR
+          (table_name = 'divine_power_cooldowns' AND column_name = 'power_id')
+        );
+    `);
+    expect(progressionColTypes.rows).toHaveLength(7);
+    for (const row of progressionColTypes.rows) {
+      expect(row.udt_name).toBe('text');
+    }
+
+    const enumRows = await client.query<{ typname: string }>(`
+      SELECT t.typname
+      FROM pg_type t
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE n.nspname = 'public' AND t.typtype = 'e'
+      ORDER BY t.typname;
+    `);
+    expect(enumRows.rows.map((r) => r.typname)).not.toContain('minor_god_type');
+    expect(enumRows.rows.map((r) => r.typname)).not.toContain('tech_type');
+    expect(enumRows.rows.map((r) => r.typname)).not.toContain('devotion_type');
+    expect(enumRows.rows.map((r) => r.typname)).not.toContain('divine_power_type');
+    expect(enumRows.rows.map((r) => r.typname)).not.toContain('research_track');
+
     await client.close();
   });
 
@@ -202,6 +261,18 @@ describe('dual-DB schema bootstrap and idempotent migration', () => {
       night_truce_enabled: false,
       night_truce_mode: 'OFF',
     });
+
+    const enumRows = await client.query<{ typname: string }>(`
+      SELECT t.typname
+      FROM pg_type t
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE n.nspname = 'public' AND t.typtype = 'e'
+      ORDER BY t.typname;
+    `);
+    expect(enumRows.rows.map((r) => r.typname)).toEqual([
+      'locale_type',
+      'user_role',
+    ]);
 
     await client.close();
   });

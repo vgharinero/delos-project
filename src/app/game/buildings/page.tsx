@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowUp, Clock, Lock, X } from 'lucide-react';
-import type { BuildingType } from '@/db/schema';
+import { ArrowRight, ArrowUp, Clock, Crown, Lock, X } from 'lucide-react';
+import type { BuildingType, EraNumber } from '@/db/schema';
+import { EraAscensionModal } from '@/components/EraAscensionModal';
 import { getBuildingArtPath, RESOURCE_ART } from '@/lib/game/art';
 import {
   BUILDINGS,
@@ -114,12 +116,15 @@ function buildingMetric(type: BuildingType, level: number): { label: string; val
 }
 
 export default function BuildingsPage() {
+  const router = useRouter();
   const tBld = useTranslations('buildings');
   const tCommon = useTranslations('common');
   const tGods = useTranslations('gods');
+  const tProg = useTranslations('progression');
 
   const {
     snapshot,
+    progression,
     liveResources,
     nowMs,
     busyAction,
@@ -133,6 +138,25 @@ export default function BuildingsPage() {
   const [stageTab, setStageTab] = useState<StageTab>('edificios');
   const [category, setCategory] = useState<FilterCategory>('all');
   const [expandedType, setExpandedType] = useState<BuildingType | null>(null);
+  const [eraModalOpen, setEraModalOpen] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('ascend') === '1') {
+      const raf = window.requestAnimationFrame(() => setEraModalOpen(true));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, []);
+
+  const eraIdByNum: Record<EraNumber, 'ARCHAIC' | 'CLASSICAL' | 'HEROIC' | 'MYTHIC'> = {
+    1: 'ARCHAIC',
+    2: 'CLASSICAL',
+    3: 'HEROIC',
+    4: 'MYTHIC',
+  };
+  const currentEraId = eraIdByNum[snapshot.era];
+  const nextEraId = snapshot.nextEra ? eraIdByNum[snapshot.nextEra] : null;
+  const eraEval = progression?.eraAscension;
 
   const stageTabItems: TabItem<StageTab>[] = useMemo(
     () => [
@@ -227,9 +251,80 @@ export default function BuildingsPage() {
         )}
       </div>
 
-      {/* TAB 1: EDIFICIOS — Art-forward cards + In-place expansion */}
+      {/* TAB 1: EDIFICIOS — Era Banner + Art-forward cards + In-place expansion */}
       {stageTab === 'edificios' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch">
+        <div className="space-y-3.5">
+          {/* Agora Era Ascension Banner */}
+          <Surface
+            tier={snapshot.canAscendEra ? 'gilded' : 'frame'}
+            elevation="surface"
+            className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-[2px] border border-[var(--ds-border-gilded)] bg-[var(--ds-recessed)] flex items-center justify-center shrink-0">
+                <Crown className="w-5 h-5 text-[var(--ds-gold-bright)]" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="ds-eyebrow text-[var(--ds-gold)]">
+                    {tProg('eraBanner.eyebrow')}
+                  </span>
+                  {nextEraId ? (
+                    <Badge
+                      tone={snapshot.canAscendEra ? 'olive' : 'ochre'}
+                      dot
+                      pulse={snapshot.canAscendEra}
+                    >
+                      {snapshot.canAscendEra
+                        ? tProg('eraBanner.readyBadge')
+                        : tProg('eraBanner.needsReqs')}
+                    </Badge>
+                  ) : (
+                    <Badge tone="gold">{tProg('eraBanner.maxReached')}</Badge>
+                  )}
+                </div>
+                <div className="ds-title text-xl text-[var(--ds-ink)] leading-tight">
+                  {tProg('eraBanner.currentLabel', {
+                    roman: tProg(`eras.${currentEraId}.roman`),
+                    name: tProg(`eras.${currentEraId}.name`),
+                  })}
+                  {nextEraId && (
+                    <span className="text-[var(--ds-ink-muted)] text-base font-normal ml-2">
+                      ·{' '}
+                      {tProg('eraBanner.nextLabel', {
+                        roman: tProg(`eras.${nextEraId}.roman`),
+                        name: tProg(`eras.${nextEraId}.name`),
+                      })}
+                    </span>
+                  )}
+                </div>
+                {eraEval?.needsMinorGodChoice && nextEraId && (
+                  <p className="text-[11px] text-[var(--ds-gold-bright)]">
+                    {tProg('eraModal.minorGodSubtitle', {
+                      majorGod: tGods(`${snapshot.god}.name`),
+                      roman: tProg(`eras.${nextEraId}.roman`),
+                    })}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <Button
+              variant={snapshot.canAscendEra ? 'primary' : 'secondary'}
+              size="md"
+              onClick={() => setEraModalOpen(true)}
+              className="min-h-[44px] shrink-0"
+            >
+              <Crown className="w-4 h-4" />
+              <span>
+                {nextEraId
+                  ? tProg('eraBanner.openModal')
+                  : tProg('eraBanner.viewEra')}
+              </span>
+            </Button>
+          </Surface>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 items-stretch">
           {visibleBuildings.map((b) => {
             const def = BUILDINGS[b.type];
             const name = tBld(`items.${b.type}.name`);
@@ -643,20 +738,33 @@ export default function BuildingsPage() {
               </Surface>
             );
           })}
+          </div>
         </div>
       )}
 
-      {/* TAB 2: INVESTIGACIÓN — Clean placeholder ready for gameplay MD rules */}
+      {/* TAB 2: INVESTIGACIÓN — Localized bridge to /game/research */}
       {stageTab === 'investigacion' && (
-        <Surface tier="frame" elevation="surface" className="p-8 text-center space-y-2">
-          <div className="ds-eyebrow text-[var(--ds-lapis-soft)]">Academia del Ágora</div>
+        <Surface tier="gilded" elevation="surface" className="p-8 text-center space-y-3">
+          <div className="ds-eyebrow text-[var(--ds-lapis-soft)]">
+            {tProg('researchPage.eyebrow')}
+          </div>
           <h2 className="ds-title text-2xl text-[var(--ds-ink)]">
-            Árbol de Saber pendiente de definición
+            {tProg('researchPage.bridgeTitle')}
           </h2>
           <p className="ds-body text-sm text-[var(--ds-ink-muted)] max-w-lg mx-auto">
-            La estructura visual y la cola dedicada ya están listas. En cuanto definas las ramas de
-            investigación en tus documentos de jugabilidad, se conectarán aquí con la misma gramática.
+            {tProg('researchPage.bridgeDesc')}
           </p>
+          <div className="pt-1">
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => router.push('/game/research')}
+              className="min-h-[44px]"
+            >
+              <span>{tProg('researchPage.bridgeCta')}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </div>
         </Surface>
       )}
 
@@ -764,6 +872,11 @@ export default function BuildingsPage() {
           </Surface>
         </div>
       )}
+
+      <EraAscensionModal
+        open={eraModalOpen}
+        onClose={() => setEraModalOpen(false)}
+      />
     </div>
   );
 }

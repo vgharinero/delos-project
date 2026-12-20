@@ -1,15 +1,26 @@
-import { and, asc, eq } from 'drizzle-orm';
-import { ensureDatabaseReady } from '@/db';
+import { and, asc, eq, gt, isNull, lte, or } from 'drizzle-orm';
+import { ensureDatabaseReady, type DelosDatabase } from '@/db';
 import {
+  activeDivinePowers,
   buildingQueues,
   buildings,
+  divinePowerCooldowns,
   polises,
+  researchQueues,
   serverConfig,
+  userDevotions,
+  userMinorGods,
+  userTechs,
   users,
   type BuildingType,
+  type DevotionId,
+  type DivinePowerId,
   type EraNumber,
   type GodType,
+  type MinorGodId,
   type RealmType,
+  type ResearchTrack,
+  type TechId,
 } from '@/db/schema';
 import {
   ALL_BUILDINGS,
@@ -25,9 +36,24 @@ import {
   getUpgradeDurationSeconds,
   type BuildingLevelMap,
   type PolisConstraintsSummary,
+  type PolisEconomyBreakdowns,
+  type PolisEconomyOptions,
   type ResourcePoolState,
 } from './engine';
-import { parseBuildingId } from './registries';
+import {
+  evaluateEraAscension,
+  type DevotionLevelMap,
+  type MinorGodChoiceMap,
+  type MinorGodEra,
+  type TechLevelMap,
+} from './progression';
+import {
+  parseBuildingId,
+  parseDevotionId,
+  parseDivinePowerId,
+  parseTechId,
+  MinorGodIdSchema,
+} from './registries';
 
 export type BuildingSnapshot = {
   type: BuildingType;
@@ -49,15 +75,58 @@ export type QueueItemSnapshot = {
   completesAt: string;
 };
 
+export type ResearchQueueItemSnapshot = {
+  id: string;
+  polisId: string;
+  track: ResearchTrack;
+  targetId: string;
+  targetLevel: number;
+  startedAt: string;
+  completesAt: string;
+};
+
+export type ActiveDivinePowerSnapshot = {
+  id: string;
+  polisId: string | null;
+  powerId: DivinePowerId;
+  startedAt: string;
+  expiresAt: string;
+};
+
+export type DivinePowerCooldownSnapshot = {
+  powerId: DivinePowerId;
+  readyAt: string;
+};
+
+export type UserMinorGodSnapshot = {
+  era: MinorGodEra;
+  minorGodId: MinorGodId;
+  chosenAt: string;
+};
+
+export type UserProgressionState = {
+  minorGods: UserMinorGodSnapshot[];
+  minorGodsByEra: MinorGodChoiceMap;
+  minorGodIds: MinorGodId[];
+  techLevels: TechLevelMap;
+  devotionLevels: DevotionLevelMap;
+  researchQueue: ResearchQueueItemSnapshot[];
+  activeDivinePowers: ActiveDivinePowerSnapshot[];
+  divinePowerCooldowns: DivinePowerCooldownSnapshot[];
+};
+
 export type PolisSnapshot = {
   id: string;
   name: string;
   isCapital: boolean;
   realm: RealmType;
   era: EraNumber;
+  canAscendEra: boolean;
+  nextEra: EraNumber | null;
   q: number;
   r: number;
   god: GodType;
+  minorGods: MinorGodId[];
   ambrosia: number;
   lastSyncedAt: string;
   resources: Record<ResourceKey, number>;
@@ -66,8 +135,11 @@ export type PolisSnapshot = {
   protectedStorage: Record<CoreResourceKey, number>;
   protectedStorageRatio: number;
   constraints: PolisConstraintsSummary;
+  economyBreakdowns: PolisEconomyBreakdowns;
   buildings: BuildingSnapshot[];
   queue: QueueItemSnapshot[];
+  researchQueue: ResearchQueueItemSnapshot[];
+  activeDivinePowers: ActiveDivinePowerSnapshot[];
   serverSpeed: {
     universeName: string;
     resourceSpeed: number;
@@ -76,10 +148,243 @@ export type PolisSnapshot = {
   };
 };
 
+function parseEraNumber(value: number): EraNumber {
+  if (value === 2 || value === 3 || value === 4) return value;
+  return 1;
+}
+
+function parseMinorGodId(value: string): MinorGodId | null {
+  const result = MinorGodIdSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
+
+export async function syncUserProgression(
+  userId: string,
+  options?: { db?: DelosDatabase; now?: Date }
+): Promise<UserProgressionState> {
+  const db = options?.db ?? (await ensureDatabaseReady());
+  const now = options?.now ?? new Date();
+
+  // 1. Lazily complete due research queues (idempotent conditional delete)
+  const dueQueueRows = await db
+    .select()
+    .from(researchQueues)
+    .where(
+      and(eq(researchQueues.userId, userId), lte(researchQueues.completesAt, now))
+    )
+    .orderBy(asc(researchQueues.completesAt));
+
+  for (const item of dueQueueRows) {
+    const deleted = await db
+      .delete(researchQueues)
+      .where(
+        and(eq(researchQueues.id, item.id), lte(researchQueues.completesAt, now))
+      )
+      .returning();
+
+    if (deleted.length === 0) continue;
+
+    if (item.track === 'science') {
+      const techId = parseTechId(item.targetId);
+      if (!techId) continue;
+
+      const [existing] = await db
+        .select()
+        .from(userTechs)
+        .where(and(eq(userTechs.userId, userId), eq(userTechs.techId, techId)))
+        .limit(1);
+
+      if (existing) {
+        const nextLevel = Math.max(existing.level, item.targetLevel);
+        await db
+          .update(userTechs)
+          .set({ level: nextLevel, updatedAt: now })
+          .where(eq(userTechs.id, existing.id));
+      } else {
+        await db
+          .insert(userTechs)
+          .values({
+            id: crypto.randomUUID(),
+            userId,
+            techId,
+            level: item.targetLevel,
+            updatedAt: now,
+          })
+          .onConflictDoNothing();
+      }
+    } else if (item.track === 'devotion') {
+      const devotionId = parseDevotionId(item.targetId);
+      if (!devotionId) continue;
+
+      const [existing] = await db
+        .select()
+        .from(userDevotions)
+        .where(
+          and(
+            eq(userDevotions.userId, userId),
+            eq(userDevotions.devotionId, devotionId)
+          )
+        )
+        .limit(1);
+
+      if (existing) {
+        const nextLevel = Math.max(existing.level, item.targetLevel);
+        await db
+          .update(userDevotions)
+          .set({ level: nextLevel, updatedAt: now })
+          .where(eq(userDevotions.id, existing.id));
+      } else {
+        await db
+          .insert(userDevotions)
+          .values({
+            id: crypto.randomUUID(),
+            userId,
+            devotionId,
+            level: item.targetLevel,
+            updatedAt: now,
+          })
+          .onConflictDoNothing();
+      }
+    }
+  }
+
+  // 2. Lazily expire divine power buffs and cooldowns
+  await db
+    .delete(activeDivinePowers)
+    .where(
+      and(
+        eq(activeDivinePowers.userId, userId),
+        lte(activeDivinePowers.expiresAt, now)
+      )
+    );
+
+  await db
+    .delete(divinePowerCooldowns)
+    .where(
+      and(
+        eq(divinePowerCooldowns.userId, userId),
+        lte(divinePowerCooldowns.readyAt, now)
+      )
+    );
+
+  // 3. Load current progression state
+  const [
+    minorGodRows,
+    techRows,
+    devotionRows,
+    activeQueueRows,
+    activePowerRows,
+    cooldownRows,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(userMinorGods)
+      .where(eq(userMinorGods.userId, userId))
+      .orderBy(asc(userMinorGods.era)),
+    db.select().from(userTechs).where(eq(userTechs.userId, userId)),
+    db.select().from(userDevotions).where(eq(userDevotions.userId, userId)),
+    db
+      .select()
+      .from(researchQueues)
+      .where(eq(researchQueues.userId, userId))
+      .orderBy(asc(researchQueues.completesAt)),
+    db
+      .select()
+      .from(activeDivinePowers)
+      .where(eq(activeDivinePowers.userId, userId))
+      .orderBy(asc(activeDivinePowers.expiresAt)),
+    db
+      .select()
+      .from(divinePowerCooldowns)
+      .where(eq(divinePowerCooldowns.userId, userId))
+      .orderBy(asc(divinePowerCooldowns.readyAt)),
+  ]);
+
+  const minorGods: UserMinorGodSnapshot[] = [];
+  const minorGodsByEra: MinorGodChoiceMap = {};
+  const minorGodIds: MinorGodId[] = [];
+
+  for (const row of minorGodRows) {
+    const validMinor = parseMinorGodId(row.minorGodId);
+    if (!validMinor) continue;
+    if (row.era !== 2 && row.era !== 3 && row.era !== 4) continue;
+    minorGods.push({
+      era: row.era,
+      minorGodId: validMinor,
+      chosenAt: row.chosenAt.toISOString(),
+    });
+    minorGodsByEra[row.era] = validMinor;
+    minorGodIds.push(validMinor);
+  }
+
+  const techLevels: TechLevelMap = {};
+  for (const row of techRows) {
+    const validTech = parseTechId(row.techId);
+    if (validTech && row.level > 0) {
+      techLevels[validTech as TechId] = row.level;
+    }
+  }
+
+  const devotionLevels: DevotionLevelMap = {};
+  for (const row of devotionRows) {
+    const validDevotion = parseDevotionId(row.devotionId);
+    if (validDevotion && row.level > 0) {
+      devotionLevels[validDevotion as DevotionId] = row.level;
+    }
+  }
+
+  const researchQueue: ResearchQueueItemSnapshot[] = activeQueueRows.map((q) => ({
+    id: q.id,
+    polisId: q.polisId,
+    track: q.track,
+    targetId: q.targetId,
+    targetLevel: q.targetLevel,
+    startedAt: q.startedAt.toISOString(),
+    completesAt: q.completesAt.toISOString(),
+  }));
+
+  const activePowers: ActiveDivinePowerSnapshot[] = [];
+  for (const row of activePowerRows) {
+    const validPower = parseDivinePowerId(row.powerId);
+    if (!validPower) continue;
+    activePowers.push({
+      id: row.id,
+      polisId: row.polisId,
+      powerId: validPower,
+      startedAt: row.startedAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+    });
+  }
+
+  const cooldowns: DivinePowerCooldownSnapshot[] = [];
+  for (const row of cooldownRows) {
+    const validPower = parseDivinePowerId(row.powerId);
+    if (!validPower) continue;
+    cooldowns.push({
+      powerId: validPower,
+      readyAt: row.readyAt.toISOString(),
+    });
+  }
+
+  return {
+    minorGods,
+    minorGodsByEra,
+    minorGodIds,
+    techLevels,
+    devotionLevels,
+    researchQueue,
+    activeDivinePowers: activePowers,
+    divinePowerCooldowns: cooldowns,
+  };
+}
+
 export async function syncPolisState(
-  polisId: string
+  polisId: string,
+  options?: { db?: DelosDatabase; now?: Date }
 ): Promise<PolisSnapshot | null> {
-  const db = await ensureDatabaseReady();
+  const db = options?.db ?? (await ensureDatabaseReady());
+  const now = options?.now ?? new Date();
+  const nowMs = now.getTime();
 
   const [polis] = await db
     .select()
@@ -89,17 +394,54 @@ export async function syncPolisState(
 
   if (!polis) return null;
 
-  const [owner] = await db
+  // Read any divine powers overlapping (lastSyncedAt, now] BEFORE cleanup deletes expired ones
+  const overlappingPowerRows = await db
     .select()
-    .from(users)
-    .where(eq(users.id, polis.userId))
-    .limit(1);
+    .from(activeDivinePowers)
+    .where(
+      and(
+        eq(activeDivinePowers.userId, polis.userId),
+        or(
+          eq(activeDivinePowers.polisId, polis.id),
+          isNull(activeDivinePowers.polisId)
+        ),
+        gt(activeDivinePowers.expiresAt, polis.lastSyncedAt)
+      )
+    );
 
-  const [config] = await db
-    .select()
-    .from(serverConfig)
-    .where(eq(serverConfig.id, 'default'))
-    .limit(1);
+  const overlappingPowers = overlappingPowerRows
+    .map((row) => {
+      const powerId = parseDivinePowerId(row.powerId);
+      if (!powerId) return null;
+      return {
+        powerId,
+        startedAtMs: row.startedAt.getTime(),
+        expiresAtMs: row.expiresAt.getTime(),
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  const [owner, config, progression, buildingRows, queueRows] = await Promise.all([
+    db
+      .select()
+      .from(users)
+      .where(eq(users.id, polis.userId))
+      .limit(1)
+      .then((rows) => rows[0]),
+    db
+      .select()
+      .from(serverConfig)
+      .where(eq(serverConfig.id, 'default'))
+      .limit(1)
+      .then((rows) => rows[0]),
+    syncUserProgression(polis.userId, { db, now }),
+    db.select().from(buildings).where(eq(buildings.polisId, polis.id)),
+    db
+      .select()
+      .from(buildingQueues)
+      .where(eq(buildingQueues.polisId, polis.id))
+      .orderBy(asc(buildingQueues.completesAt)),
+  ]);
 
   const speedConfig = {
     universeName: config?.universeName ?? 'Delos I',
@@ -109,14 +451,7 @@ export async function syncPolisState(
   };
 
   const god = owner?.god ?? 'ZEUS';
-  const polisEra: EraNumber =
-    polis.era === 2 || polis.era === 3 || polis.era === 4 ? polis.era : 1;
-  const economyOptions = { realm: polis.realm };
-
-  const buildingRows = await db
-    .select()
-    .from(buildings)
-    .where(eq(buildings.polisId, polis.id));
+  const polisEra = parseEraNumber(polis.era);
 
   const levels: BuildingLevelMap = {};
   for (const row of buildingRows) {
@@ -126,13 +461,22 @@ export async function syncPolisState(
     }
   }
 
-  const queueRows = await db
-    .select()
-    .from(buildingQueues)
-    .where(eq(buildingQueues.polisId, polis.id))
-    .orderBy(asc(buildingQueues.completesAt));
+  const activePowersAt = (timestampMs: number): DivinePowerId[] =>
+    overlappingPowers
+      .filter((p) => p.startedAtMs <= timestampMs && p.expiresAtMs > timestampMs)
+      .map((p) => p.powerId);
 
-  const now = new Date();
+  const buildEconomyOptions = (
+    activePowers: DivinePowerId[]
+  ): PolisEconomyOptions => ({
+    realm: polis.realm,
+    era: polisEra,
+    minorGods: progression.minorGodIds,
+    techLevels: progression.techLevels,
+    devotionLevels: progression.devotionLevels,
+    activeDivinePowers: activePowers,
+  });
+
   let cursorMs = polis.lastSyncedAt.getTime();
   let pool: ResourcePoolState = {
     wood: polis.wood,
@@ -148,7 +492,7 @@ export async function syncPolisState(
   };
 
   const remainingQueue: typeof queueRows = [];
-  let hasCompletedItems = false;
+  const dueBuildsByMs = new Map<number, typeof queueRows>();
 
   for (const item of queueRows) {
     const validType = parseBuildingId(item.buildingType);
@@ -156,27 +500,40 @@ export async function syncPolisState(
       remainingQueue.push(item);
       continue;
     }
-
     const completeMs = item.completesAt.getTime();
-    if (completeMs <= now.getTime()) {
-      hasCompletedItems = true;
-      const economyAtStep = computePolisEconomy(
-        levels,
-        god,
-        speedConfig,
-        pool.faith,
-        economyOptions
-      );
-      if (completeMs > cursorMs) {
-        pool = advanceResources(
-          pool,
-          economyAtStep.ratesPerHour,
-          economyAtStep.storageCapacity,
-          completeMs - cursorMs
-        );
-        cursorMs = completeMs;
-      }
+    if (completeMs <= nowMs) {
+      const bucket = dueBuildsByMs.get(completeMs) ?? [];
+      bucket.push(item);
+      dueBuildsByMs.set(completeMs, bucket);
+    } else {
+      remainingQueue.push(item);
+    }
+  }
 
+  const breakpointSet = new Set<number>();
+  for (const ms of dueBuildsByMs.keys()) {
+    if (ms > cursorMs && ms <= nowMs) {
+      breakpointSet.add(ms);
+    }
+  }
+  for (const power of overlappingPowers) {
+    if (power.expiresAtMs > cursorMs && power.expiresAtMs <= nowMs) {
+      breakpointSet.add(power.expiresAtMs);
+    }
+  }
+  const breakpoints = Array.from(breakpointSet).sort((a, b) => a - b);
+
+  // Apply any builds already past cursorMs before advancing
+  const preCursorKeys = Array.from(dueBuildsByMs.keys())
+    .filter((ms) => ms <= cursorMs)
+    .sort((a, b) => a - b);
+  let hasCompletedItems = false;
+
+  const applyCompletedBuilds = async (items: typeof queueRows) => {
+    for (const item of items) {
+      const validType = parseBuildingId(item.buildingType);
+      if (!validType) continue;
+      hasCompletedItems = true;
       const nextLevel = Math.max(levels[validType] ?? 0, item.targetLevel);
       levels[validType] = nextLevel;
 
@@ -189,38 +546,72 @@ export async function syncPolisState(
             and(eq(buildings.polisId, polis.id), eq(buildings.type, validType))
           );
       } else {
-        await db.insert(buildings).values({
-          id: crypto.randomUUID(),
-          polisId: polis.id,
-          type: validType,
-          level: nextLevel,
-        });
+        await db
+          .insert(buildings)
+          .values({
+            id: crypto.randomUUID(),
+            polisId: polis.id,
+            type: validType,
+            level: nextLevel,
+          })
+          .onConflictDoNothing();
       }
-
       await db.delete(buildingQueues).where(eq(buildingQueues.id, item.id));
-    } else {
-      remainingQueue.push(item);
+    }
+  };
+
+  for (const ms of preCursorKeys) {
+    await applyCompletedBuilds(dueBuildsByMs.get(ms) ?? []);
+  }
+
+  for (const bpMs of breakpoints) {
+    if (bpMs > cursorMs) {
+      const economyAtStep = computePolisEconomy(
+        levels,
+        god,
+        speedConfig,
+        pool.faith,
+        buildEconomyOptions(activePowersAt(cursorMs))
+      );
+      pool = advanceResources(
+        pool,
+        economyAtStep.ratesPerHour,
+        economyAtStep.storageCapacity,
+        bpMs - cursorMs
+      );
+      cursorMs = bpMs;
+    }
+
+    const buildsAtBp = dueBuildsByMs.get(bpMs);
+    if (buildsAtBp && buildsAtBp.length > 0) {
+      await applyCompletedBuilds(buildsAtBp);
     }
   }
 
-  const finalEconomy = computePolisEconomy(
-    levels,
-    god,
-    speedConfig,
-    pool.faith,
-    economyOptions
-  );
-  if (now.getTime() > cursorMs) {
+  if (nowMs > cursorMs) {
+    const economyAtTail = computePolisEconomy(
+      levels,
+      god,
+      speedConfig,
+      pool.faith,
+      buildEconomyOptions(activePowersAt(cursorMs))
+    );
     pool = advanceResources(
       pool,
-      finalEconomy.ratesPerHour,
-      finalEconomy.storageCapacity,
-      now.getTime() - cursorMs
+      economyAtTail.ratesPerHour,
+      economyAtTail.storageCapacity,
+      nowMs - cursorMs
     );
   }
 
+  const currentPolisPowers = progression.activeDivinePowers.filter(
+    (p) => p.polisId === null || p.polisId === polis.id
+  );
+  const currentPolisPowerIds = currentPolisPowers.map((p) => p.powerId);
+  const currentEconomyOptions = buildEconomyOptions(currentPolisPowerIds);
+
   // Persist synchronized resources whenever elapsed time >= 1s or queue completed
-  if (hasCompletedItems || now.getTime() - polis.lastSyncedAt.getTime() >= 1000) {
+  if (hasCompletedItems || nowMs - polis.lastSyncedAt.getTime() >= 1000) {
     await db
       .update(polises)
       .set({
@@ -244,9 +635,24 @@ export async function syncPolisState(
     god,
     speedConfig,
     pool.faith,
-    economyOptions
+    currentEconomyOptions
   );
   const agoraLevel = levels.AGORA ?? 1;
+
+  const eraEvaluation = evaluateEraAscension({
+    currentEra: polisEra,
+    levels,
+    resources: {
+      wood: pool.wood,
+      stone: pool.stone,
+      grain: pool.grain,
+      gold: pool.gold,
+    },
+    majorGod: god,
+    existingMinorGods: progression.minorGodsByEra,
+    buildSpeed: speedConfig.buildSpeed,
+    validateChoice: false,
+  });
 
   const buildingSnapshots: BuildingSnapshot[] = ALL_BUILDINGS.map((def) => {
     const currentLevel = levels[def.id] ?? 0;
@@ -280,7 +686,7 @@ export async function syncPolisState(
         god,
         speedConfig.buildSpeed,
         agoraLevel,
-        economyOptions
+        currentEconomyOptions
       ),
       canBuild:
         eraMet &&
@@ -299,9 +705,12 @@ export async function syncPolisState(
     isCapital: polis.isCapital,
     realm: polis.realm,
     era: polisEra,
+    canAscendEra: eraEvaluation.canAscend,
+    nextEra: eraEvaluation.nextEra,
     q: polis.q,
     r: polis.r,
     god,
+    minorGods: progression.minorGodIds,
     ambrosia: owner?.ambrosia ?? 50,
     lastSyncedAt: now.toISOString(),
     resources: {
@@ -316,6 +725,7 @@ export async function syncPolisState(
     protectedStorage: updatedEconomy.protectedStorage,
     protectedStorageRatio: updatedEconomy.protectedStorageRatio,
     constraints: updatedEconomy.constraints,
+    economyBreakdowns: updatedEconomy.breakdowns,
     buildings: buildingSnapshots,
     queue: remainingQueue.map((q) => ({
       id: q.id,
@@ -324,6 +734,8 @@ export async function syncPolisState(
       startedAt: q.startedAt.toISOString(),
       completesAt: q.completesAt.toISOString(),
     })),
+    researchQueue: progression.researchQueue,
+    activeDivinePowers: currentPolisPowers,
     serverSpeed: speedConfig,
   };
 }

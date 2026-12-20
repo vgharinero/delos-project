@@ -1,8 +1,15 @@
 import {
+  DEVOTION_REGISTRY,
+  DIVINE_POWER_REGISTRY,
   MAJOR_GOD_REGISTRY,
   MINOR_GOD_REGISTRY,
   MODIFIER_SOURCE_ORDER,
   REALM_REGISTRY,
+  TECH_REGISTRY,
+  getEraByNumber,
+  type DevotionId,
+  type DivinePowerId,
+  type EraNumber,
   type MajorGodId,
   type MinorGodId,
   type ModifierOperation,
@@ -10,6 +17,7 @@ import {
   type ModifierSpec,
   type ModifierTarget,
   type RealmId,
+  type TechId,
 } from './registries';
 
 export type ModifierEntry = ModifierSpec & {
@@ -47,11 +55,26 @@ export type ModifierContext = {
   majorGod?: MajorGodId;
   minorGods?: MinorGodId[];
   realm?: RealmId;
+  era?: EraNumber;
+  techLevels?: Partial<Record<TechId, number>>;
+  devotionLevels?: Partial<Record<DevotionId, number>>;
+  activeDivinePowers?: DivinePowerId[];
   extraModifiers?: ModifierEntry[];
 };
 
 export function getModifierSourceRank(source: ModifierSource): number {
   return MODIFIER_SOURCE_ORDER.indexOf(source);
+}
+
+function scaleModifierValue(
+  operation: ModifierOperation,
+  perLevel: number,
+  level: number
+): number {
+  if (operation === 'add') {
+    return perLevel * level;
+  }
+  return Math.max(0.25, 1 + perLevel * level);
 }
 
 export function collectModifiersForContext(ctx: ModifierContext): ModifierEntry[] {
@@ -91,6 +114,67 @@ export function collectModifiersForContext(ctx: ModifierContext): ModifierEntry[
         entries.push({
           ...spec,
           source: 'realm',
+          sourceId: def.id,
+        });
+      }
+    }
+  }
+
+  if (ctx.era) {
+    const eraDef = getEraByNumber(ctx.era);
+    for (const spec of eraDef.modifiers) {
+      entries.push({
+        ...spec,
+        source: 'era',
+        sourceId: eraDef.id,
+      });
+    }
+  }
+
+  if (ctx.techLevels) {
+    for (const [rawId, level] of Object.entries(ctx.techLevels)) {
+      if (!level || level <= 0) continue;
+      const def = TECH_REGISTRY[rawId as TechId];
+      if (!def) continue;
+      for (const spec of def.modifiersPerLevel) {
+        entries.push({
+          target: spec.target,
+          operation: spec.operation,
+          value: scaleModifierValue(spec.operation, spec.perLevel, level),
+          labelKey: spec.labelKey,
+          source: 'tech',
+          sourceId: def.id,
+        });
+      }
+    }
+  }
+
+  if (ctx.devotionLevels) {
+    for (const [rawId, level] of Object.entries(ctx.devotionLevels)) {
+      if (!level || level <= 0) continue;
+      const def = DEVOTION_REGISTRY[rawId as DevotionId];
+      if (!def) continue;
+      for (const spec of def.modifiersPerLevel) {
+        entries.push({
+          target: spec.target,
+          operation: spec.operation,
+          value: scaleModifierValue(spec.operation, spec.perLevel, level),
+          labelKey: spec.labelKey,
+          source: 'devotion',
+          sourceId: def.id,
+        });
+      }
+    }
+  }
+
+  if (ctx.activeDivinePowers && ctx.activeDivinePowers.length > 0) {
+    for (const powerId of ctx.activeDivinePowers) {
+      const def = DIVINE_POWER_REGISTRY[powerId];
+      if (!def) continue;
+      for (const spec of def.modifiers) {
+        entries.push({
+          ...spec,
+          source: 'divine_power',
           sourceId: def.id,
         });
       }
