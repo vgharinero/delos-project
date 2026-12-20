@@ -95,6 +95,10 @@ CREATE TABLE IF NOT EXISTS "server_config" (
   "anti_bashing_max_attacks_per_day" integer DEFAULT 6 NOT NULL,
   "base_polis_cap" integer DEFAULT 2 NOT NULL,
   "max_polis_cap" integer DEFAULT 8 NOT NULL,
+  "market_min_ratio" double precision DEFAULT 0.5 NOT NULL,
+  "market_max_ratio" double precision DEFAULT 2.0 NOT NULL,
+  "npc_daily_cap_per_market_level" integer DEFAULT 500 NOT NULL,
+  "anti_pushing_max_daily_gift" integer DEFAULT 2000 NOT NULL,
   "initialized_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 
@@ -291,6 +295,7 @@ CREATE TABLE IF NOT EXISTS "expeditions" (
   "target_id" text,
   "target_expedition_id" text,
   "intercept_hex_json" text,
+  "sac_group_id" text,
   "mission_type" text NOT NULL,
   "doctrine" text NOT NULL,
   "is_naval" boolean DEFAULT false NOT NULL,
@@ -309,6 +314,7 @@ CREATE INDEX IF NOT EXISTS "expeditions_user_id_idx" ON "expeditions" ("user_id"
 CREATE INDEX IF NOT EXISTS "expeditions_origin_polis_id_idx" ON "expeditions" ("origin_polis_id");
 CREATE INDEX IF NOT EXISTS "expeditions_status_arrives_idx" ON "expeditions" ("status", "arrives_at");
 CREATE INDEX IF NOT EXISTS "expeditions_target_realm_status_idx" ON "expeditions" ("target_realm", "status");
+CREATE INDEX IF NOT EXISTS "expeditions_sac_group_id_idx" ON "expeditions" ("sac_group_id");
 
 CREATE TABLE IF NOT EXISTS "combat_reports" (
   "id" text PRIMARY KEY NOT NULL,
@@ -354,6 +360,131 @@ CREATE TABLE IF NOT EXISTS "espionage_reports" (
 );
 CREATE INDEX IF NOT EXISTS "espionage_reports_attacker_user_id_idx" ON "espionage_reports" ("attacker_user_id");
 CREATE INDEX IF NOT EXISTS "espionage_reports_defender_user_id_idx" ON "espionage_reports" ("defender_user_id");
+
+CREATE TABLE IF NOT EXISTS "alliances" (
+  "id" text PRIMARY KEY NOT NULL,
+  "name" text NOT NULL UNIQUE,
+  "tag" text NOT NULL UNIQUE,
+  "description_md" text DEFAULT '' NOT NULL,
+  "banner_key" text DEFAULT 'default' NOT NULL,
+  "founder_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "treasury_wood" integer DEFAULT 0 NOT NULL,
+  "treasury_stone" integer DEFAULT 0 NOT NULL,
+  "treasury_grain" integer DEFAULT 0 NOT NULL,
+  "treasury_gold" integer DEFAULT 0 NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "alliances_founder_user_id_idx" ON "alliances" ("founder_user_id");
+
+CREATE TABLE IF NOT EXISTS "alliance_members" (
+  "id" text PRIMARY KEY NOT NULL,
+  "alliance_id" text NOT NULL REFERENCES "alliances"("id") ON DELETE CASCADE,
+  "user_id" text NOT NULL UNIQUE REFERENCES "users"("id") ON DELETE CASCADE,
+  "role" text DEFAULT 'MEMBER' NOT NULL,
+  "joined_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "alliance_members_alliance_id_idx" ON "alliance_members" ("alliance_id");
+
+CREATE TABLE IF NOT EXISTS "alliance_applications" (
+  "id" text PRIMARY KEY NOT NULL,
+  "alliance_id" text NOT NULL REFERENCES "alliances"("id") ON DELETE CASCADE,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "message" text DEFAULT '' NOT NULL,
+  "status" text DEFAULT 'PENDING' NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "alliance_applications_alliance_user_uidx" ON "alliance_applications" ("alliance_id", "user_id");
+CREATE INDEX IF NOT EXISTS "alliance_applications_alliance_id_idx" ON "alliance_applications" ("alliance_id");
+
+CREATE TABLE IF NOT EXISTS "alliance_diplomacy" (
+  "id" text PRIMARY KEY NOT NULL,
+  "alliance_a_id" text NOT NULL REFERENCES "alliances"("id") ON DELETE CASCADE,
+  "alliance_b_id" text NOT NULL REFERENCES "alliances"("id") ON DELETE CASCADE,
+  "status" text NOT NULL,
+  "declared_by_alliance_id" text NOT NULL REFERENCES "alliances"("id") ON DELETE CASCADE,
+  "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "alliance_diplomacy_pair_uidx" ON "alliance_diplomacy" ("alliance_a_id", "alliance_b_id");
+
+CREATE TABLE IF NOT EXISTS "world_territories" (
+  "id" text PRIMARY KEY NOT NULL,
+  "realm" text NOT NULL,
+  "q" integer NOT NULL,
+  "r" integer NOT NULL,
+  "type" text NOT NULL,
+  "name_key" text NOT NULL,
+  "owner_user_id" text REFERENCES "users"("id") ON DELETE SET NULL,
+  "owner_alliance_id" text REFERENCES "alliances"("id") ON DELETE SET NULL,
+  "defensive_doctrine" text DEFAULT 'PHALANX' NOT NULL,
+  "bonus_json" text DEFAULT '{}' NOT NULL,
+  "captured_at" timestamp with time zone
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "world_territories_realm_q_r_uidx" ON "world_territories" ("realm", "q", "r");
+CREATE INDEX IF NOT EXISTS "world_territories_realm_idx" ON "world_territories" ("realm");
+CREATE INDEX IF NOT EXISTS "world_territories_owner_alliance_idx" ON "world_territories" ("owner_alliance_id");
+CREATE INDEX IF NOT EXISTS "world_territories_owner_user_idx" ON "world_territories" ("owner_user_id");
+
+CREATE TABLE IF NOT EXISTS "territory_garrisons" (
+  "id" text PRIMARY KEY NOT NULL,
+  "territory_id" text NOT NULL REFERENCES "world_territories"("id") ON DELETE CASCADE,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "unit_id" text NOT NULL,
+  "count" integer DEFAULT 0 NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "territory_garrisons_territory_user_unit_uidx" ON "territory_garrisons" ("territory_id", "user_id", "unit_id");
+CREATE INDEX IF NOT EXISTS "territory_garrisons_territory_id_idx" ON "territory_garrisons" ("territory_id");
+
+CREATE TABLE IF NOT EXISTS "sac_groups" (
+  "id" text PRIMARY KEY NOT NULL,
+  "alliance_id" text NOT NULL REFERENCES "alliances"("id") ON DELETE CASCADE,
+  "creator_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "mission_type" text NOT NULL,
+  "target_type" text NOT NULL,
+  "target_id" text NOT NULL,
+  "target_realm" text NOT NULL,
+  "target_q" integer NOT NULL,
+  "target_r" integer NOT NULL,
+  "window_arrives_at" timestamp with time zone NOT NULL,
+  "status" text DEFAULT 'OPEN' NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "sac_groups_alliance_id_idx" ON "sac_groups" ("alliance_id");
+CREATE INDEX IF NOT EXISTS "sac_groups_status_window_idx" ON "sac_groups" ("status", "window_arrives_at");
+
+CREATE TABLE IF NOT EXISTS "market_offers" (
+  "id" text PRIMARY KEY NOT NULL,
+  "seller_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "seller_polis_id" text NOT NULL REFERENCES "polises"("id") ON DELETE CASCADE,
+  "offer_resource" text NOT NULL,
+  "offer_amount" integer NOT NULL,
+  "request_resource" text NOT NULL,
+  "request_amount" integer NOT NULL,
+  "status" text DEFAULT 'OPEN' NOT NULL,
+  "accepted_by_user_id" text REFERENCES "users"("id") ON DELETE SET NULL,
+  "accepted_polis_id" text REFERENCES "polises"("id") ON DELETE SET NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+  "expires_at" timestamp with time zone NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "market_offers_status_expires_idx" ON "market_offers" ("status", "expires_at");
+CREATE INDEX IF NOT EXISTS "market_offers_seller_user_id_idx" ON "market_offers" ("seller_user_id");
+
+CREATE TABLE IF NOT EXISTS "market_npc_usage" (
+  "id" text PRIMARY KEY NOT NULL,
+  "user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "day_key" text NOT NULL,
+  "amount_used" integer DEFAULT 0 NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "market_npc_usage_user_day_uidx" ON "market_npc_usage" ("user_id", "day_key");
+
+CREATE TABLE IF NOT EXISTS "transfer_ledger" (
+  "id" text PRIMARY KEY NOT NULL,
+  "sender_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "receiver_user_id" text NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+  "day_key" text NOT NULL,
+  "amount_value" integer NOT NULL,
+  "created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "transfer_ledger_sender_receiver_day_idx" ON "transfer_ledger" ("sender_user_id", "receiver_user_id", "day_key");
 `;
 
 export const MIGRATION_DDL = `
@@ -448,9 +579,15 @@ ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "anti_bashing_enabled" bool
 ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "anti_bashing_max_attacks_per_day" integer DEFAULT 6 NOT NULL;
 ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "base_polis_cap" integer DEFAULT 2 NOT NULL;
 ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "max_polis_cap" integer DEFAULT 8 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "market_min_ratio" double precision DEFAULT 0.5 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "market_max_ratio" double precision DEFAULT 2.0 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "npc_daily_cap_per_market_level" integer DEFAULT 500 NOT NULL;
+ALTER TABLE "server_config" ADD COLUMN IF NOT EXISTS "anti_pushing_max_daily_gift" integer DEFAULT 2000 NOT NULL;
 ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "newbie_protection_broken_at" timestamp with time zone;
 ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "target_expedition_id" text;
 ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "intercept_hex_json" text;
+ALTER TABLE "expeditions" ADD COLUMN IF NOT EXISTS "sac_group_id" text;
+CREATE INDEX IF NOT EXISTS "expeditions_sac_group_id_idx" ON "expeditions" ("sac_group_id");
 
 INSERT INTO "buildings" ("id", "polis_id", "type", "level")
 SELECT p."id" || ':' || v."type", p."id", v."type", v."level"

@@ -58,6 +58,14 @@ export const serverConfig = pgTable('server_config', {
     .default(6),
   basePolisCap: integer('base_polis_cap').notNull().default(2),
   maxPolisCap: integer('max_polis_cap').notNull().default(8),
+  marketMinRatio: doublePrecision('market_min_ratio').notNull().default(0.5),
+  marketMaxRatio: doublePrecision('market_max_ratio').notNull().default(2.0),
+  npcDailyCapPerMarketLevel: integer('npc_daily_cap_per_market_level')
+    .notNull()
+    .default(500),
+  antiPushingMaxDailyGift: integer('anti_pushing_max_daily_gift')
+    .notNull()
+    .default(2000),
   initializedAt: timestamp('initialized_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -327,7 +335,21 @@ export type ExpeditionMissionType =
   | 'COLONIZE'
   | 'DEPLOY'
   | 'INTERCEPT'
-  | 'RETURN';
+  | 'RETURN'
+  | 'TRADE'
+  | 'TRANSPORT'
+  | 'GARRISON'
+  | 'CAPTURE_TERRITORY'
+  | 'ATTACK_SAC'
+  | 'DEFEND_SAC';
+export type TerritoryType = 'SACRED_SHRINE' | 'REALM_BASTION';
+export type AllianceRole = 'FOUNDER' | 'LEADER' | 'OFFICER' | 'MEMBER';
+export type AllianceApplicationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+export type DiplomacyStatus = 'ALLY' | 'NAP' | 'WAR';
+export type SacMissionType = 'ATTACK_SAC' | 'DEFEND_SAC';
+export type SacTargetType = 'territory' | 'polis';
+export type SacGroupStatus = 'OPEN' | 'RESOLVED' | 'CANCELLED';
+export type MarketOfferStatus = 'OPEN' | 'ACCEPTED' | 'CANCELLED' | 'EXPIRED';
 export type ExpeditionStatus = 'OUTBOUND' | 'RETURNING' | 'COMPLETED' | 'RECALLED';
 export type CombatWinner = 'attacker' | 'defender' | 'draw';
 
@@ -403,6 +425,7 @@ export const expeditions = pgTable(
     targetId: text('target_id'),
     targetExpeditionId: text('target_expedition_id'),
     interceptHexJson: text('intercept_hex_json'),
+    sacGroupId: text('sac_group_id'),
     missionType: text('mission_type').$type<ExpeditionMissionType>().notNull(),
     doctrine: text('doctrine').$type<DoctrineId>().notNull(),
     isNaval: boolean('is_naval').notNull().default(false),
@@ -427,6 +450,7 @@ export const expeditions = pgTable(
       table.targetRealm,
       table.status
     ),
+    index('expeditions_sac_group_id_idx').on(table.sacGroupId),
   ]
 );
 
@@ -502,6 +526,263 @@ export const espionageReports = pgTable(
   (table) => [
     index('espionage_reports_attacker_user_id_idx').on(table.attackerUserId),
     index('espionage_reports_defender_user_id_idx').on(table.defenderUserId),
+  ]
+);
+
+export const alliances = pgTable(
+  'alliances',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull().unique(),
+    tag: text('tag').notNull().unique(),
+    descriptionMd: text('description_md').notNull().default(''),
+    bannerKey: text('banner_key').notNull().default('default'),
+    founderUserId: text('founder_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    treasuryWood: integer('treasury_wood').notNull().default(0),
+    treasuryStone: integer('treasury_stone').notNull().default(0),
+    treasuryGrain: integer('treasury_grain').notNull().default(0),
+    treasuryGold: integer('treasury_gold').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index('alliances_founder_user_id_idx').on(table.founderUserId)]
+);
+
+export const allianceMembers = pgTable(
+  'alliance_members',
+  {
+    id: text('id').primaryKey(),
+    allianceId: text('alliance_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').$type<AllianceRole>().notNull().default('MEMBER'),
+    joinedAt: timestamp('joined_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index('alliance_members_alliance_id_idx').on(table.allianceId)]
+);
+
+export const allianceApplications = pgTable(
+  'alliance_applications',
+  {
+    id: text('id').primaryKey(),
+    allianceId: text('alliance_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    message: text('message').notNull().default(''),
+    status: text('status')
+      .$type<AllianceApplicationStatus>()
+      .notNull()
+      .default('PENDING'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('alliance_applications_alliance_user_uidx').on(
+      table.allianceId,
+      table.userId
+    ),
+    index('alliance_applications_alliance_id_idx').on(table.allianceId),
+  ]
+);
+
+export const allianceDiplomacy = pgTable(
+  'alliance_diplomacy',
+  {
+    id: text('id').primaryKey(),
+    allianceAId: text('alliance_a_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    allianceBId: text('alliance_b_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    status: text('status').$type<DiplomacyStatus>().notNull(),
+    declaredByAllianceId: text('declared_by_alliance_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('alliance_diplomacy_pair_uidx').on(
+      table.allianceAId,
+      table.allianceBId
+    ),
+  ]
+);
+
+export const worldTerritories = pgTable(
+  'world_territories',
+  {
+    id: text('id').primaryKey(),
+    realm: text('realm').$type<RealmId>().notNull(),
+    q: integer('q').notNull(),
+    r: integer('r').notNull(),
+    type: text('type').$type<TerritoryType>().notNull(),
+    nameKey: text('name_key').notNull(),
+    ownerUserId: text('owner_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    ownerAllianceId: text('owner_alliance_id').references(() => alliances.id, {
+      onDelete: 'set null',
+    }),
+    defensiveDoctrine: text('defensive_doctrine')
+      .$type<DoctrineId>()
+      .notNull()
+      .default('PHALANX'),
+    bonusJson: text('bonus_json').notNull().default('{}'),
+    capturedAt: timestamp('captured_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('world_territories_realm_q_r_uidx').on(
+      table.realm,
+      table.q,
+      table.r
+    ),
+    index('world_territories_realm_idx').on(table.realm),
+    index('world_territories_owner_alliance_idx').on(table.ownerAllianceId),
+    index('world_territories_owner_user_idx').on(table.ownerUserId),
+  ]
+);
+
+export const territoryGarrisons = pgTable(
+  'territory_garrisons',
+  {
+    id: text('id').primaryKey(),
+    territoryId: text('territory_id')
+      .notNull()
+      .references(() => worldTerritories.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    unitId: text('unit_id').$type<UnitId>().notNull(),
+    count: integer('count').notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex('territory_garrisons_territory_user_unit_uidx').on(
+      table.territoryId,
+      table.userId,
+      table.unitId
+    ),
+    index('territory_garrisons_territory_id_idx').on(table.territoryId),
+  ]
+);
+
+export const sacGroups = pgTable(
+  'sac_groups',
+  {
+    id: text('id').primaryKey(),
+    allianceId: text('alliance_id')
+      .notNull()
+      .references(() => alliances.id, { onDelete: 'cascade' }),
+    creatorUserId: text('creator_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    missionType: text('mission_type').$type<SacMissionType>().notNull(),
+    targetType: text('target_type').$type<SacTargetType>().notNull(),
+    targetId: text('target_id').notNull(),
+    targetRealm: text('target_realm').$type<RealmId>().notNull(),
+    targetQ: integer('target_q').notNull(),
+    targetR: integer('target_r').notNull(),
+    windowArrivesAt: timestamp('window_arrives_at', {
+      withTimezone: true,
+    }).notNull(),
+    status: text('status').$type<SacGroupStatus>().notNull().default('OPEN'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('sac_groups_alliance_id_idx').on(table.allianceId),
+    index('sac_groups_status_window_idx').on(table.status, table.windowArrivesAt),
+  ]
+);
+
+export const marketOffers = pgTable(
+  'market_offers',
+  {
+    id: text('id').primaryKey(),
+    sellerUserId: text('seller_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    sellerPolisId: text('seller_polis_id')
+      .notNull()
+      .references(() => polises.id, { onDelete: 'cascade' }),
+    offerResource: text('offer_resource').notNull(),
+    offerAmount: integer('offer_amount').notNull(),
+    requestResource: text('request_resource').notNull(),
+    requestAmount: integer('request_amount').notNull(),
+    status: text('status').$type<MarketOfferStatus>().notNull().default('OPEN'),
+    acceptedByUserId: text('accepted_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    acceptedPolisId: text('accepted_polis_id').references(() => polises.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('market_offers_status_expires_idx').on(table.status, table.expiresAt),
+    index('market_offers_seller_user_id_idx').on(table.sellerUserId),
+  ]
+);
+
+export const marketNpcUsage = pgTable(
+  'market_npc_usage',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    dayKey: text('day_key').notNull(),
+    amountUsed: integer('amount_used').notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex('market_npc_usage_user_day_uidx').on(
+      table.userId,
+      table.dayKey
+    ),
+  ]
+);
+
+export const transferLedger = pgTable(
+  'transfer_ledger',
+  {
+    id: text('id').primaryKey(),
+    senderUserId: text('sender_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    receiverUserId: text('receiver_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    dayKey: text('day_key').notNull(),
+    amountValue: integer('amount_value').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index('transfer_ledger_sender_receiver_day_idx').on(
+      table.senderUserId,
+      table.receiverUserId,
+      table.dayKey
+    ),
   ]
 );
 

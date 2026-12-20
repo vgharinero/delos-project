@@ -1,17 +1,34 @@
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { withTransaction, type DelosDatabase } from '@/db';
 import {
+  allianceDiplomacy,
+  allianceMembers,
   buildings,
   combatReports,
   expeditions,
   polisDefenses,
   polises,
   polisUnits,
+  sacGroups,
   serverConfig,
   unitQueues,
   users,
   worldPois,
+  worldTerritories,
 } from '@/db/schema';
+import {
+  canonicalAlliancePair,
+  validateSacJoinEligibility,
+} from './alliances';
+import {
+  computeMerchantConvoyDurationSeconds,
+  evaluateAntiPushing,
+  getUtcDayKey,
+} from './market';
+import {
+  getSentTodayValue,
+  recordTransferLedgerEntry,
+} from './market-actions';
 import type { BuildingLevelMap } from './engine';
 import {
   canAffordMilitaryCost,
@@ -680,7 +697,12 @@ export type DispatchMissionType =
   | 'SPY'
   | 'COLONIZE'
   | 'DEPLOY'
-  | 'INTERCEPT';
+  | 'INTERCEPT'
+  | 'GARRISON'
+  | 'CAPTURE_TERRITORY'
+  | 'ATTACK_SAC'
+  | 'DEFEND_SAC'
+  | 'TRANSPORT';
 
 export async function dispatchExpedition(
   db: DelosDatabase,
@@ -692,7 +714,9 @@ export async function dispatchExpedition(
     units: ArmyComposition;
     targetPoiId?: string;
     targetPolisId?: string;
+    targetTerritoryId?: string;
     targetExpeditionId?: string;
+    sacGroupId?: string;
     targetRealm?: RealmId;
     targetQ?: number;
     targetR?: number;
@@ -787,10 +811,11 @@ export async function dispatchExpedition(
     let targetRealm: RealmId;
     let targetQ: number;
     let targetR: number;
-    let targetType: 'poi' | 'polis' | 'hex' = 'poi';
+    let targetType: 'poi' | 'polis' | 'territory' | 'hex' = 'poi';
     let targetId: string | null = null;
     let targetExpeditionId: string | null = null;
     let interceptHexJson: string | null = null;
+    let sacGroupId: string | null = null;
     let defenderUserForFairPlay: typeof users.$inferSelect | null = null;
     let cargoToDeduct = { wood: 0, stone: 0, grain: 0, gold: 0 };
     let cargoToStore: ExpeditionCargo = {
@@ -976,6 +1001,306 @@ export async function dispatchExpedition(
         gold: COLONIZATION_FOUNDING_COST.gold + extraCargo.gold,
       };
       cargoToStore = { ...cargoToDeduct, relics: 0, ambrosia: 0 };
+    } else if (mission === 'TRANSPORT') {
+      const targetPolis = await resolveTargetPolis();
+      if (!targetPolis) {
+        throw new MilitaryActionError(
+          404,
+          'TARGET_POLIS_NOT_FOUND',
+          'Target polis not found'
+        );
+      }
+      if (targetPolis.id === originPolis.id) {
+        throw new MilitaryActionError(
+          400,
+          'SAME_POLIS',
+          'Cannot transport to the same origin polis'
+        );
+      }
+
+      const bLevels = await getBuildingLevels(tx, originPolis.id);
+      if (parseEra(originPolis.era) < 2 || (bLevels.MARKET ?? 0) < 1) {
+        throw new MilitaryActionError(
+          400,
+          'MARKET_BUILDING_REQUIRED',
+          'Market level 1+ (Era II+) is required for TRANSPORT missions'
+        );
+      }
+
+      const wood = Math.max(0, Math.floor(input.cargo?.wood ?? 0));
+      const stone = Math.max(0, Math.floor(input.cargo?.stone ?? 0));
+      const grain = Math.max(0, Math.floor(input.cargo?.grain ?? 0));
+      const gold = Math.max(0, Math.floor(input.cargo?.gold ?? 0));
+      const totalCargo = wood + stone + grain + gold;
+      if (totalCargo <= 0) {
+        throw new MilitaryActionError(
+          400,
+          'EMPTY_CARGO',
+          'TRANSPORT must carry at least 1 resource'
+        );
+      }
+
+      const isGiftToOtherPlayer = targetPolis.userId !== userId;
+      const dayKey = getUtcDayKey(now);
+
+      if (isGiftToOtherPlayer) {
+        const [senderPts, receiverPts, sentToday] = await Promise.all([
+          getUserPointsSnapshot(tx, userId),
+          getUserPointsSnapshot(tx, targetPolis.userId),
+          getSentTodayValue(tx, userId, targetPolis.userId, dayKey),
+        ]);
+        const pushCheck = evaluateAntiPushing({
+          senderPoints: senderPts.total,
+          receiverPoints: receiverPts.total,
+          transferValue: totalCargo,
+          sentTodayValue: sentToday,
+          maxDailyGift: config.antiPushingMaxDailyGift,
+        });
+        if (!pushCheck.allowed) {
+          throw new MilitaryActionError(
+            403,
+            'ANTI_PUSHING_LIMIT',
+            `Transfer exceeds daily anti-pushing gift limit (${pushCheck.remainingDailyAllowance}/${pushCheck.maxDailyGift} remaining)`
+          );
+        }
+      }
+
+      const resUpdated = await tx
+        .update(polises)
+        .set({
+          wood: sql`${polises.wood} - ${wood}`,
+          stone: sql`${polises.stone} - ${stone}`,
+          grain: sql`${polises.grain} - ${grain}`,
+          gold: sql`${polises.gold} - ${gold}`,
+        })
+        .where(
+          and(
+            eq(polises.id, originPolis.id),
+            gte(polises.wood, wood),
+            gte(polises.stone, stone),
+            gte(polises.grain, grain),
+            gte(polises.gold, gold)
+          )
+        )
+        .returning();
+      if (resUpdated.length === 0) {
+        throw new MilitaryActionError(
+          409,
+          'INSUFFICIENT_RESOURCES',
+          'Insufficient resources for transport convoy'
+        );
+      }
+
+      if (isGiftToOtherPlayer) {
+        await recordTransferLedgerEntry(
+          tx,
+          userId,
+          targetPolis.userId,
+          dayKey,
+          totalCargo,
+          now
+        );
+      }
+
+      const convoyTransit = computeMerchantConvoyDurationSeconds({
+        originRealm: originPolis.realm,
+        targetRealm: targetPolis.realm,
+        origin: { q: originPolis.q, r: originPolis.r },
+        target: { q: targetPolis.q, r: targetPolis.r },
+        fleetSpeed: config.fleetSpeed,
+      });
+      const arrivesAt = new Date(now.getTime() + convoyTransit.durationSeconds * 1000);
+      const returnAt = new Date(arrivesAt.getTime() + convoyTransit.durationSeconds * 1000);
+      const [created] = await tx
+        .insert(expeditions)
+        .values({
+          id: crypto.randomUUID(),
+          userId,
+          originPolisId: originPolis.id,
+          originRealm: originPolis.realm,
+          targetRealm: targetPolis.realm,
+          targetQ: targetPolis.q,
+          targetR: targetPolis.r,
+          targetType: 'polis',
+          targetId: targetPolis.id,
+          missionType: 'TRANSPORT',
+          doctrine,
+          isNaval: convoyTransit.isCrossRealm,
+          pathJson: JSON.stringify([
+            { q: originPolis.q, r: originPolis.r },
+            { q: targetPolis.q, r: targetPolis.r },
+          ]),
+          departedAt: now,
+          arrivesAt,
+          returnAt,
+          unitsJson: '{}',
+          cargoJson: JSON.stringify({ wood, stone, grain, gold, relics: 0, ambrosia: 0 }),
+          grainSpent: 0,
+          status: 'OUTBOUND',
+          reportId: null,
+          createdAt: now,
+        })
+        .returning();
+
+      return {
+        expedition: formatExpeditionRow(created),
+        transit: {
+          ok: true as const,
+          path: [
+            { q: originPolis.q, r: originPolis.r },
+            { q: targetPolis.q, r: targetPolis.r },
+          ],
+          distance: convoyTransit.distance,
+          isNaval: convoyTransit.isCrossRealm,
+          crossedSea: convoyTransit.isCrossRealm,
+          isCrossRealm: convoyTransit.isCrossRealm,
+          durationSeconds: convoyTransit.durationSeconds,
+          grainCost: 0,
+        },
+      };
+    } else if (mission === 'GARRISON' || mission === 'CAPTURE_TERRITORY') {
+      if (!input.targetTerritoryId) {
+        throw new MilitaryActionError(
+          400,
+          'TARGET_REQUIRED',
+          'targetTerritoryId is required for territory missions'
+        );
+      }
+      const [territory] = await tx
+        .select()
+        .from(worldTerritories)
+        .where(eq(worldTerritories.id, input.targetTerritoryId))
+        .limit(1);
+      if (!territory) {
+        throw new MilitaryActionError(
+          404,
+          'TERRITORY_NOT_FOUND',
+          'Target territory not found'
+        );
+      }
+
+      if (mission === 'GARRISON') {
+        const [membership] = await tx
+          .select({ allianceId: allianceMembers.allianceId })
+          .from(allianceMembers)
+          .where(eq(allianceMembers.userId, userId))
+          .limit(1);
+        const isFriendly =
+          territory.ownerUserId === userId ||
+          (territory.ownerAllianceId !== null &&
+            membership?.allianceId === territory.ownerAllianceId);
+        if (!isFriendly) {
+          throw new MilitaryActionError(
+            403,
+            'TERRITORY_NOT_OWNED',
+            'You can only garrison territories owned by you or your alliance'
+          );
+        }
+      }
+
+      targetRealm = territory.realm;
+      targetQ = territory.q;
+      targetR = territory.r;
+      targetType = 'territory';
+      targetId = territory.id;
+    } else if (mission === 'ATTACK_SAC' || mission === 'DEFEND_SAC') {
+      if (!input.sacGroupId) {
+        throw new MilitaryActionError(
+          400,
+          'SAC_GROUP_REQUIRED',
+          'sacGroupId is required for SAC missions'
+        );
+      }
+      const [group] = await tx
+        .select()
+        .from(sacGroups)
+        .where(eq(sacGroups.id, input.sacGroupId))
+        .limit(1);
+      if (!group) {
+        throw new MilitaryActionError(
+          404,
+          'SAC_GROUP_NOT_FOUND',
+          'SAC group not found'
+        );
+      }
+      if (group.missionType !== mission) {
+        throw new MilitaryActionError(
+          400,
+          'SAC_MISSION_MISMATCH',
+          `SAC group requires missionType ${group.missionType}`
+        );
+      }
+
+      const [membership] = await tx
+        .select({ allianceId: allianceMembers.allianceId })
+        .from(allianceMembers)
+        .where(eq(allianceMembers.userId, userId))
+        .limit(1);
+      const userAllianceId = membership?.allianceId ?? null;
+      let diplomacyStatus: 'ALLY' | 'NAP' | 'WAR' | null = null;
+      if (userAllianceId && userAllianceId !== group.allianceId) {
+        const [aId, bId] = canonicalAlliancePair(userAllianceId, group.allianceId);
+        const [dip] = await tx
+          .select({ status: allianceDiplomacy.status })
+          .from(allianceDiplomacy)
+          .where(
+            and(
+              eq(allianceDiplomacy.allianceAId, aId),
+              eq(allianceDiplomacy.allianceBId, bId)
+            )
+          )
+          .limit(1);
+        diplomacyStatus = dip?.status ?? null;
+      }
+
+      // Compute transit first so we can check SAC window arrival eligibility
+      const sacTransitPreview = computeTransitPlan({
+        seed: config.mapSeed,
+        originRealm: originPolis.realm,
+        targetRealm: group.targetRealm,
+        origin: { q: originPolis.q, r: originPolis.r },
+        target: { q: group.targetQ, r: group.targetR },
+        fleetUnits: units,
+        fleetSpeed: config.fleetSpeed,
+        godId: owner?.god ?? 'ZEUS',
+        minorGods: progression.minorGodIds,
+        era: parseEra(originPolis.era),
+        techLevels: progression.techLevels,
+        devotionLevels: progression.devotionLevels,
+        activeDivinePowers: activePowerIds,
+      });
+      if (!sacTransitPreview.ok) {
+        throw new MilitaryActionError(
+          400,
+          sacTransitPreview.reason,
+          `Cannot plot route: ${sacTransitPreview.reason}`
+        );
+      }
+      const expectedArrivalAt = new Date(
+        now.getTime() + sacTransitPreview.durationSeconds * 1000
+      );
+      const eligibility = validateSacJoinEligibility({
+        userAllianceId,
+        sacAllianceId: group.allianceId,
+        diplomacyWithSacAlliance: diplomacyStatus,
+        sacStatus: group.status,
+        expectedArrivalAt,
+        windowArrivesAt: group.windowArrivesAt,
+      });
+      if (!eligibility.ok) {
+        throw new MilitaryActionError(
+          eligibility.code === 'SAC_MEMBERSHIP_REQUIRED' ? 403 : 400,
+          eligibility.code,
+          eligibility.message
+        );
+      }
+
+      sacGroupId = group.id;
+      targetRealm = group.targetRealm;
+      targetQ = group.targetQ;
+      targetR = group.targetR;
+      targetType = group.targetType;
+      targetId = group.targetId;
     } else if (mission === 'INTERCEPT') {
       if (!input.targetExpeditionId) {
         throw new MilitaryActionError(
@@ -1398,7 +1723,10 @@ export async function dispatchExpedition(
 
     const arrivesAt = new Date(now.getTime() + transit.durationSeconds * 1000);
     const returnAt =
-      mission === 'DEPLOY' || mission === 'COLONIZE'
+      mission === 'DEPLOY' ||
+      mission === 'COLONIZE' ||
+      mission === 'GARRISON' ||
+      mission === 'DEFEND_SAC'
         ? arrivesAt
         : new Date(arrivesAt.getTime() + transit.durationSeconds * 1000);
 
@@ -1502,6 +1830,7 @@ export async function dispatchExpedition(
         targetId,
         targetExpeditionId,
         interceptHexJson,
+        sacGroupId,
         missionType: mission,
         doctrine,
         isNaval: transit.isNaval,
@@ -1616,6 +1945,7 @@ function formatExpeditionRow(row: typeof expeditions.$inferSelect) {
     targetType: row.targetType,
     targetId: row.targetId,
     targetExpeditionId: row.targetExpeditionId,
+    sacGroupId: row.sacGroupId,
     interceptHex: row.interceptHexJson
       ? parseJsonObject<AxialPoint>(row.interceptHexJson, { q: row.targetQ, r: row.targetR })
       : null,

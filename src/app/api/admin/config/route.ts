@@ -23,6 +23,10 @@ const patchSchema = z.object({
   antiBashingMaxAttacksPerDay: z.number().int().min(1).max(100).optional(),
   basePolisCap: z.number().int().min(1).max(20).optional(),
   maxPolisCap: z.number().int().min(1).max(50).optional(),
+  marketMinRatio: z.number().min(0.1).max(1).optional(),
+  marketMaxRatio: z.number().min(1).max(10).optional(),
+  npcDailyCapPerMarketLevel: z.number().int().min(50).max(100000).optional(),
+  antiPushingMaxDailyGift: z.number().int().min(0).max(1000000).optional(),
 });
 
 export async function GET() {
